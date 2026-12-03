@@ -359,6 +359,7 @@ public final class PatchgramPremiumManager {
         // this device's session waits for its lease (PatchgramRuntime.premiumDeviceSessionPresent).
         PatchgramRuntime.premiumDeviceSessionPresent = self.currentState.sessionId != nil
         self.expireCachedStateIfNeeded()
+        self.restoreSavedSubscriptionIfNeeded()
         if let challengeId = self.pendingActivationChallengeId {
             self.pendingActivationSigningKey = self.deviceSigningKey(preferLegacy: self.defaults.integer(forKey: Self.activationDeviceVersionDefaultsKey) != 2)
             self.pollGeneration += 1
@@ -1595,6 +1596,22 @@ public final class PatchgramPremiumManager {
         }
     }
 
+    /// A cold launch starts inactive until the backend answers. When the subscription saved on the
+    /// device still covers this session, show it as active right away: the runtime already grants it,
+    /// with or without the backend. The 30-second refresh keeps checking it, and a signed answer that
+    /// the session is gone still clears everything.
+    private func restoreSavedSubscriptionIfNeeded() {
+        guard !self.currentState.active, let sessionId = self.currentState.sessionId,
+              PatchgramRuntime.premiumOfflineGrantSessionId == sessionId,
+              let expiresAt = PatchgramRuntime.premiumOfflineGrantExpiresAt else { return }
+        var state = self.currentState
+        state.active = true
+        state.entitled = true
+        state.expiresAt = Date(timeIntervalSince1970: expiresAt)
+        state.leaseExpiresAt = nil
+        self.save(state, revokeRuntimeAccess: false)
+    }
+
     private func save(_ state: PatchgramPremiumState, revokeRuntimeAccess: Bool = true) {
         self.stateValue = state
         self.statePromise.set(state)
@@ -1645,7 +1662,10 @@ public final class PatchgramPremiumManager {
     private func applyRuntime(_ state: PatchgramPremiumState) {
         // Active state can only preserve an already verified runtime lease. Cached state and
         // presentation metadata never mint authorization.
-        if !state.active { PatchgramRuntime.clearPremiumAccess(leasePending: state.sessionId != nil) }
+        // With the session still in place only the lease is pending: the subscription saved on the
+        // device stays until its end date. Without a session (deactivated, or the backend's signed
+        // answer that it is gone) the saved subscription goes too.
+        if !state.active { PatchgramRuntime.clearPremiumAccess(leasePending: state.sessionId != nil, keepsOfflineGrant: state.sessionId != nil) }
     }
 
     private func scheduleLifecycle(for state: PatchgramPremiumState) {
@@ -1800,7 +1820,7 @@ public final class PatchgramPremiumManager {
 
     private func suspendLease(revokeRuntimeAccess: Bool = true) {
         guard self.currentState.active else {
-            if revokeRuntimeAccess { PatchgramRuntime.clearPremiumAccess(leasePending: self.currentState.sessionId != nil) }
+            if revokeRuntimeAccess { PatchgramRuntime.clearPremiumAccess(leasePending: self.currentState.sessionId != nil, keepsOfflineGrant: self.currentState.sessionId != nil) }
             return
         }
         var state = self.currentState

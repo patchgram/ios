@@ -10,6 +10,12 @@ public enum PatchgramPremiumLeaseClock {
         return Double(mach_continuous_time()) * Double(info.numer) / Double(info.denom) / 1_000_000_000
     }
 
+    /// Calendar time, for the subscription's end date, which outlives reboots. The user can move it,
+    /// so it is only ever read through `PatchgramPremiumOfflineGrant.remaining`, never backwards.
+    public static var wallNow: Double {
+        return Date().timeIntervalSince1970
+    }
+
     public static var bootIdentity: String? {
         return self.bootIdentity(readBootTime: {
             var value = timeval()
@@ -58,14 +64,17 @@ public enum PatchgramPremiumTrust {
         let payload: String
         let signature: String
     }
-    private struct Payload: Decodable {
-        struct Premium: Decodable { let active: Bool }
+    fileprivate struct Payload: Decodable {
+        struct Premium: Decodable {
+            let active: Bool
+            let expiresAt: String?
+        }
         let token: String
         let premium: Premium
         let status: String?
         let challengeId: String?
     }
-    private struct Claims: Decodable {
+    fileprivate struct Claims: Decodable {
         let iss: String
         let sub: String
         let deviceSessionId: String
@@ -73,8 +82,11 @@ public enum PatchgramPremiumTrust {
         let exp: Double
     }
 
-    static func verified(responseData: Data, requestId: String, method: String, path: String, sessionId: String?, requestStartedAt: Double, now: Double, bootIdentity: String, rootPublicKey: Data = PatchgramPremiumTrust.rootPublicKey) -> PatchgramPremiumLease? {
-        guard !bootIdentity.isEmpty, method == "POST",
+    /// The server-signed answer of a refresh or a bound activation poll for an active
+    /// subscription: signature, request binding, token claims and path all checked. Carries no
+    /// time limit of its own; the lease and the offline grant each apply theirs.
+    fileprivate static func verifiedAnswer(responseData: Data, requestId: String, method: String, path: String, sessionId: String?, rootPublicKey: Data) -> (payload: Payload, claims: Claims)? {
+        guard method == "POST",
               let response = try? JSONDecoder().decode(Response.self, from: responseData), response.requestId == requestId,
               let signature = Data(base64Encoded: response.signature),
               let root = try? Curve25519.Signing.PublicKey(rawRepresentation: rootPublicKey),
@@ -86,12 +98,19 @@ public enum PatchgramPremiumTrust {
         while encoded.count % 4 != 0 { encoded.append("=") }
         guard let data = Data(base64Encoded: encoded), let claims = try? JSONDecoder().decode(Claims.self, from: data),
               claims.iss == "patchgram", let userId = Int64(claims.sub), userId > 0,
-              !claims.deviceSessionId.isEmpty, sessionId == nil || claims.deviceSessionId == sessionId,
-              let deadline = PatchgramPremiumLeaseClock.deadline(requestStartedAt: requestStartedAt, issuedAt: claims.iat, expiresAt: claims.exp, now: now) else { return nil }
+              !claims.deviceSessionId.isEmpty, sessionId == nil || claims.deviceSessionId == sessionId else { return nil }
         if path != PatchgramConst.Premium.sessionPathPrefix + claims.deviceSessionId + "/refresh" {
             guard let challengeId = payload.challengeId, !challengeId.isEmpty, payload.status == "bound",
                   path == PatchgramConst.Premium.challengePathPrefix + challengeId + "/poll" else { return nil }
         }
+        return (payload, claims)
+    }
+
+    static func verified(responseData: Data, requestId: String, method: String, path: String, sessionId: String?, requestStartedAt: Double, now: Double, bootIdentity: String, rootPublicKey: Data = PatchgramPremiumTrust.rootPublicKey) -> PatchgramPremiumLease? {
+        guard !bootIdentity.isEmpty,
+              let answer = Self.verifiedAnswer(responseData: responseData, requestId: requestId, method: method, path: path, sessionId: sessionId, rootPublicKey: rootPublicKey),
+              let deadline = PatchgramPremiumLeaseClock.deadline(requestStartedAt: requestStartedAt, issuedAt: answer.claims.iat, expiresAt: answer.claims.exp, now: now) else { return nil }
+        let claims = answer.claims
         return PatchgramPremiumLease(responseData: responseData, requestId: requestId, method: method, path: path, sessionId: claims.deviceSessionId, requestStartedAt: requestStartedAt, deadline: deadline, bootIdentity: bootIdentity)
     }
 
@@ -99,6 +118,55 @@ public enum PatchgramPremiumTrust {
         guard self.bootIdentity == bootIdentity,
               let verified = Self.verified(responseData: responseData, requestId: requestId, method: method, path: path, sessionId: sessionId, requestStartedAt: requestStartedAt, now: now, bootIdentity: bootIdentity, rootPublicKey: rootPublicKey) else { return false }
         return verified.deadline == self.deadline
+    }
+}
+
+/// Premium kept on this device until the subscription's end date, so that it survives losing the
+/// backend, cold launches and reboots — unlike the lease, which lives for minutes and only within
+/// one boot. It is the same server-signed response the lease was accepted from, saved sealed in the
+/// app group and verified again whenever it is read. The periodic refresh keeps re-checking the
+/// subscription and replaces it; a signed answer that the session or subscription is gone deletes it
+/// (`PatchgramRuntime.clearPremiumAccess`), and the saved end date stops it with no network at all.
+@usableFromInline struct PatchgramPremiumOfflineGrant: Codable {
+    let responseData: Data
+    let requestId: String
+    let method: String
+    let path: String
+    let sessionId: String
+    /// Calendar seconds, from the signed token: the server's clock when it was issued.
+    let issuedAt: Double
+    /// Calendar seconds, from the signed payload: the end of the paid subscription.
+    let subscriptionExpiresAt: Double
+
+    static func verified(responseData: Data, requestId: String, method: String, path: String, sessionId: String?, rootPublicKey: Data = PatchgramPremiumTrust.rootPublicKey) -> PatchgramPremiumOfflineGrant? {
+        guard let answer = PatchgramPremiumLease.verifiedAnswer(responseData: responseData, requestId: requestId, method: method, path: path, sessionId: sessionId, rootPublicKey: rootPublicKey),
+              let expiresString = answer.payload.premium.expiresAt, let expiresAt = Self.date(expiresString),
+              answer.claims.iat.isFinite, expiresAt > answer.claims.iat else { return nil }
+        return PatchgramPremiumOfflineGrant(responseData: responseData, requestId: requestId, method: method, path: path, sessionId: answer.claims.deviceSessionId, issuedAt: answer.claims.iat, subscriptionExpiresAt: expiresAt)
+    }
+
+    /// A stored grant counts only if its signed response still says exactly what it was saved with.
+    func reverified(rootPublicKey: Data) -> Bool {
+        guard let fresh = Self.verified(responseData: self.responseData, requestId: self.requestId, method: self.method, path: self.path, sessionId: self.sessionId, rootPublicKey: rootPublicKey) else { return false }
+        return fresh.subscriptionExpiresAt == self.subscriptionExpiresAt && fresh.issuedAt == self.issuedAt
+    }
+
+    /// Seconds of subscription left. Calendar time never counts as earlier than the latest time
+    /// this device has already seen (`highWater`) or than the server's signing time, so setting the
+    /// clock back does not buy more Premium.
+    func remaining(wallNow: Double, highWater: Double) -> Double? {
+        guard wallNow.isFinite else { return nil }
+        let effectiveNow = max(wallNow, highWater.isFinite ? highWater : 0, self.issuedAt)
+        let remaining = self.subscriptionExpiresAt - effectiveNow
+        return remaining > 0 ? remaining : nil
+    }
+
+    private static func date(_ value: String) -> Double? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: value) { return date.timeIntervalSince1970 }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: value)?.timeIntervalSince1970
     }
 }
 
@@ -141,7 +209,9 @@ enum PatchgramPremiumBootMarker {
 final class PatchgramPremiumLeaseStore {
     private struct State: Codable { var bootIdentity: String; var revokedAt: Double; var lease: PatchgramPremiumLease?; var bootMarkerName: String? = nil }
     private struct Sealed: Codable { let payload: Data; let mac: Data }
+    private struct OfflineState: Codable { var grant: PatchgramPremiumOfflineGrant?; var wallClockHighWater: Double }
     private let url: URL
+    private let offlineURL: URL
     private let revocationURL: URL
     private let lockPath: String
     private let key: SymmetricKey
@@ -155,9 +225,13 @@ final class PatchgramPremiumLeaseStore {
     private let readCacheLock = NSLock()
     private var verifiedSnapshotData: Data?
     private var verifiedSnapshotLease: PatchgramPremiumLease?
+    private var offlineSnapshotData: Data?
+    private var offlineSnapshot: (grant: PatchgramPremiumOfflineGrant, highWater: Double)?
+    private var persistedHighWater: Double = 0
 
     init(rootPath: String, authenticationKey: Data, appGroupIdentifier: String, rootPublicKey: Data = PatchgramPremiumTrust.rootPublicKey, readData: @escaping (URL) throws -> Data = { try Data(contentsOf: $0) }) {
         self.url = URL(fileURLWithPath: rootPath).appendingPathComponent(PatchgramConst.Premium.leaseFileName)
+        self.offlineURL = URL(fileURLWithPath: rootPath).appendingPathComponent(PatchgramConst.Premium.leaseFileName + "-offline")
         self.revocationURL = URL(fileURLWithPath: rootPath).appendingPathComponent(PatchgramConst.Premium.revocationFileName)
         self.lockPath = rootPath + PatchgramConst.Premium.lockFileName
         self.key = HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: authenticationKey), salt: Data(), info: Data(PatchgramConst.Premium.sharedLeaseInfo.utf8), outputByteCount: 32)
@@ -294,6 +368,77 @@ final class PatchgramPremiumLeaseStore {
         self.verifiedSnapshotLease = lease
         self.verifiedSnapshotMarkerName = state.bootMarkerName
         return lease
+    }
+}
+
+extension PatchgramPremiumLeaseStore {
+    private func sealed(_ value: OfflineState) -> Data? {
+        guard let payload = try? JSONEncoder().encode(value) else { return nil }
+        return try? JSONEncoder().encode(Sealed(payload: payload, mac: Data(HMAC<SHA256>.authenticationCode(for: payload, using: self.key))))
+    }
+
+    private func unsealedOffline(_ data: Data) -> OfflineState? {
+        guard data.count < 128 * 1024, let sealed = try? JSONDecoder().decode(Sealed.self, from: data),
+              HMAC<SHA256>.isValidAuthenticationCode(sealed.mac, authenticating: sealed.payload, using: self.key) else { return nil }
+        return try? JSONDecoder().decode(OfflineState.self, from: sealed.payload)
+    }
+
+    /// Main process only. Keeps the device's highest calendar time seen, whatever the grant.
+    func saveOfflineGrant(_ grant: PatchgramPremiumOfflineGrant, wallNow: Double) -> Bool {
+        return self.locked {
+            guard self.hasBegunSession, grant.reverified(rootPublicKey: self.rootPublicKey) else { return false }
+            let previous = (try? self.readData(self.offlineURL)).flatMap(self.unsealedOffline)
+            let highWater = max(previous?.wallClockHighWater ?? 0, wallNow.isFinite ? wallNow : 0)
+            guard let data = self.sealed(OfflineState(grant: grant, wallClockHighWater: highWater)),
+                  (try? data.write(to: self.offlineURL, options: .atomic)) != nil else { return false }
+            self.persistedHighWater = highWater
+            return true
+        } ?? false
+    }
+
+    /// Never waits on the lock: a revocation must land even while a write is stuck.
+    func removeOfflineGrant() {
+        try? FileManager.default.removeItem(at: self.offlineURL)
+        self.readCacheLock.lock()
+        self.offlineSnapshotData = nil
+        self.offlineSnapshot = nil
+        self.readCacheLock.unlock()
+    }
+
+    /// The saved grant and the highest calendar time recorded with it. Lock-free, like `load`.
+    func loadOfflineGrant() -> (grant: PatchgramPremiumOfflineGrant, highWater: Double)? {
+        guard let data = try? self.readData(self.offlineURL) else { return nil }
+        self.readCacheLock.lock()
+        defer { self.readCacheLock.unlock() }
+        if self.offlineSnapshotData == data, let snapshot = self.offlineSnapshot {
+            return snapshot
+        }
+        self.offlineSnapshotData = nil
+        self.offlineSnapshot = nil
+        guard let state = self.unsealedOffline(data), let grant = state.grant,
+              grant.reverified(rootPublicKey: self.rootPublicKey) else { return nil }
+        let snapshot = (grant, state.wallClockHighWater)
+        self.offlineSnapshotData = data
+        self.offlineSnapshot = snapshot
+        return snapshot
+    }
+
+    /// Main process only, and at most every few minutes: moves the recorded calendar high-water
+    /// mark forward, so a clock set back after it cannot reopen an expired subscription.
+    func noteWallClock(_ wallNow: Double) {
+        guard self.hasBegunSession, wallNow.isFinite, wallNow > self.persistedHighWater + 300 else { return }
+        let _ = self.locked { () -> Bool? in
+            guard let data = try? self.readData(self.offlineURL), let state = self.unsealedOffline(data), state.grant != nil else {
+                self.persistedHighWater = wallNow
+                return nil
+            }
+            let highWater = max(state.wallClockHighWater, wallNow)
+            if let sealed = self.sealed(OfflineState(grant: state.grant, wallClockHighWater: highWater)),
+               (try? sealed.write(to: self.offlineURL, options: .atomic)) != nil {
+                self.persistedHighWater = highWater
+            }
+            return true
+        }
     }
 }
 

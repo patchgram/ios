@@ -101,6 +101,10 @@ public final class PatchgramRuntime {
     private static let premiumUpdateLock = NSLock()
     private static let premiumNotificationQueue = DispatchQueue(label: "org.patchgram.premium-expiry", qos: .userInitiated)
     @usableFromInline static var premiumLease: PatchgramPremiumLease?
+    // The subscription kept until its end date (PatchgramPremiumOfflineGrant), with that end
+    // converted to the continuous clock when it was loaded into this process.
+    @usableFromInline static var premiumOfflineGrant: (grant: PatchgramPremiumOfflineGrant, deadline: Double)?
+    static var premiumWallClockNow: () -> Double = { PatchgramPremiumLeaseClock.wallNow }
     private static var premiumLeaseStore: PatchgramPremiumLeaseStore?
     private static var premiumLeaseTimer: DispatchSourceTimer?
     private static var premiumRevokedAt: Double = -1
@@ -136,10 +140,50 @@ public final class PatchgramRuntime {
         self.premiumLease = lease
     }
 
-    /// Whether `feature` is paid for right now: a verified lease that is still current.
+    /// Whether `feature` is paid for right now: a verified lease that is still current, or the
+    /// saved subscription before its end date.
     static func activeLocked(_ feature: PremiumFeature, now: Double) -> Bool {
-        guard let lease = self.premiumLease else { return false }
-        return now >= lease.requestStartedAt && now < lease.deadline
+        return self.effectiveDeadlineLocked(now: now) != nil
+    }
+
+    /// The continuous-clock time access ends at, from whichever evidence reaches further.
+    static func effectiveDeadlineLocked(now: Double) -> Double? {
+        var deadline: Double?
+        if let lease = self.premiumLease, now >= lease.requestStartedAt, now < lease.deadline {
+            deadline = lease.deadline
+        }
+        if let offline = self.premiumOfflineGrant, now < offline.deadline {
+            deadline = max(deadline ?? offline.deadline, offline.deadline)
+        }
+        return deadline
+    }
+
+    /// Loads the saved subscription into this process. Its end is fixed on the continuous clock
+    /// the first time it is seen, and only ever moves earlier for the same response, so changing the
+    /// calendar while the app runs changes nothing.
+    private static func offlineGrantLocked(from snapshot: (grant: PatchgramPremiumOfflineGrant, highWater: Double)?, now: Double) -> (grant: PatchgramPremiumOfflineGrant, deadline: Double)? {
+        guard let snapshot, let remaining = snapshot.grant.remaining(wallNow: self.premiumWallClockNow(), highWater: snapshot.highWater) else { return nil }
+        var deadline = now + remaining
+        if let current = self.premiumOfflineGrant, current.grant.requestId == snapshot.grant.requestId {
+            deadline = min(deadline, current.deadline)
+        }
+        return (snapshot.grant, deadline)
+    }
+
+    /// The device session the saved subscription belongs to, while it still grants access.
+    public static var premiumOfflineGrantSessionId: String? {
+        self.premiumLock.lock()
+        defer { self.premiumLock.unlock() }
+        guard let offline = self.premiumOfflineGrant, self.premiumClockNow() < offline.deadline else { return nil }
+        return offline.grant.sessionId
+    }
+
+    /// The saved end of the subscription (calendar seconds), while it still grants access.
+    public static var premiumOfflineGrantExpiresAt: Double? {
+        self.premiumLock.lock()
+        defer { self.premiumLock.unlock() }
+        guard let offline = self.premiumOfflineGrant, self.premiumClockNow() < offline.deadline else { return nil }
+        return offline.grant.subscriptionExpiresAt
     }
 
 
@@ -178,11 +222,10 @@ public final class PatchgramRuntime {
             }
         }
         self.premiumUpdateLock.unlock()
-        if allowCachedLease {
-            self.revalidatePremiumLease()
-        } else {
-            self.publishPremiumChange()
-        }
+        // A cold launch revokes the lease, never the saved subscription: it is what keeps Premium
+        // available without the backend, so both the app and the extensions load it here.
+        self.revalidatePremiumLease()
+        self.publishPremiumChange()
     }
 
     /// Accept a fresh response only with the pinned server signature and a bounded request anchor.
@@ -197,6 +240,14 @@ public final class PatchgramRuntime {
         let store = self.premiumLeaseStore
         self.premiumLock.unlock()
         guard mayApply, let store, store.save(lease, now: now, bootIdentity: bootIdentity) else { return false }
+        // The same signed answer, kept until the subscription's end for when the backend is gone.
+        let wallNow = self.premiumWallClockNow()
+        let grant = PatchgramPremiumOfflineGrant.verified(responseData: responseData, requestId: requestId, method: method, path: path, sessionId: sessionId, rootPublicKey: PatchgramPremiumTrust.rootPublicKey)
+        var savedGrant: PatchgramPremiumOfflineGrant?
+        if let grant, store.saveOfflineGrant(grant, wallNow: wallNow) {
+            savedGrant = grant
+        }
+        let highWater = store.loadOfflineGrant()?.highWater ?? wallNow
         self.premiumLock.lock()
         let currentTime = self.premiumClockNow()
         guard currentTime >= requestStartedAt, currentTime < lease.deadline else {
@@ -204,6 +255,9 @@ public final class PatchgramRuntime {
             return false
         }
         self.storeEntitlementLocked(lease)
+        if let savedGrant {
+            self.premiumOfflineGrant = self.offlineGrantLocked(from: (savedGrant, highWater), now: currentTime)
+        }
         self.premiumLock.unlock()
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + max(0, lease.deadline - self.premiumClockNow())) {
             self.revalidatePremiumLease()
@@ -215,7 +269,7 @@ public final class PatchgramRuntime {
     public static var currentPremiumLeaseDeadline: Double? {
         self.premiumLock.lock()
         defer { self.premiumLock.unlock() }
-        return self.activeLocked(.extended, now: self.premiumClockNow()) ? self.premiumLease?.deadline : nil
+        return self.effectiveDeadlineLocked(now: self.premiumClockNow())
     }
 
     public static var premiumActive: Bool {
@@ -231,7 +285,12 @@ public final class PatchgramRuntime {
     }
 
     /// Pending preserves metadata in the manager, never effective capabilities in the runtime.
-    public static func clearPremiumAccess(leasePending: Bool = false) {
+    ///
+    /// `keepsOfflineGrant` is for a session that still exists while its lease is merely pending (a
+    /// cold launch, an App Attest repair): the saved subscription keeps Premium until its end date.
+    /// Everything else — a signed answer that the session or subscription is gone, a deactivated
+    /// device, a failed activation — removes it too.
+    public static func clearPremiumAccess(leasePending: Bool = false, keepsOfflineGrant: Bool = false) {
         self.premiumUpdateLock.lock()
         defer { self.premiumUpdateLock.unlock() }
         self.premiumLock.lock()
@@ -239,7 +298,13 @@ public final class PatchgramRuntime {
         self.premiumRevokedAt = now
         let store = self.premiumLeaseStore
         self.storeEntitlementLocked(nil)
+        if !keepsOfflineGrant {
+            self.premiumOfflineGrant = nil
+        }
         self.premiumLock.unlock()
+        if !keepsOfflineGrant {
+            store?.removeOfflineGrant()
+        }
         if let bootIdentity = self.premiumBootIdentity {
             store?.revoke(now: now, bootIdentity: bootIdentity)
         }
@@ -256,8 +321,12 @@ public final class PatchgramRuntime {
         let store = self.premiumLeaseStore
         self.premiumLock.unlock()
         let lease = self.premiumBootIdentity.flatMap { store?.load(now: now, bootIdentity: $0) }
+        // Another process (the app, for an extension) removes the file when it revokes.
+        let offline = store?.loadOfflineGrant()
+        store?.noteWallClock(self.premiumWallClockNow())
         self.premiumLock.lock()
         let previousId = self.premiumLease?.requestId
+        let previousOffline = self.premiumOfflineGrant.map { "\($0.grant.requestId):\(self.premiumClockNow() < $0.deadline)" }
         let currentTime = self.premiumClockNow()
         if let lease, lease.requestStartedAt > self.premiumRevokedAt,
            currentTime >= lease.requestStartedAt, currentTime < lease.deadline {
@@ -265,7 +334,9 @@ public final class PatchgramRuntime {
         } else {
             self.storeEntitlementLocked(nil)
         }
-        let changed = previousId != self.premiumLease?.requestId
+        self.premiumOfflineGrant = self.offlineGrantLocked(from: offline, now: currentTime)
+        let currentOffline = self.premiumOfflineGrant.map { "\($0.grant.requestId):\(currentTime < $0.deadline)" }
+        let changed = previousId != self.premiumLease?.requestId || previousOffline != currentOffline
         self.premiumLock.unlock()
         if changed { self.publishPremiumChange() }
     }
@@ -280,7 +351,7 @@ public final class PatchgramRuntime {
         self.premiumNotificationQueue.async {
             self.premiumLock.lock()
             let active = self.activeLocked(.extended, now: self.premiumClockNow())
-            let deadline: Double? = active ? self.premiumLease?.deadline : nil
+            let deadline: Double? = active ? self.effectiveDeadlineLocked(now: self.premiumClockNow()) : nil
             let features: UInt64 = PremiumFeature.allCases.reduce(0) { $0 | (self.activeLocked($1, now: self.premiumClockNow()) ? self.entFeatureBit($1) : 0) }
             self.premiumLock.unlock()
             let offline = active && self.alwaysOfflineValue.with { $0 }
