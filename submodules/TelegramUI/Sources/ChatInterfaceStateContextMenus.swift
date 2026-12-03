@@ -3440,7 +3440,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
         if let deletedAttribute = message.attributes.first(where: { $0 is PatchgramDeletedMessageAttribute }) as? PatchgramDeletedMessageAttribute {
             let text: String
             if let timestamp = deletedAttribute.timestamp {
-                let dateText = humanReadableStringForTimestamp(strings: chatPresentationInterfaceState.strings, dateTimeFormat: chatPresentationInterfaceState.dateTimeFormat, timestamp: timestamp, alwaysShowTime: true, allowYesterday: true).string
+                let dateText = patchgramHumanReadableStringForTimestamp(dateTimeFormat: chatPresentationInterfaceState.dateTimeFormat, timestamp: timestamp)
                 text = patchgramLocalizedFormat("Deleted %@", dateText)
             } else {
                 text = patchgramLocalized("Deleted")
@@ -3494,7 +3494,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
         // different mechanism from the plates above it, which is why it never matched them.
         if PatchgramRuntime.forwardedOriginalDate, let forwardInfo = message.forwardInfo {
             // Seconds follow the same switch that puts them on message timestamps.
-            let dateText = stringForFullDate(timestamp: forwardInfo.date, strings: chatPresentationInterfaceState.strings, dateTimeFormat: chatPresentationInterfaceState.dateTimeFormat)
+            let dateText = patchgramStringForFullDate(dateTimeFormat: chatPresentationInterfaceState.dateTimeFormat, timestamp: forwardInfo.date)
             let infoItem: ContextMenuItem = .custom(ChatReadReportContextItem(
                 context: context,
                 message: message,

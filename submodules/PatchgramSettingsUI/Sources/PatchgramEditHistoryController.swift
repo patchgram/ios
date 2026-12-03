@@ -295,7 +295,7 @@ private final class PatchgramEditHistoryControllerNode: ASDisplayNode, UIGesture
         if let deletedTimestamp = entry.deletedTimestamp {
             let text: String
             if let timestamp = deletedTimestamp {
-                let dateText = humanReadableStringForTimestamp(strings: self.presentationData.strings, dateTimeFormat: self.presentationData.dateTimeFormat, timestamp: timestamp, alwaysShowTime: true, allowYesterday: true).string
+                let dateText = patchgramHumanReadableStringForTimestamp(dateTimeFormat: self.presentationData.dateTimeFormat, timestamp: timestamp)
                 text = patchgramLocalizedFormat("Deleted %@", dateText)
             } else {
                 text = patchgramLocalized("Deleted")

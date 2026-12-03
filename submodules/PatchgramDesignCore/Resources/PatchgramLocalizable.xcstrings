@@ -10691,6 +10691,46 @@
         }
       }
     },
+    "today at %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "сегодня в %@"
+          }
+        }
+      }
+    },
+    "yesterday at %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "вчера в %@"
+          }
+        }
+      }
+    },
+    "tomorrow at %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "завтра в %@"
+          }
+        }
+      }
+    },
+    "%1$@ at %2$@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ в %2$@"
+          }
+        }
+      }
+    },
     "REACTIONS": {
       "localizations": {
         "ru": {
