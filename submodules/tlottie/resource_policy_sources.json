@@ -1,0 +1,16 @@
+{
+  "revision": "92df98dc209bc39b1e567ec74a8c86a0af5239de",
+  "sha256": {
+    "src/composition/json.rs": "a8751a886112ce44ccb60c2fdbc8d272a78bc96c6ca40aa133ae234f8e9d0217",
+    "src/composition/limits.rs": "530117b5b23bd71ea4cf8faf650d0b063576900278e435796f0ef828dfae951d",
+    "src/composition/parse.rs": "38b0a9b0df1a737597570d9dc00f9e1af6304cb68b6991f3a81301253166c2a3",
+    "src/error.rs": "7bd1a2024513ed2965051056a9948f4133d35645744a02497126520fcbfd051d",
+    "src/lib.rs": "f704b487e860f1550b69fa3f33e86556da791df5c3923a048af2a2db12a73212",
+    "src/renderer/cpu/executor.rs": "85a238343172adf999c17b299114c5addef207f47099f4b148bcb15a56040353",
+    "src/renderer/frame/budget.rs": "463a5928330df77673cba363677267fe13c28a95308f8ac2428bb382c04012c1",
+    "src/renderer/frame/evaluator.rs": "1a2cc43857190dd57d5a955af0a43dc8fcbc23b6644fedb839cffff304a2aed9",
+    "src/renderer/frame/geometry.rs": "724bd3c52806f0c65ae55c07d4a569f283cfec9b1edf9082e88567ec0ab4e4a4",
+    "src/renderer/frame/stroke.rs": "9cd7818aeef0ff7071b40c998c570ded5a7fd1ad3b7f80949ae927d3b30745e9",
+    "src/tests/dos.rs": "6f844e937afebcef3742df80724086da6694eea064c3ad3c0cba41bd41489b89"
+  }
+}

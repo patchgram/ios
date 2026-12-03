@@ -1,0 +1,16 @@
+--- a/apple/internal/resource_actions/actool.bzl
++++ b/apple/internal/resource_actions/actool.bzl
+@@ -196,11 +196,8 @@
+             supported on Xcode 26 or later.
+             """)
+ 
+-        if icon_files:
+-            fail("""
+-            Found .appiconset files among the assigned app_icons, which are ignored when Icon \
+-            Composer .icon bundles are present.
+-            """)
++        # Patchgram keeps classic alternate icons alongside Icon Composer bundles.
++        # actool accepts both and emits the corresponding alternate icon entries.
+ 
+         bundling_support.ensure_asset_catalog_files_not_in_xcassets(
+             extension = "icon",

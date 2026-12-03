@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/TelegramMessenger/Telegram-iOS",
+  "tag": "master",
+  "commit": "279f89e4d4f63f17227bf877dc3d8990f22ecd58",
+  "previous_commit": "fb0e62ba8a147f0821da6aa63c09da7d79a10111",
+  "app_version": "13.0",
+  "upstream_app_version": "13.1.2"
+}

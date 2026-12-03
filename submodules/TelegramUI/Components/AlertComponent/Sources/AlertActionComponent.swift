@@ -1,0 +1,289 @@
+import Foundation
+import UIKit
+import AsyncDisplayKit
+import Display
+import ComponentFlow
+import SwiftSignalKit
+import AccountContext
+import TelegramPresentationData
+import MultilineTextComponent
+import MarqueeComponent
+import GlassBackgroundComponent
+import ActivityIndicatorComponent
+import PatchgramDesignCore
+
+private let titleFont = Font.medium(17.0)
+private let boldTitleFont = Font.semibold(17.0)
+// 12.0 sets a plain action in `Font.regular(theme.baseFontSize)` and a default one in semibold
+// (`TextAlertController.swift:128-135`); the glass action is medium.
+private let legacyTitleFont = Font.regular(17.0)
+private let legacyBoldTitleFont = Font.semibold(17.0)
+
+final class AlertActionComponent: Component {
+    typealias EnvironmentType = AlertComponentEnvironment
+    
+    // 12.0's action row is 44 tall (`TextAlertController.swift:370`); the glass one is 48.
+    static var actionHeight: CGFloat {
+        return PatchgramDesign.isLegacyDesignEnabled ? 44.0 : 48.0
+    }
+    
+    struct Theme: Equatable {
+        enum Font {
+            case regular
+            case bold
+        }
+        
+        let background: UIColor
+        /// What the cell is filled with while pressed. 12.0 fills it edge to edge with
+        /// `highlightedItemColor`; the glass action dims its pill instead and leaves this unused.
+        let highlight: UIColor
+        let foreground: UIColor
+        let secondary: UIColor
+        let disabled: UIColor
+        let font: Font
+    }
+    
+    let theme: Theme
+    let title: String
+    let isHighlighted: Bool
+    let isEnabled: Signal<Bool, NoError>
+    let progress: Signal<Bool, NoError>
+    
+    init(
+        theme: Theme,
+        title: String,
+        isHighlighted: Bool,
+        isEnabled: Signal<Bool, NoError>,
+        progress: Signal<Bool, NoError>
+    ) {
+        self.theme = theme
+        self.title = title
+        self.isHighlighted = isHighlighted
+        self.isEnabled = isEnabled
+        self.progress = progress
+    }
+    
+    static func ==(lhs: AlertActionComponent, rhs: AlertActionComponent) -> Bool {
+        if lhs.theme != rhs.theme {
+            return false
+        }
+        if lhs.title != rhs.title {
+            return false
+        }
+        if lhs.isHighlighted != rhs.isHighlighted {
+            return false
+        }
+        return true
+    }
+    
+    final class View: UIView {
+        private let backgroundView = UIView()
+        private let title = ComponentView<Empty>()
+        private var activity: ComponentView<Empty>?
+                
+        private var component: AlertActionComponent?
+        private weak var state: EmptyComponentState?
+        
+        private var isEnabledDisposable: Disposable?
+        private var isEnabled = true
+
+        var isActionEnabled: Bool {
+            return self.isEnabled
+        }
+        
+        private var progressDisposable: Disposable?
+        private var hasProgress = false
+        
+        private var isUpdating = false
+        
+        /// VoiceOver: performs the action, as tapping it does (the alert's gesture recognizer picks it by location).
+        var accessibilityPerform: (() -> Void)?
+                
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            
+            self.backgroundView.clipsToBounds = true
+            self.addSubview(self.backgroundView)
+        }
+        
+        required init?(coder: NSCoder) {
+            preconditionFailure()
+        }
+        
+        deinit {
+            self.isEnabledDisposable?.dispose()
+            self.progressDisposable?.dispose()
+        }
+        
+        override func accessibilityActivate() -> Bool {
+            guard self.isEnabled, let accessibilityPerform = self.accessibilityPerform else {
+                return false
+            }
+            accessibilityPerform()
+            return true
+        }
+        
+        func update(component: AlertActionComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<AlertComponentEnvironment>, transition: ComponentTransition) -> CGSize {
+            self.isUpdating = true
+            defer {
+                self.isUpdating = false
+            }
+            if self.component == nil {
+                self.isEnabledDisposable = (component.isEnabled
+                |> deliverOnMainQueue).start(next: { [weak self] isEnabled in
+                    guard let self else {
+                        return
+                    }
+                    self.isEnabled = isEnabled
+                    if !self.isUpdating {
+                        self.state?.updated(transition: .easeInOut(duration: 0.25))
+                    }
+                })
+                
+                self.progressDisposable = (component.progress
+                |> deliverOnMainQueue).start(next: { [weak self] hasProgress in
+                    guard let self else {
+                        return
+                    }
+                    self.hasProgress = hasProgress
+                    if !self.isUpdating {
+                        self.state?.updated(transition: .easeInOut(duration: 0.25))
+                    }
+                })
+            }
+            self.component = component
+            self.state = state
+            
+            // The title is drawn in its final colour rather than drawn white and tinted: a layer
+            // tint recolours every pixel it covers, so an action whose title carries the peer's
+            // name — "Delete for me and 😀" — came out with the emoji painted destructive red.
+            // TextNode tints the `$` attachment from its own range colour, so the premium icon
+            // still follows the action.
+            let isLegacyFont = PatchgramDesign.isLegacyDesignEnabled
+            let resolvedTitleFont: UIFont
+            if component.theme.font == .bold {
+                resolvedTitleFont = isLegacyFont ? legacyBoldTitleFont : boldTitleFont
+            } else {
+                resolvedTitleFont = isLegacyFont ? legacyTitleFont : titleFont
+            }
+            // The dimming below is on the cell, not the title, so a disabled action has to say so in
+            // its own colour or it reads as tappable.
+            let titleColor = self.isEnabled ? component.theme.foreground : component.theme.disabled
+            let attributedString = NSMutableAttributedString(string: component.title, font: resolvedTitleFont, textColor: titleColor, paragraphAlignment: .center)
+            if let range = attributedString.string.range(of: "$") {
+                attributedString.addAttribute(.attachment, value: UIImage(bundleImageName: "Item List/PremiumIcon")!, range: NSRange(range, in: attributedString.string))
+                attributedString.addAttribute(.foregroundColor, value: titleColor, range: NSRange(range, in: attributedString.string))
+                attributedString.addAttribute(.baselineOffset, value: 2.0, range: NSRange(range, in: attributedString.string))
+            }
+                  
+            // VoiceOver: one button named by its title ("$" stands for the Premium icon and is not read).
+            self.isAccessibilityElement = true
+            self.accessibilityLabel = component.title.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)
+            self.accessibilityTraits = self.isEnabled ? .button : [.button, .notEnabled]
+            
+            let titlePadding: CGFloat = 16.0
+            let availableTitleWidth = max(1.0, availableSize.width - titlePadding * 2.0)
+            let titleComponent: AnyComponent<Empty>
+            // Keep TextNode for premium attachments; plain overflowing glass actions scroll
+            // instead of truncating the choice the user is about to confirm.
+            if !isLegacyFont, !component.title.contains("$"), attributedString.size().width > availableTitleWidth {
+                titleComponent = AnyComponent(MarqueeComponent(attributedText: attributedString, maxWidth: availableTitleWidth))
+            } else {
+                titleComponent = AnyComponent(MultilineTextComponent(
+                    text: .plain(attributedString),
+                    horizontalAlignment: .center,
+                    maximumNumberOfLines: 1
+                ))
+            }
+            let titleSize = self.title.update(
+                transition: .immediate,
+                component: titleComponent,
+                environment: {},
+                containerSize: CGSize(width: availableTitleWidth, height: availableSize.height)
+            )
+            if let titleView = self.title.view {
+                if titleView.superview == nil {
+                    self.addSubview(titleView)
+                }
+                titleView.bounds = CGRect(origin: .zero, size: titleSize)
+                transition.setAlpha(view: titleView, alpha: self.hasProgress ? 0.0 : 1.0)
+            }
+            
+            if self.hasProgress {
+                let activity: ComponentView<Empty>
+                if let current = self.activity {
+                    activity = current
+                } else {
+                    activity = ComponentView()
+                    self.activity = activity
+                }
+                let activitySize = CGSize(width: 18.0, height: 18.0)
+                let _ = activity.update(
+                    transition: transition,
+                    component: AnyComponent(ActivityIndicatorComponent(color: component.theme.secondary)),
+                    environment: {},
+                    containerSize: activitySize
+                )
+                if let activityView = activity.view {
+                    activityView.bounds = CGRect(origin: .zero, size: activitySize)
+                }
+            } else if let activity = self.activity {
+                self.activity = nil
+                if let activityView = activity.view {
+                    transition.setAlpha(view: activityView, alpha: 0.0, completion: { _ in
+                        activityView.removeFromSuperview()
+                    })
+                }
+            }
+            
+            let isLegacyAlert = PatchgramDesign.isLegacyDesignEnabled
+
+            let buttonAlpha: CGFloat
+            if self.isEnabled {
+                // 12.0 shows the press as a filled cell, not as a dimmed one.
+                buttonAlpha = (component.isHighlighted && !isLegacyAlert) ? 0.35 : 1.0
+            } else {
+                buttonAlpha = 0.2
+            }
+            
+            // 12.0's cell is transparent until pressed, and square: the whole row is divided by
+            // hairlines rather than made of separate pills.
+            transition.setBackgroundColor(view: self.backgroundView, color: (isLegacyAlert && component.isHighlighted) ? component.theme.highlight : component.theme.background)
+            transition.setAlpha(view: self.backgroundView, alpha: buttonAlpha)
+            self.backgroundView.layer.cornerRadius = isLegacyAlert ? 0.0 : availableSize.height * 0.5
+            
+            return CGSize(width: titleSize.width + titlePadding * 2.0, height: availableSize.height)
+        }
+        
+        func applySize(size: CGSize, transition: ComponentTransition) {
+            transition.setFrame(view: self.backgroundView, frame: CGRect(origin: .zero, size: size))
+            
+            if let titleView = self.title.view {
+                let titleSize = titleView.bounds.size
+                let titleFrame = CGRect(origin: CGPoint(x: floorToScreenPixels((size.width - titleSize.width) / 2.0), y: floorToScreenPixels((size.height - titleSize.height) / 2.0)), size: titleSize)
+                transition.setFrame(view: titleView, frame: titleFrame)
+            }
+            
+            if let activityView = self.activity?.view {
+                var activityTransition = transition
+                if activityView.superview == nil {
+                    self.addSubview(activityView)
+                    transition.animateAlpha(view: activityView, from: 0.0, to: 1.0)
+                    activityTransition = .immediate
+                }
+                let activitySize = activityView.bounds.size
+                let activityFrame = CGRect(origin: CGPoint(x: floorToScreenPixels((size.width - activitySize.width) / 2.0), y: floorToScreenPixels((size.height - activitySize.height) / 2.0)), size: activitySize)
+                activityTransition.setPosition(view: activityView, position: activityFrame.center)
+                activityView.transform = CGAffineTransformMakeScale(0.7, 0.7)
+            }
+        }
+    }
+    
+    func makeView() -> View {
+        return View(frame: CGRect())
+    }
+    
+    func update(view: View, availableSize: CGSize, state: EmptyComponentState, environment: Environment<AlertComponentEnvironment>, transition: ComponentTransition) -> CGSize {
+        return view.update(component: self, availableSize: availableSize, state: state, environment: environment, transition: transition)
+    }
+}

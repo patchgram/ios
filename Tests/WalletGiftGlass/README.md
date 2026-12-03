@@ -1,0 +1,5 @@
+Run `python3 Tests/WalletGiftGlass/run.py` for rounded-shape projection, unchanged perspective x/y, actual sibling z-plane ordering, and wallet hierarchy regression checks.
+
+`python3 Tests/WalletGiftGlass/build.py` builds an isolated UIKit simulator app using the production glass view and depth-ordering helper. Install the printed `.app`, then launch `cc.patchgram.walletgiftglassprobe` on a booted iOS simulator. The probe uses the wallet's actual z positions: background 127.98, upright glass 127.99, foreground 128. It checks flat, tiny positive/negative/mixed tilts, stronger opposite tilts, collapsed scale, recoloring, and cleanup, saving images and `result.txt` in Documents.
+
+Pass `-originalDepth` to reproduce the original depth ordering; on iOS 27.0 the tiny negative tilt (-0.01 radians pitch/yaw) fails the material-visibility pixel check. Without the flag, both card faces use the production ordered projection. Pass `-holdLifted` to hold the stronger positive tilt for a framebuffer screenshot.

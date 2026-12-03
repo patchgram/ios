@@ -1,0 +1,39 @@
+diff --git a/xcodeproj/internal/bazel_integration_files/copy_outputs.sh b/xcodeproj/internal/bazel_integration_files/copy_outputs.sh
+index 07018742..e81f9bc4 100755
+--- a/xcodeproj/internal/bazel_integration_files/copy_outputs.sh
++++ b/xcodeproj/internal/bazel_integration_files/copy_outputs.sh
+@@ -32,6 +32,14 @@ if [[ "$ACTION" != indexbuild ]]; then
+       ln -sfh "$PWD/$BAZEL_OUTPUTS_PRODUCT_BASENAME" "$TARGET_BUILD_DIR/$PRODUCT_NAME"
+     else
+       # Product is a bundle
++      readonly destination_product="$TARGET_BUILD_DIR/$BAZEL_OUTPUTS_PRODUCT_BASENAME"
++
++      # Bazel outputs are read-only. macOS's openrsync can ignore --chmod, so
++      # make an existing destination writable before rsync updates it.
++      if [[ -e "$destination_product" ]]; then
++        chmod -R u+w "$destination_product"
++      fi
++
+       # NOTE: use `which` to find the path to `rsync`.
+       # In macOS 15.4, the system `rsync` is using `openrsync` which contains some permission issues.
+       # This allows users to workaround the issue by overriding the system `rsync` with a working version.
+@@ -49,6 +57,19 @@ if [[ "$ACTION" != indexbuild ]]; then
+         "$BAZEL_OUTPUTS_PRODUCT_BASENAME" \
+         "$TARGET_BUILD_DIR"
+
++      # Xcode mutates bundle metadata after this phase. Keep the copied product
++      # writable even when openrsync preserved Bazel's read-only permissions.
++      chmod -R u+w "$destination_product"
++
++      # Xcode 26 no longer creates the destination directory before its Swift
++      # module copy actions. The framework rsync intentionally excludes
++      # Modules, so ensure the directory hierarchy exists for those actions.
++      if [[ "${WRAPPER_EXTENSION:-}" == "framework" && -n "${PRODUCT_MODULE_NAME:-}" ]]; then
++        chmod u+rwx "$TARGET_BUILD_DIR/$WRAPPER_NAME"
++        mkdir -p \
++          "$TARGET_BUILD_DIR/$WRAPPER_NAME/Modules/$PRODUCT_MODULE_NAME.swiftmodule/Project"
++      fi
++
+       if [[ -n "${TEST_HOST:-}" ]]; then
+         # We need to re-sign test frameworks that Xcode placed into the test
+         # host un-signed

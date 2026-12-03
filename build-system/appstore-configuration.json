@@ -1,0 +1,13 @@
+{
+	"bundle_id": "com.patchgram",
+	"api_id": "{! get one at https://my.telegram.org/apps !}",
+	"api_hash": "{! get one at https://my.telegram.org/apps !}",
+	"team_id": "{! your Apple Developer team id !}",
+	"is_internal_build": "false",
+	"is_appstore_build": "true",
+	"appstore_id": "0",
+	"app_specific_url_scheme": "pg",
+	"premium_iap_product_id": "",
+	"enable_siri": true,
+	"enable_icloud": false
+}

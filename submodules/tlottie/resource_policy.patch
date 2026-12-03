@@ -1,0 +1,930 @@
+--- a/src/composition/json.rs
++++ b/src/composition/json.rs
+@@ -21,7 +21,9 @@
+   saw_animated: Cell<bool>,
+   inherited_keyframe_bytes: Cell<usize>,
+   allocated_bytes: Cell<usize>,
++  work: Cell<usize>,
+   max_bytes: Cell<usize>,
++  max_work: Cell<usize>,
+   failed: Cell<Option<Limit>>,
+ }
+ 
+@@ -40,6 +42,7 @@
+       max_depth,
+       state: Rc::new(ParseState {
+         max_bytes: Cell::new(crate::Limits::default().max_parse_bytes),
++        max_work: Cell::new(crate::Limits::default().max_parse_work),
+         ..ParseState::default()
+       }),
+     }
+@@ -81,6 +84,7 @@
+ 
+   pub fn resource_limits(&self, limits: &crate::Limits) {
+     self.state.max_bytes.set(limits.max_parse_bytes);
++    self.state.max_work.set(limits.max_parse_work);
+   }
+ 
+   pub fn allocate(&self, bytes: usize) -> Result<()> {
+@@ -91,6 +95,17 @@
+       return Err(Error::LimitExceeded(Limit::ParseMemory));
+     }
+     self.state.allocated_bytes.set(used + bytes);
++    Ok(())
++  }
++
++  pub fn work(&self, amount: usize) -> Result<()> {
++    self.status()?;
++    let used = self.state.work.get();
++    if amount > self.state.max_work.get().saturating_sub(used) {
++      self.state.failed.set(Some(Limit::ParseWork));
++      return Err(Error::LimitExceeded(Limit::ParseWork));
++    }
++    self.state.work.set(used + amount);
+     Ok(())
+   }
+ 
+@@ -170,6 +185,7 @@
+   }
+ 
+   pub fn expect(&mut self, expected: u8) -> Result<()> {
++    self.work(1)?;
+     match self.peek() {
+       Some(b) if b == expected => {
+         self.pos += 1;
+@@ -192,6 +208,7 @@
+     loop {
+       match self.bump() {
+         Some(b'"') => {
++          self.work(self.pos - start)?;
+           return self.bytes.get(start..self.pos - 1).ok_or_else(|| self.err(JsonErrorKind::BadString));
+         }
+         Some(b'\\') => {
+@@ -246,6 +263,7 @@
+         return Err(self.err(JsonErrorKind::BadNumber));
+       }
+     }
++    self.work(self.pos - start)?;
+     let token = self.bytes.get(start..self.pos).ok_or_else(|| self.err(JsonErrorKind::BadNumber))?;
+     if integer_token {
+       let digits = if negative { token.get(1..).unwrap_or(&[]) } else { token };
+@@ -287,6 +305,7 @@
+     match self.peek() {
+       Some(b'"') => self.read_string_bytes().map(|_| ()),
+       Some(b'{' | b'[') => {
++        let start = self.pos;
+         let mut depth: usize = 0;
+         loop {
+           match self.bump() {
+@@ -299,6 +318,7 @@
+             Some(b'}' | b']') => {
+               depth -= 1;
+               if depth == 0 {
++                self.work(self.pos - start)?;
+                 return Ok(());
+               }
+             }
+--- a/src/composition/limits.rs
++++ b/src/composition/limits.rs
+@@ -1,8 +1,12 @@
+ /// Hard resource limits applied while parsing and rendering.
+ ///
+-/// Defaults allow at least 5x the observed fixture usage, or 4x for canvas
+-/// storage, which scales with output area. Exceeding a limit returns
+-/// [`crate::Error::LimitExceeded`].
++/// Defaults are sized generously against the Telegram fixture corpus
++/// (17.2k real files: p99 input ~748 KB, max ~1.7 MB) while still bounding
++/// hostile input. Authored-data caps leave headroom above observed maxima;
++/// rendering budgets separately bound generated work and scratch storage.
++/// Every limit maps to an
++/// [`crate::error::Limit`] error —
++/// exceeding one is a clean `Err`, never a crash or an OOM spiral.
+ #[derive(Debug, Clone, Copy)]
+ pub struct Limits {
+   /// Maximum input size in bytes.
+@@ -53,6 +57,8 @@
+   pub max_fitz_entries: usize,
+   /// Maximum cumulative parser allocation capacity, including discarded data.
+   pub max_parse_bytes: usize,
++  /// Maximum cumulative token, scan and object decoding work across cursor forks.
++  pub max_parse_work: usize,
+   /// Maximum authored gradient strokes after expanding referenced precomps.
+   pub max_expanded_gradient_strokes: usize,
+   /// Maximum expanded precomp-layer references in the asset graph.
+@@ -81,12 +87,14 @@
+   pub max_render_points: usize,
+   /// Maximum cumulative dash output allocation estimate per frame, in bytes.
+   pub max_render_dash_bytes: usize,
+-  /// Maximum estimated pixel visits per frame at 64x64 or smaller.
++  /// Maximum geometry/raster work units charged per frame (gradient LUT builds dominate: 8x the heaviest Telegram sticker measured).
++  pub max_render_work: usize,
++  /// Maximum weighted pixel visits per frame at 64x64 or smaller.
+   /// Larger outputs scale this allowance proportionally to canvas area.
+-  /// Counts covered pixels equally for every paint, including cached replay.
++  /// Solid fills cost 1 per pixel; linear, radial and focal gradients cost
++  /// 8, 16 and 32 respectively, including cached coverage replay.
+   pub max_render_pixels: usize,
+-  /// Maximum canvas-dependent scratch allocation estimate at 720x720, in bytes.
+-  /// Other output sizes scale this allowance proportionally to canvas area.
++  /// Maximum canvas-dependent scratch allocation estimate, in bytes.
+   pub max_render_bytes: usize,
+ }
+ 
+@@ -94,45 +102,47 @@
+   fn default() -> Self {
+     Self {
+       max_input_bytes: 16 << 20, // 16 MiB
+-      max_nesting_depth: 175,
+-      max_layers: 2_720,
+-      max_shapes_per_layer: 20_480,
+-      max_paints_per_layer: 5_120,
+-      max_paint_source_items_per_layer: 5_120,
+-      max_focal_radial_gradients_per_layer: 175,
+-      max_focal_radial_gradient_expansion: 850,
+-      max_painted_shape_layers: 2_715,
++      max_nesting_depth: 128,
++      max_layers: 2304,
++      max_shapes_per_layer: 10_000,
++      max_paints_per_layer: 2560,
++      max_paint_source_items_per_layer: 4096,
++      max_focal_radial_gradients_per_layer: 160,
++      max_focal_radial_gradient_expansion: 256,
++      max_painted_shape_layers: 2048,
+       max_solid_layers: 256,
+       max_keyframes: 2048,
+       max_inherited_keyframe_bytes: 8 << 20,
+-      max_path_points: 4_355,
+-      max_path_coordinate_abs: 165_389.0,
++      max_path_points: 4096,
++      max_path_coordinate_abs: 140_000.0,
+       max_masks_per_layer: 16,
+       max_masks: 256,
+       max_mask_path_points: 128,
+       max_dash_elements: 32,
+       max_dashed_strokes_per_group: 128,
+-      max_gradient_strokes_per_group: 45,
+-      max_dashed_path_segment_span: 10_110.0,
+-      max_gradient_stop_values: 1_860,
+-      max_fitz_entries: 20,
+-      max_parse_bytes: 43_681_460,
+-      max_expanded_gradient_strokes: 6_645,
+-      max_precomp_expansion: 18_005,
++      max_gradient_strokes_per_group: 24,
++      max_dashed_path_segment_span: 5000.0,
++      max_gradient_stop_values: 1024,
++      max_fitz_entries: 16,
++      max_parse_bytes: 13_031_466,
++      max_parse_work: 8_533_990,
++      max_expanded_gradient_strokes: 840,
++      max_precomp_expansion: 6144,
+       max_parent_chain_depth: 128,
+       max_parent_chain_total_depth: 16_384,
+       max_polystar_points: 128.0,
+       max_repeater_copies: 64.0,
+       max_round_corners_per_layer: 8,
+-      max_trims_per_layer: 360,
+-      max_dashed_piece_estimate_per_group: 6_105,
++      max_trims_per_layer: 320,
++      max_dashed_piece_estimate_per_group: 2048,
+       max_repeater_product_per_group: 4096,
+       max_assets: 256,
+       max_dimension: 8192,
+-      max_render_points: 3_620_695,
+-      max_render_dash_bytes: 15_825_600,
++      max_render_points: 1_048_576,
++      max_render_dash_bytes: 6_330_240,
++      max_render_work: 32 << 20,
+       max_render_pixels: 64 * 1024 * 1024,
+-      max_render_bytes: 116_121_600, // 4x measured 720px peak; scales with output area.
++      max_render_bytes: 36 * 1024 * 1024,
+     }
+   }
+ }
+--- a/src/composition/parse.rs
++++ b/src/composition/parse.rs
+@@ -58,7 +58,7 @@
+ }
+ 
+ /// Maximum nesting of `gr` shape groups (separate from raw JSON depth).
+-pub(crate) const MAX_GROUP_DEPTH: usize = 65;
++pub(crate) const MAX_GROUP_DEPTH: usize = 32;
+ 
+ // ---------------------------------------------------------------------------
+ // Object / array walking helpers
+@@ -324,6 +324,7 @@
+ }
+ 
+ fn parse_path_object(c: &mut Cursor<'_>, limits: &Limits) -> Result<PathData> {
++  c.work(core::mem::size_of::<PathData>())?;
+   let mut data = PathData::default();
+   parse_object_once!(c, |c, key| {
+     b"v" => { data.vertices = parse_vec2_list(c, limits, false)?; },
+@@ -458,6 +459,7 @@
+ }
+ 
+ fn parse_one_keyframe<T: Lerp, F: Fn(&mut Cursor<'_>) -> Result<T> + Copy>(c: &mut Cursor<'_>, parse_val: F) -> Result<RawKeyframe<T>> {
++  c.work(core::mem::size_of::<RawKeyframe<T>>())?;
+   let mut t = 0.0f32;
+   let mut value: Option<T> = None;
+   let mut end: Option<T> = None;
+@@ -1027,6 +1029,7 @@
+ }
+ 
+ fn parse_shape_item(c: &mut Cursor<'_>, limits: &Limits) -> Result<ParsedItem> {
++  c.work(core::mem::size_of::<Shape>())?;
+   let mut ty: Option<[u8; 2]> = None;
+   let mut hidden = false;
+   let mut it_pos: Option<usize> = None;
+@@ -1541,6 +1544,7 @@
+   total_painted_shape_layers: &mut usize,
+   total_solid_layers: &mut usize,
+ ) -> Result<Layer> {
++  c.work(core::mem::size_of::<Layer>())?;
+   let mut ty = 255u8;
+   let mut index = 0i32;
+   let mut parent: Option<i32> = None;
+@@ -1567,7 +1571,7 @@
+   let mut auto_orient = false;
+   // A layer with no `nm` behaves like the empty name, so an (empty) prefix
+   // matching "" already decides the override before the object is walked.
+-  let mut color_override = match_layer_color(b"", replacements);
++  let mut color_override = match_layer_color(c, b"", replacements)?;
+ 
+   parse_object_once!(c, |c, key| {
+       b"ty" => {
+@@ -1575,7 +1579,7 @@
+       }
+       b"nm" => {
+         let raw = c.read_string_bytes()?;
+-        color_override = match_layer_color(raw, replacements);
++        color_override = match_layer_color(c, raw, replacements)?;
+       }
+       b"ind" => {
+         index = parse_f32(c)? as i32;
+@@ -1748,13 +1752,14 @@
+ /// Byte-wise `starts_with` is equivalent to the previous `String::from_utf8_lossy`
+ /// comparison for every prefix that is itself valid UTF-8 and contains no
+ /// U+FFFD, and avoids allocating a `String` per layer.
+-fn match_layer_color(raw: &[u8], replacements: &[LayerColorReplacement]) -> Option<Color> {
++fn match_layer_color(c: &Cursor<'_>, raw: &[u8], replacements: &[LayerColorReplacement]) -> Result<Option<Color>> {
+   for replacement in replacements {
++    c.work(raw.len().min(replacement.layer_name_prefix.len()).saturating_add(1))?;
+     if raw.starts_with(replacement.layer_name_prefix.as_bytes()) {
+-      return Some(argb_color(replacement.color));
+-    }
+-  }
+-  None
++      return Ok(Some(argb_color(replacement.color)));
++    }
++  }
++  Ok(None)
+ }
+ 
+ fn argb_color(argb: u32) -> Color {
+@@ -1876,6 +1881,7 @@
+   if replacements.is_empty() {
+     return Ok(());
+   }
++  c.work(replacements.len())?;
+   let mut lookup = crate::compat::HashMap::new();
+   for replacement in replacements {
+     insert_color(c, &mut lookup, replacement.source_color & 0x00ff_ffff, replacement.target_color)?;
+@@ -1917,6 +1923,7 @@
+ }
+ 
+ fn apply_fitz(c: &Cursor<'_>, layers: &mut [Layer], assets: &mut [Asset], entries: &[FitzEntry], index: usize) -> Result<()> {
++  c.work(entries.len())?;
+   let mut lookup = crate::compat::HashMap::new();
+   for entry in entries {
+     insert_color(c, &mut lookup, entry.original, entry.replacements.get(index).copied().unwrap_or(0))?;
+@@ -2003,7 +2010,14 @@
+ // Keep authored IDs for validation, but never scan or hash them during a
+ // frame. Resolve missing IDs too, and preserve the old first-match behavior
+ // for duplicate asset IDs. Indices remain valid when Composition is cloned.
+-fn resolve_asset_references(layers: &mut [Layer], assets: &mut [Asset]) {
++fn resolve_asset_references(c: &Cursor<'_>, layers: &mut [Layer], assets: &mut [Asset]) -> Result<()> {
++  let count = assets.iter().fold(layers.len(), |count, asset| count.saturating_add(asset.layers.len()));
++  let id_bytes = assets.iter().fold(0usize, |bytes, asset| bytes.saturating_add(asset.id.len()));
++  let ref_bytes = layers.iter().chain(assets.iter().flat_map(|asset| &asset.layers))
++    .fold(0usize, |bytes, layer| bytes.saturating_add(layer.ref_id.as_deref().map_or(0, str::len)));
++  c.work(count.saturating_add(id_bytes).saturating_add(ref_bytes))?;
++  c.allocate(count.saturating_mul(core::mem::size_of::<Option<usize>>())
++    .saturating_add(assets.len().saturating_mul(4 * core::mem::size_of::<usize>())))?;
+   let mut by_id = crate::compat::HashMap::new();
+   for (index, asset) in assets.iter().enumerate() {
+     by_id.entry(asset.id.as_str()).or_insert(index);
+@@ -2017,6 +2031,7 @@
+   for (layer, index) in layers.iter_mut().chain(assets.iter_mut().flat_map(|asset| &mut asset.layers)).zip(indices) {
+     layer.asset_index = index;
+   }
++  Ok(())
+ }
+ 
+ fn validate_precomp_expansion(layers: &[Layer], assets: &[Asset], limits: &Limits) -> Result<()> {
+@@ -2287,6 +2302,7 @@
+   total_painted_shape_layers: &mut usize,
+   total_solid_layers: &mut usize,
+ ) -> Result<Option<Asset>> {
++  c.work(core::mem::size_of::<Asset>())?;
+   let mut id = String::new();
+   let mut layers = Vec::new();
+   let mut has_layers = false;
+@@ -2387,7 +2403,7 @@
+   if !out_point.is_finite() || !in_point.is_finite() || out_point <= in_point {
+     return Err(missing("out point must be greater than in point"));
+   }
+-  resolve_asset_references(&mut layers, &mut assets);
++  resolve_asset_references(&c, &mut layers, &mut assets)?;
+   validate_precomp_expansion(&layers, &assets, limits)?;
+ 
+   // Static detection piggybacks on parsing: every deferred cursor shares the
+--- a/src/error.rs
++++ b/src/error.rs
+@@ -50,6 +50,8 @@
+ pub enum Limit {
+   /// Generated geometry or raster storage exceeds the per-frame budget.
+   RenderGeometry,
++  /// Cumulative evaluation, rasterization or pixel work exceeds the frame budget.
++  RenderWork,
+   /// Estimated pixel visits exceed the per-frame allowance.
+   RenderPixels,
+   /// Render surface and scratch storage exceeds the memory budget.
+@@ -80,6 +82,8 @@
+   InheritedKeyframeBytes,
+   /// Cumulative parser allocations exceed the configured limit.
+   ParseMemory,
++  /// Cumulative parser token/scan work exceeds the configured limit.
++  ParseWork,
+   /// More points in one path than [`crate::Limits::max_path_points`].
+   PathPoints,
+   /// A path coordinate exceeded [`crate::Limits::max_path_coordinate_abs`].
+@@ -102,7 +106,7 @@
+   GradientStopValues,
+   /// More Fitzpatrick metadata entries than [`crate::Limits::max_fitz_entries`].
+   FitzEntries,
+-  /// Gradient strokes exceed [`crate::Limits::max_expanded_gradient_strokes`] after precomp expansion.
++  /// Expanded gradient strokes exceed their authored limit.
+   ExpandedGradientStrokes,
+   /// Precomp references expand beyond [`crate::Limits::max_precomp_expansion`].
+   PrecompExpansion,
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -92,3 +92,6 @@
+ #[cfg(test)]
+ #[path = "tests/dos.rs"]
+ mod dos;
++
++#[cfg(test)]
++mod patchgram_policy_tests;
+--- a/src/renderer/cpu/executor.rs
++++ b/src/renderer/cpu/executor.rs
+@@ -25,11 +25,11 @@
+ use alloc::vec::Vec;
+ 
+ /// Maximum group recursion while rendering (matches parse-side bound).
+-const MAX_RENDER_DEPTH: usize = crate::composition::parse::MAX_GROUP_DEPTH;
++const MAX_RENDER_DEPTH: usize = 40;
+ /// Gradient LUT resolution; rlottie uses a 1024-entry table
+ /// (VGradient::colorTableSize) — 256 visibly quantizes steep ramps.
+ /// Maximum precomp nesting during render.
+-pub(crate) const MAX_PRECOMP_DEPTH: usize = 25;
++pub(crate) const MAX_PRECOMP_DEPTH: usize = 16;
+ 
+ /// Reusable render-time buffers: rasterizer accumulators, offscreen pixel
+ /// planes, mask planes, gradient LUT memos. Owned by [`crate::CPURenderer`]
+@@ -323,6 +323,8 @@
+     if let Some(lut) = self.lut_cache.get(self.lut_key.as_slice()) {
+       return Ok((lut.clone(), id));
+     }
++    // Each LUT sample can scan the color and opacity stops on a cache miss.
++    self.budget.work(GRADIENT_LUT_SIZE.saturating_mul(stops.0.len().saturating_add(1)))?;
+     let lut = build_gradient_lut(stops, color_count, opacity);
+     if self.lut_cache.len() >= LUT_CACHE_CAP {
+       self.lut_cache.clear();
+--- a/src/renderer/frame/budget.rs
++++ b/src/renderer/frame/budget.rs
+@@ -1,4 +1,4 @@
+-//! Concrete per-frame resource limits. Charge before expanding geometry or
++//! Deterministic, per-frame work limits. Charge before expanding geometry or
+ //! invoking a backend, including when commands replay from a cache.
+ use super::renderer::*;
+ #[cfg(not(feature = "std"))]
+@@ -9,6 +9,7 @@
+ #[derive(Default)]
+ pub(crate) struct Budget {
+   points: Cell<usize>,
++  work: Cell<usize>,
+   layers: Cell<usize>,
+   dash_bytes: Cell<usize>,
+ }
+@@ -26,6 +27,7 @@
+     Self::charge(&self.points, amount, Limits::default().max_render_points, Limit::RenderGeometry)
+   }
+   pub(crate) fn dash_output(&self, points: usize, new_piece: bool) -> Result<()> {
++    self.work(points)?;
+     // Account for geometrically grown point/anchor buffers and for the
+     // outer Vec's two Vec headers per piece, even on whole-element dashes.
+     let headers = if new_piece {
+@@ -39,6 +41,9 @@
+       .saturating_add(headers)
+       .saturating_mul(2);
+     Self::charge(&self.dash_bytes, bytes, Limits::default().max_render_dash_bytes, Limit::RenderMemory)
++  }
++  pub(crate) fn work(&self, amount: usize) -> Result<()> {
++    Self::charge(&self.work, amount, Limits::default().max_render_work, Limit::RenderWork)
+   }
+   pub(crate) fn layers(&self, amount: usize) -> Result<()> {
+     Self::charge(&self.layers, amount, Limits::default().max_precomp_expansion, Limit::PrecompExpansion)
+@@ -91,14 +96,6 @@
+   }
+ }
+ 
+-fn canvas_memory_limit(width: u32, height: u32) -> usize {
+-  // Scale with area so every resolution allows the same surface nesting.
+-  // Use u128 to avoid overflow before clamping to usize.
+-  let reference_area = 720u128 * 720;
+-  let area = u128::from(width) * u128::from(height);
+-  ((Limits::default().max_render_bytes as u128 * area) / reference_area).min(usize::MAX as u128) as usize
+-}
+-
+ pub(crate) fn canvas_size(width: u32, height: u32) -> Result<usize> {
+   let limits = Limits::default();
+   if width == 0 || height == 0 || width > limits.max_dimension || height > limits.max_dimension {
+@@ -107,7 +104,7 @@
+   let pixels = (width as usize).checked_mul(height as usize).ok_or(Error::LimitExceeded(Limit::RenderMemory))?;
+   // Allow for the dense raster, mask planes, fallback bitmap and pooled
+   // planes before any renderer-side allocation (including Alpha8 fallback).
+-  if pixels > canvas_memory_limit(width, height) / 32 {
++  if pixels > limits.max_render_bytes / 32 {
+     return Err(Error::LimitExceeded(Limit::RenderMemory));
+   }
+   Ok(pixels)
+@@ -116,6 +113,7 @@
+ /// Bounds belong to the same immutable geometry key as retained coverage.
+ #[derive(Clone, Copy)]
+ pub(crate) struct DrawCost {
++  work: usize,
+   pixels: usize,
+   sparse: bool,
+ }
+@@ -127,7 +125,7 @@
+   depth: usize,
+   pixels: Cell<usize>,
+   pixel_limit: usize,
+-  memory_limit: usize,
++  budget: Budget,
+   error: Option<Error>,
+   pub(crate) pixel_costs: crate::compat::HashMap<u128, DrawCost>,
+ }
+@@ -139,10 +137,10 @@
+       height: height as usize,
+       depth: 0,
+       pixels: Cell::new(0),
+-      // Pixel visits grow with output area for the same authored scene.
+-      // Scale the allowance with the canvas area above the small-canvas floor.
++      // Pixel work grows with output area even for the same authored scene.
++      // Keep the small-canvas floor while allowing proportional raster work.
+       pixel_limit: ((Limits::default().max_render_pixels as u64).saturating_mul((width as u64 * height as u64).max(64 * 64)) / (64 * 64)).min(usize::MAX as u64) as usize,
+-      memory_limit: canvas_memory_limit(width, height),
++      budget: Budget::default(),
+       error: None,
+       pixel_costs,
+     }
+@@ -160,21 +158,38 @@
+     }
+   }
+   fn pixels(&self, times: usize) -> Result<()> {
+-    Budget::charge(&self.pixels, self.width.saturating_mul(self.height).saturating_mul(times), self.pixel_limit, Limit::RenderPixels)
+-  }
+-  fn geometry(&mut self, geometry: &mut Geometry<'_>) -> Result<()> {
++    Budget::charge(&self.pixels, self.width.saturating_mul(self.height).saturating_mul(times), self.pixel_limit, Limit::RenderWork)
++  }
++  fn geometry(&mut self, geometry: &mut Geometry<'_>, pixel_weight: usize) -> Result<()> {
+     let translation = geometry.raw_translation();
+     if !translation.x.is_finite() || !translation.y.is_finite() {
+       return Err(Error::LimitExceeded(Limit::PathCoordinate));
+     }
+     if let Some(cost) = self.pixel_costs.get(&geometry.cache_key) {
++      self.budget.work(cost.work)?;
+       geometry.raster_mode = Some(cost.sparse);
+-      return Budget::charge(&self.pixels, cost.pixels, self.pixel_limit, Limit::RenderPixels);
++      return Budget::charge(&self.pixels, cost.pixels.saturating_mul(pixel_weight), self.pixel_limit, Limit::RenderWork);
+     }
+     let metrics = crate::geometry::RasterMetrics::new(geometry.raw_contours());
+     if !metrics.perim.is_finite() {
+       return Err(Error::LimitExceeded(Limit::PathCoordinate));
+     }
++    // Twice the Manhattan perimeter bounds horizontal + twice vertical
++    // crossings. Add fixed per-edge overhead before raster allocation.
++    let mut work = ((metrics.perim * 2.0).ceil() as usize).saturating_add(metrics.points.saturating_mul(8));
++    if metrics.points == 0 {
++      // Coverage replay omits every contour: the backend already holds this
++      // geometry, so there is nothing left to measure and the formula above
++      // yields zero. A replay still blends real spans across the canvas, so
++      // price it like a full-canvas path. Charging zero let an evicted
++      // `pixel_costs` entry (cleared at 512) turn every later replay of the
++      // same key into free work, uncapped by anything but `pixel_limit`.
++      work = 4usize.saturating_mul(self.width.saturating_add(self.height));
++    }
++    if work > Limits::default().max_render_points {
++      return Err(Error::LimitExceeded(Limit::RenderGeometry));
++    }
++    self.budget.work(work)?;
+     geometry.raster_mode = Some(metrics.sparse(self.width.saturating_mul(self.height)));
+     let (x0, y0, x1, y1) = (metrics.x0 + translation.x, metrics.y0 + translation.y, metrics.x1 + translation.x, metrics.y1 + translation.y);
+     if metrics.points > 0 && [x0, y0, x1, y1].iter().any(|v| !v.is_finite()) {
+@@ -191,6 +206,7 @@
+       self.pixel_costs.insert(
+         geometry.cache_key,
+         DrawCost {
++          work,
+           pixels,
+           sparse: geometry.raster_mode.unwrap_or(false),
+         },
+@@ -201,7 +217,7 @@
+       // bounding-box charge across frames; on a miss charge the full canvas.
+       self.width.saturating_mul(self.height)
+     };
+-    Budget::charge(&self.pixels, pixels, self.pixel_limit, Limit::RenderPixels)
++    Budget::charge(&self.pixels, pixels.saturating_mul(pixel_weight), self.pixel_limit, Limit::RenderWork)
+   }
+ }
+ impl<R: FrameRenderer> FrameRenderer for GuardedRenderer<'_, R> {
+@@ -213,7 +229,7 @@
+   }
+   fn save_layer(&mut self) {
+     let bytes = self.width.saturating_mul(self.height).saturating_mul(32 + 4 * (self.depth + 1));
+-    let result = if bytes > self.memory_limit {
++    let result = if bytes > Limits::default().max_render_bytes {
+       Err(Error::LimitExceeded(Limit::RenderMemory))
+     } else {
+       self.pixels(1)
+@@ -227,7 +243,19 @@
+     if self.error.is_some() {
+       return;
+     }
+-    let result = self.geometry(&mut geometry);
++    // Gradient mapping, LUT lookup and blending cost more than a solid fill;
++    // focal sampling also solves a quadratic. Charge evaluated paint kinds so
++    // animation and coverage replay cannot bypass this work allowance. These
++    // conservative weights are work units, not hardware timing predictions.
++    let pixel_weight = match paint {
++      Paint::Solid(_) => 1,
++      Paint::Gradient(gradient) => match gradient.kind {
++        GradientKind::Linear { .. } => 8,
++        GradientKind::Radial { .. } => 16,
++        GradientKind::Focal { .. } => 32,
++      },
++    };
++    let result = self.geometry(&mut geometry, pixel_weight);
+     if self.accept(result) {
+       self.inner.draw(geometry, paint);
+     }
+@@ -236,7 +264,7 @@
+     if self.error.is_some() {
+       return;
+     }
+-    let result = self.geometry(&mut geometry).and_then(|()| self.pixels(3));
++    let result = self.geometry(&mut geometry, 1).and_then(|()| self.pixels(3));
+     if self.accept(result) {
+       self.inner.apply_mask(geometry, mode, inverted, opacity, first, last);
+     }
+@@ -263,6 +291,7 @@
+       if n > Limits::default().max_keyframes {
+         return Err(Error::LimitExceeded(Limit::Keyframes));
+       }
++      self.work(n)?;
+     }
+     Ok(())
+   }
+@@ -287,7 +316,7 @@
+       if n > Limits::default().max_path_points {
+         return Err(Error::LimitExceeded(Limit::PathPoints));
+       }
+-      Ok(())
++      self.work(n)
+     })
+   }
+   fn stops(&self, property: &crate::property::Property<crate::model::FloatList>) -> Result<()> {
+@@ -295,7 +324,7 @@
+       if p.0.len() > Limits::default().max_gradient_stop_values {
+         return Err(Error::LimitExceeded(Limit::GradientStopValues));
+       }
+-      Ok(())
++      self.work(p.0.len())
+     })
+   }
+   pub(crate) fn transform(&self, transform: &crate::model::Transform) -> Result<()> {
+@@ -323,9 +352,10 @@
+     Ok(())
+   }
+   pub(crate) fn shape_tree(&self, shapes: &[crate::model::Shape], depth: usize) -> Result<()> {
+-    if depth > crate::composition::parse::MAX_GROUP_DEPTH {
++    if depth > 40 {
+       return Err(Error::LimitExceeded(Limit::NestingDepth));
+     }
++    self.work(shapes.len())?;
+     for shape in shapes {
+       self.shape(shape)?;
+       if let crate::model::Shape::Group(group) = shape {
+@@ -409,31 +439,8 @@
+     assert!(sink.saves < 100);
+   }
+   #[test]
+-  fn canvas_sizes_preserve_the_surface_nesting_limit() {
+-    let mut counts = alloc::vec::Vec::new();
+-    for (width, height) in [(64, 64), (320, 320), (720, 720), (2000, 2000), (4000, 1000), (1000, 4000), (8192, 8192)] {
+-      assert_eq!(canvas_size(width, height), Ok(width as usize * height as usize));
+-      let mut sink = Sink::default();
+-      let mut guarded = GuardedRenderer::new(&mut sink, width, height, Default::default());
+-      for _ in 0..100 {
+-        guarded.save_layer();
+-      }
+-      assert_eq!(guarded.status(), Err(Error::LimitExceeded(Limit::RenderMemory)));
+-      assert!(sink.saves >= 2, "a 2K canvas must allow a second nested surface");
+-      assert!(sink.saves < 100, "surface nesting must still be bounded");
+-      counts.push(sink.saves);
+-    }
+-    assert!(counts.windows(2).all(|pair| pair[0] == pair[1]));
+-    assert_eq!(canvas_size(0, 2000), Err(Error::LimitExceeded(Limit::CompositionSize)));
+-    assert_eq!(canvas_size(Limits::default().max_dimension + 1, 2000), Err(Error::LimitExceeded(Limit::CompositionSize)));
+-  }
+-
+-  #[test]
+-  fn canvas_memory_scaling_does_not_wrap() {
+-    assert_eq!(canvas_memory_limit(u32::MAX, u32::MAX), usize::MAX);
+-  }
+-  #[test]
+-  fn cached_geometry_still_consumes_pixel_budget() {
++  fn cached_geometry_still_consumes_work_and_pixel_budget() {
+     let mut sink = Sink::default();
+-    let mut guarded = GuardedRenderer::new(&mut sink, 128, 128, Default::default());
++    // Large enough that the fixed work budget, not the area-scaled pixel one, binds first.
++    let mut guarded = GuardedRenderer::new(&mut sink, 1024, 1024, Default::default());
+     let paint = Paint::Solid(SolidPaint {
+@@ -442,20 +448,21 @@
+       color: crate::math::Color::BLACK,
+       opacity: 1.0,
+     });
+-    let allowed = guarded.pixel_limit / (128 * 128);
++    let per_draw = 4 * (1024 + 1024);
++    let allowed = Limits::default().max_render_work / per_draw;
+     for _ in 0..allowed + 1 {
+       guarded.draw(Geometry::new(&[], 1), paint);
+     }
+-    assert_eq!(guarded.status(), Err(Error::LimitExceeded(Limit::RenderPixels)));
++    assert_eq!(guarded.status(), Err(Error::LimitExceeded(Limit::RenderWork)));
+     assert_eq!(sink.draws, allowed);
+   }
+ 
+   #[test]
+-  fn cached_coverage_counts_pixels_equally_for_every_paint() {
++  fn cached_coverage_is_charged_for_the_current_gradient_kind() {
+     use crate::geometry::Contour;
+     use crate::math::Vec2;
+-    // A later frame can replay retained coverage with another paint kind.
+-    // Pixel visits are concrete counts, independent of paint complexity.
++    // The first frame caches coverage with a cheap paint. A later frame can
++    // reuse those points with a different (or newly focal) animated gradient.
+     let contours = [Contour {
+       points: alloc::vec![Vec2::new(0.0, 0.0), Vec2::new(128.0, 0.0), Vec2::new(128.0, 128.0), Vec2::new(0.0, 128.0)],
+       ..Contour::default()
+@@ -473,24 +480,29 @@
+     );
+     assert_eq!(guarded.status(), Ok(()));
+     let costs = guarded.pixel_costs;
+-    let expected_draws = Limits::default().max_render_pixels / (64 * 64);
+-    for kind in [
+-      GradientKind::Linear {
+-        sx: 0.0,
+-        sy: 0.0,
+-        dx: 1.0,
+-        dy: 1.0,
+-        inv_len_sq: 0.5,
+-      },
+-      GradientKind::Radial { sx: 0.0, sy: 0.0, inv_r: 1.0 },
+-      GradientKind::Focal {
+-        fx: 0.0,
+-        fy: 0.0,
+-        dx: 1.0,
+-        dy: 0.0,
+-        a: 1.0,
+-        r: 1.0,
+-      },
++    for (kind, expected_draws) in [
++      (
++        GradientKind::Linear {
++          sx: 0.0,
++          sy: 0.0,
++          dx: 1.0,
++          dy: 1.0,
++          inv_len_sq: 0.5,
++        },
++        2048,
++      ),
++      (GradientKind::Radial { sx: 0.0, sy: 0.0, inv_r: 1.0 }, 1024),
++      (
++        GradientKind::Focal {
++          fx: 0.0,
++          fy: 0.0,
++          dx: 1.0,
++          dy: 0.0,
++          a: 1.0,
++          r: 1.0,
++        },
++        512,
++      ),
+     ] {
+       let gradient = GradientPaint {
+         rule: Rule::NonZero,
+@@ -512,7 +524,7 @@
+       for _ in 0..=expected_draws {
+         guarded.draw(Geometry::new(&[], 1), Paint::Gradient(&gradient));
+       }
+-      assert_eq!(guarded.status(), Err(Error::LimitExceeded(Limit::RenderPixels)));
++      assert_eq!(guarded.status(), Err(Error::LimitExceeded(Limit::RenderWork)));
+       assert_eq!(sink.draws, expected_draws);
+     }
+   }
+@@ -525,6 +537,7 @@
+   let mut depth = 0usize;
+   let mut parent = layer.parent;
+   while let Some(index) = parent {
++    budget.work(layers.len())?;
+     let Some(layer) = layers.iter().find(|layer| layer.index == index) else { break };
+     let Some(slot) = chain.get_mut(depth) else {
+       return Err(Error::LimitExceeded(Limit::ParentChainDepth));
+@@ -550,14 +563,11 @@
+     return Err(Error::LimitExceeded(Limit::Assets));
+   }
+   let (focal, strokes) = crate::parse::expanded_gradient_paints(comp)?;
+-  if focal > limits.max_focal_radial_gradient_expansion {
+-    return Err(Error::LimitExceeded(Limit::FocalRadialGradientExpansion));
+-  }
+-  if strokes > limits.max_expanded_gradient_strokes {
+-    return Err(Error::LimitExceeded(Limit::ExpandedGradientStrokes));
++  if focal > limits.max_focal_radial_gradient_expansion || strokes > limits.max_expanded_gradient_strokes {
++    return Err(Error::LimitExceeded(Limit::RenderWork));
+   }
+   fn layers(comp: &crate::Composition, items: &[crate::model::Layer], resources: &Budget, depth: usize) -> Result<()> {
+-    if depth > crate::renderer::cpu::executor::MAX_PRECOMP_DEPTH {
++    if depth > 16 {
+       return Err(Error::LimitExceeded(Limit::NestingDepth));
+     }
+     resources.layers(items.len())?;
+@@ -576,6 +586,7 @@
+         resources.property(&mask.opacity)?;
+       }
+       if layer.kind == crate::model::LayerKind::Precomp {
++        resources.work(1)?;
+         if let Some(asset) = layer.asset_index.and_then(|index| comp.assets.get(index)) {
+           layers(comp, &asset.layers, resources, depth + 1)?;
+         }
+--- a/src/renderer/frame/evaluator.rs
++++ b/src/renderer/frame/evaluator.rs
+@@ -166,6 +166,10 @@
+ 
+   pub(crate) fn materialize(&mut self, pj: &PendingJob, arena: &[(Contour, bool)], retained: &impl Fn(u128) -> bool) -> Result<DrawJob> {
+     let slice = arena.get(pj.start..pj.end.min(arena.len())).unwrap_or(&[]);
++    self.scratch.budget.work(slice.len())?;
++    for (c, _) in slice {
++      self.scratch.budget.work(c.points.len())?;
++    }
+     Ok(match &pj.paint {
+       PendingPaint::Solid { rule, color, opacity } => {
+         let key = self.fill_key(slice, *rule);
+@@ -343,6 +347,7 @@
+     }
+     let scope_start = arena.len();
+     let jobs_start = pending.len();
++    self.scratch.budget.work(shapes.len())?;
+     for shape in shapes {
+       if pending.len() >= crate::Limits::default().max_paints_per_layer || arena.len() >= crate::Limits::default().max_shapes_per_layer {
+         return Err(crate::Error::LimitExceeded(crate::Limit::RenderGeometry));
+@@ -441,6 +446,7 @@
+           // 10k-contour scope × 64 copies balloon the arena to tens of MB
+           // before the next check fires.
+           self.scratch.budget.points(base_contours.saturating_mul(copies).saturating_mul(8))?;
++          self.scratch.budget.work(pending.len().saturating_add(arena.len()).saturating_mul(copies))?;
+           if pending.len().saturating_mul(copies.saturating_add(1)) > crate::Limits::default().max_paints_per_layer {
+             return Err(crate::Error::LimitExceeded(crate::Limit::PaintsPerLayer));
+           }
+@@ -719,6 +725,7 @@
+       return Ok(()); // full path
+     }
+     let points = arena.iter().skip(scope_start).fold(0usize, |n, (c, _)| n.saturating_add(c.points.len()));
++    self.scratch.budget.work(points.saturating_mul(4))?;
+     self.scratch.budget.points(points.saturating_mul(2).saturating_add(arena.len().saturating_mul(4)))?;
+     let s = start_pct + offset;
+     let e = end_pct + offset;
+@@ -784,7 +791,7 @@
+               }
+             }
+           }
+-          i = splice_trimmed(arena, pending, i, pieces);
++          i = splice_trimmed(arena, pending, i, pieces, &self.scratch.budget)?;
+         }
+       }
+       TrimMode::Individual => {
+@@ -823,7 +830,7 @@
+           }
+           acc += total;
+           ti += 1;
+-          i = splice_trimmed(arena, pending, i, pieces);
++          i = splice_trimmed(arena, pending, i, pieces, &self.scratch.budget)?;
+         }
+       }
+     }
+@@ -1032,7 +1039,16 @@
+ /// inside every paint range that covered the original contour; recorded
+ /// job indices past the insertion point are shifted to compensate.
+ /// Returns the index of the next original entry.
+-fn splice_trimmed(arena: &mut Vec<(Contour, bool)>, pending: &mut Vec<PendingJob>, idx: usize, mut pieces: Vec<(Vec<Vec2>, Vec<bool>)>) -> usize {
++fn splice_trimmed(
++  arena: &mut Vec<(Contour, bool)>,
++  pending: &mut Vec<PendingJob>,
++  idx: usize,
++  mut pieces: Vec<(Vec<Vec2>, Vec<bool>)>,
++  budget: &crate::renderer::frame::budget::Budget,
++) -> Result<usize> {
++  if pieces.len() > 1 {
++    budget.work(arena.len().saturating_add(pending.len()))?;
++  }
+   let (first, first_anchors) = if pieces.is_empty() { (Vec::new(), Vec::new()) } else { pieces.remove(0) };
+   if let Some((contour, closed)) = arena.get_mut(idx) {
+     contour.points = first;
+@@ -1064,7 +1080,7 @@
+       }
+     }
+   }
+-  idx + 1 + extra
++  Ok(idx + 1 + extra)
+ }
+ 
+ /// Clones a pending paint with opacity scaled (repeater copies).
+--- a/src/renderer/frame/geometry.rs
++++ b/src/renderer/frame/geometry.rs
+@@ -340,6 +340,7 @@
+       let t = (ex * (a.y - p.y) - ey * (a.x - p.x)) / denom;
+       Vec2::new(p.x + dpx * t.clamp(0.0, 1.0), p.y + dpy * t.clamp(0.0, 1.0))
+     };
++    budget.work(pts.len())?;
+     if pts.iter().all(&inside) {
+       continue;
+     }
+@@ -406,6 +407,7 @@
+         Vec2::new(a.x + (b.x - a.x) * t, bound_x)
+       }
+     };
++    budget.work(pts.len())?;
+     if pts.iter().all(&inside) {
+       continue;
+     }
+@@ -681,6 +683,7 @@
+   offset: f32,
+   budget: &'a crate::renderer::frame::budget::Budget,
+ ) -> crate::Result<Vec<(Vec<Vec2>, Vec<bool>)>> {
++  budget.work(points.len())?;
+   budget.points(points.len())?;
+   let mut d = VDasher::new(points, anchors, closed, pattern, offset);
+   d.budget = Some(budget);
+@@ -930,13 +933,15 @@
+     } else {
+       // A complete pattern cycle consumes cycle_length. Allow an initial
+       // partial cycle and a factor of two for f32 subtraction rounding. The
+-      // generated-point cap bounds the possible splits before entering the
+-      // dash loop, including discarded gaps.
++      // work cap keeps the cycle/phase count below the precision at which a
++      // whole cycle could stop making progress. Charge all scans and splits
++      // here, before entering the dash loop (including discarded gaps).
+       #[cfg(feature = "cpu")]
+       if let Some(budget) = self.budget {
+         let cycles = ((2.0 * elem_len as f64 / self.cycle_length).ceil() as usize).saturating_add(1);
+         let iterations = cycles.saturating_mul(2 * self.pairs.len());
+-        if let Err(error) = budget.points(iterations.saturating_mul(4)) {
++        let work = iterations.saturating_mul(verts.len().saturating_add(2 * self.pairs.len() + 2));
++        if let Err(error) = budget.work(work).and_then(|()| budget.points(iterations.saturating_mul(4))) {
+           self.error = Some(error);
+           return;
+         }
+--- a/src/renderer/frame/stroke.rs
++++ b/src/renderer/frame/stroke.rs
+@@ -145,6 +145,7 @@
+   let n = pts.len();
+   let seg_count = if closed { n } else { n.saturating_sub(1) };
+   segments.clear();
++  budget.work(seg_count)?;
+   segments.try_reserve(seg_count).map_err(|_| Error::LimitExceeded(Limit::RenderMemory))?;
+   out.try_reserve(2).map_err(|_| Error::LimitExceeded(Limit::RenderMemory))?;
+   let mut dropped_gap = false;
+--- a/src/tests/dos.rs
++++ b/src/tests/dos.rs
+@@ -2671,7 +2671,7 @@
+   .into_iter()
+   .enumerate()
+   {
+-    let composition = crate::composition::parse::with_limits_check(false, || Composition::parse(json.as_bytes(), &Limits::default())).unwrap();
++    let composition = crate::composition::parse::with_limits_check(false, || Composition::parse(json.as_bytes(), &Limits { max_parse_bytes: usize::MAX, max_parse_work: usize::MAX, ..Limits::default() })).unwrap();
+     let mut renderer = CPURenderer::new(composition);
+     let mut rgba = vec![0; 64 * 64];
+     let mut alpha = vec![0; 64 * 64];

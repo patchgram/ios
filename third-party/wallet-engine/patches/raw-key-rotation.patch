@@ -1,0 +1,1152 @@
+diff --git a/src/engine/encrypted_comment.rs b/src/engine/encrypted_comment.rs
+index 7688122..51dfc41 100644
+--- a/src/engine/encrypted_comment.rs
++++ b/src/engine/encrypted_comment.rs
+@@ -255,7 +255,7 @@ impl WalletClient {
+         // Only earlier signing keys remain. They are recovered from public
+         // history with the current key, which stays in memory until then.
+         let changes = self
+-            .key_change_history(generation, &signing_public_key)
++            .key_change_history(generation, &signing_public_key, false)
+             .await?;
+         if !history_reaches(&changes, &signing_public_key) {
+             return Err(self.fail_encrypted_comment_lookup(
+@@ -316,7 +316,9 @@ impl WalletClient {
+             (generation, state.config.clone())
+         };
+         let public_key = signing.verifying_key().to_bytes();
+-        let changes = self.key_change_history(generation, &public_key).await?;
++        let changes = self
++            .key_change_history(generation, &public_key, false)
++            .await?;
+         match rotated_secret(
+             &signing,
+             &half,
+@@ -352,16 +354,21 @@ impl WalletClient {
+     ///
+     /// A cached history that already contains the rotation installing
+     /// `current_public_key` is complete for every older key and is reused.
+-    /// Otherwise the engine reads all pages again and caches the result. Every
++    /// With `refresh`, or without a usable cache, all pages are read again. Every
+     /// failure releases the slot.
+-    async fn key_change_history(
++    pub(super) async fn key_change_history(
+         &self,
+         generation: u64,
+         current_public_key: &[u8; 32],
++        refresh: bool,
+     ) -> Result<Vec<KeyChange>, WalletClientError> {
+         {
+             let state = self.lock()?;
+-            if let Some(changes) = &state.key_changes
++            if !state.is_current(OperationFamily::Resolution, generation) {
++                return Err(WalletClientError::StateUnavailable);
++            }
++            if !refresh
++                && let Some(changes) = &state.key_changes
+                 && history_reaches(changes, current_public_key)
+             {
+                 return Ok(changes.clone());
+@@ -1809,6 +1816,374 @@ mod tests {
+         (client, http, platform)
+     }
+
++    /// Offline fixture for account/seqno/key lookups and rotation-history pages.
++    struct RotationHistoryHost {
++        public_key: [u8; 32],
++        history: Vec<u8>,
++        requests: Mutex<Vec<HttpRequest>>,
++    }
++
++    #[async_trait::async_trait]
++    impl WalletHttpHost for RotationHistoryHost {
++        async fn execute_http(&self, request: HttpRequest) -> Result<HttpResponse, HttpHostError> {
++            self.requests.lock().unwrap().push(request.clone());
++            let body = if is_account_request(&request) {
++                account_body("active")
++            } else if request.url.contains("/api/v3/actions?") {
++                self.history.clone()
++            } else {
++                let json: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
++                match json
++                    .pointer("/params/method")
++                    .and_then(serde_json::Value::as_str)
++                {
++                    Some("seqno") => {
++                        br#"{"ok":true,"result":{"exit_code":0,"stack":[["num","0x7"]]}}"#.to_vec()
++                    }
++                    Some("get_public_key") => public_key_body(&self.public_key),
++                    _ => panic!("unexpected fixture request"),
++                }
++            };
++            Ok(response(request, 200, body))
++        }
++
++        async fn cancel_http(&self, _request_id: HttpRequestId) {}
++    }
++
++    fn prepare_rotation(
++        client: &WalletClient,
++    ) -> Result<crate::PreparedKeyRotation, WalletClientError> {
++        block_on(
++            client.prepare_key_rotation(crate::PrepareKeyRotationRequest {
++                valid_until: u64::from(u32::MAX),
++                message_kind: crate::KeyRotationMessageKind::External,
++            }),
++        )
++    }
++
++    #[test]
++    fn private_key_rotation_verifies_raw_history_and_returns_twelve_words() {
++        let keys = history::keys();
++        let wallet = client_config().address;
++        let raw = SigningKey::from_bytes(&[42; 32]);
++        let phrase = format!(
++            "{} {}",
++            hex_of(keys.anchor.as_bytes()),
++            hex_of(raw.as_bytes())
++        );
++        let http = Arc::new(RotationHistoryHost {
++            public_key: raw.verifying_key().to_bytes(),
++            history: history::page(vec![history::rotation(&wallet, &keys.anchor, &raw)]),
++            requests: Mutex::new(Vec::new()),
++        });
++        let client = WalletClient::new(
++            client_config(),
++            http.clone(),
++            history::PhraseHost::new(&phrase),
++        )
++        .unwrap();
++        let prepared = prepare_rotation(&client).expect("legacy raw pair migrates");
++        let replacement = prepared.replacement_recovery_phrase.phrase;
++        assert_eq!(replacement.split_whitespace().count(), 13);
++        let rebuilt = derive_wallet(&replacement, Network::Testnet).unwrap();
++        assert_eq!(rebuilt.address, *wallet.as_address());
++        assert_eq!(
++            rebuilt.signing_public_key().as_slice(),
++            prepared.new_public_key
++        );
++        assert_eq!(http.requests.lock().unwrap().len(), 4);
++        assert!(slot_released(&client));
++    }
++
++    #[test]
++    fn private_key_rotation_refuses_broken_history_even_with_a_valid_cache() {
++        use crate::wallet::key_history::encrypt_old_private_key;
++        let keys = history::keys();
++        let wallet = client_config().address;
++        let phrase = format!(
++            "{} {}",
++            hex_of(keys.anchor.as_bytes()),
++            hex_of(keys.current.as_bytes())
++        );
++        let mut corrupt = history::full_history(&wallet, &keys);
++        corrupt[1]["details"]["encrypted_old_private_key"] = serde_json::json!("00".repeat(32));
++        let histories = [
++            history::page(vec![]),
++            history::page(vec![history::rotation(&wallet, &keys.lost, &keys.current)]),
++            history::page(corrupt),
++            history::page(vec![history::rotation(&wallet, &keys.anchor, &keys.lost)]),
++            b"invalid JSON".to_vec(),
++        ];
++        for history in histories {
++            let http = Arc::new(RotationHistoryHost {
++                public_key: keys.current.verifying_key().to_bytes(),
++                history,
++                requests: Mutex::new(Vec::new()),
++            });
++            let client = WalletClient::new(
++                client_config(),
++                http.clone(),
++                history::PhraseHost::new(&phrase),
++            )
++            .unwrap();
++            client.lock().unwrap().key_changes = Some(vec![
++                KeyChange {
++                    new_public_key: keys.current.verifying_key().to_bytes(),
++                    encrypted_old_private_key: encrypt_old_private_key(&keys.lost, &keys.current),
++                },
++                KeyChange {
++                    new_public_key: keys.lost.verifying_key().to_bytes(),
++                    encrypted_old_private_key: encrypt_old_private_key(&keys.anchor, &keys.lost),
++                },
++            ]);
++            assert!(matches!(
++                prepare_rotation(&client),
++                Err(WalletClientError::KeyRotationUnavailable { .. })
++            ));
++            assert_eq!(
++                http.requests.lock().unwrap().len(),
++                4,
++                "preflight must refresh the cache"
++            );
++            assert!(slot_released(&client));
++        }
++    }
++
++    fn prepare_rotation_with_full_backup(
++        client: &WalletClient,
++    ) -> Result<crate::PreparedKeyRotation, WalletClientError> {
++        block_on(
++            client.prepare_key_rotation_with_full_backup(crate::PrepareKeyRotationRequest {
++                valid_until: u64::from(u32::MAX),
++                message_kind: crate::KeyRotationMessageKind::External,
++            }),
++        )
++    }
++
++    #[test]
++    fn full_backup_rotation_succeeds_after_strict_rejects_zero_ciphertext_history() {
++        let keys = history::keys();
++        let wallet = client_config().address;
++        let phrase = format!(
++            "{} {}",
++            hex_of(keys.anchor.as_bytes()),
++            hex_of(keys.current.as_bytes())
++        );
++        let mut broken_history = history::full_history(&wallet, &keys);
++        broken_history[1]["details"]["encrypted_old_private_key"] =
++            serde_json::json!("00".repeat(32));
++        let http = Arc::new(RotationHistoryHost {
++            public_key: keys.current.verifying_key().to_bytes(),
++            history: history::page(broken_history),
++            requests: Mutex::new(Vec::new()),
++        });
++        // This platform host panics on any protected storage or journal mutation.
++        let platform = history::PhraseHost::new(&phrase);
++        let client = WalletClient::new(client_config(), http.clone(), platform.clone()).unwrap();
++        assert!(matches!(
++            prepare_rotation(&client),
++            Err(WalletClientError::KeyRotationUnavailable { .. })
++        ));
++        assert!(slot_released(&client));
++        http.requests.lock().unwrap().clear();
++
++        let prepared =
++            prepare_rotation_with_full_backup(&client).expect("full backup is sufficient");
++        let replacement = &prepared.replacement_recovery_phrase.phrase;
++        assert_eq!(replacement.split_whitespace().count(), 13);
++        assert_eq!(
++            replacement.split_whitespace().next().unwrap(),
++            hex_of(keys.anchor.as_bytes())
++        );
++        let rebuilt = derive_wallet(replacement, Network::Testnet).unwrap();
++        assert_eq!(rebuilt.address, *wallet.as_address());
++        assert_eq!(
++            rebuilt.signing_public_key().as_slice(),
++            prepared.new_public_key
++        );
++        assert_ne!(
++            rebuilt.signing_public_key(),
++            keys.current.verifying_key().to_bytes()
++        );
++        assert_eq!(prepared.seqno, 7);
++        assert_eq!(prepared.valid_until, u64::from(u32::MAX));
++        assert_eq!(
++            prepared.message_kind,
++            crate::KeyRotationMessageKind::External
++        );
++        assert_eq!(
++            platform.phrase, phrase,
++            "preparation keeps the current protected secret"
++        );
++        let requests = http.requests.lock().unwrap();
++        assert_eq!(
++            requests.len(),
++            3,
++            "only account, seqno and current key are read"
++        );
++        assert!(
++            !requests
++                .iter()
++                .any(|request| request.url.contains("/api/v3/actions?"))
++        );
++        // RotationHistoryHost rejects every unrecognized request, including broadcast.
++        assert!(slot_released(&client));
++    }
++
++    #[test]
++    fn full_backup_rotation_rejects_stale_initial_and_rotated_signing_keys() {
++        let keys = history::keys();
++        for phrase in [
++            hex_of(keys.anchor.as_bytes()),
++            format!(
++                "{} {}",
++                hex_of(keys.anchor.as_bytes()),
++                hex_of(keys.lost.as_bytes())
++            ),
++        ] {
++            let http = Arc::new(RotationHistoryHost {
++                public_key: keys.current.verifying_key().to_bytes(),
++                history: b"unavailable".to_vec(),
++                requests: Mutex::new(Vec::new()),
++            });
++            let client = WalletClient::new(
++                client_config(),
++                http.clone(),
++                history::PhraseHost::new(&phrase),
++            )
++            .unwrap();
++            assert!(matches!(
++                prepare_rotation_with_full_backup(&client),
++                Err(WalletClientError::KeyRotationUnavailable { .. })
++            ));
++            assert_eq!(http.requests.lock().unwrap().len(), 3);
++            assert!(slot_released(&client));
++        }
++    }
++
++    #[test]
++    fn full_backup_rotation_rejects_a_foreign_anchor_despite_matching_current_key() {
++        let keys = history::keys();
++        let phrase = format!("{} {}", "11".repeat(32), hex_of(keys.current.as_bytes()));
++        let http = Arc::new(RotationHistoryHost {
++            public_key: keys.current.verifying_key().to_bytes(),
++            history: b"unavailable".to_vec(),
++            requests: Mutex::new(Vec::new()),
++        });
++        let client = WalletClient::new(
++            client_config(),
++            http.clone(),
++            history::PhraseHost::new(&phrase),
++        )
++        .unwrap();
++        assert!(matches!(
++            prepare_rotation_with_full_backup(&client),
++            Err(WalletClientError::KeyRotationUnavailable { .. })
++        ));
++        assert_eq!(http.requests.lock().unwrap().len(), 3);
++        assert!(slot_released(&client));
++    }
++
++    #[test]
++    fn full_backup_rotation_rejects_expiry_overflow_without_io() {
++        let http = Arc::new(RotationHistoryHost {
++            public_key: [0; 32],
++            history: b"unavailable".to_vec(),
++            requests: Mutex::new(Vec::new()),
++        });
++        let platform = history::PhraseHost::new("");
++        let client = WalletClient::new(client_config(), http.clone(), platform.clone()).unwrap();
++        assert!(matches!(
++            block_on(client.prepare_key_rotation_with_full_backup(
++                crate::PrepareKeyRotationRequest {
++                    valid_until: u64::from(u32::MAX) + 1,
++                    message_kind: crate::KeyRotationMessageKind::External,
++                }
++            )),
++            Err(WalletClientError::KeyRotationUnavailable { .. })
++        ));
++        assert!(http.requests.lock().unwrap().is_empty());
++        assert_eq!(platform.reads(), 0);
++        assert!(slot_released(&client));
++    }
++
++    #[test]
++    fn private_key_rotation_refuses_a_replaced_signing_key_before_history() {
++        let keys = history::keys();
++        let phrase = format!(
++            "{} {}",
++            hex_of(keys.anchor.as_bytes()),
++            hex_of(keys.lost.as_bytes())
++        );
++        let http = Arc::new(RotationHistoryHost {
++            public_key: keys.current.verifying_key().to_bytes(),
++            history: history::page(vec![]),
++            requests: Mutex::new(Vec::new()),
++        });
++        let client = WalletClient::new(
++            client_config(),
++            http.clone(),
++            history::PhraseHost::new(&phrase),
++        )
++        .unwrap();
++        assert!(matches!(
++            prepare_rotation(&client),
++            Err(WalletClientError::KeyRotationUnavailable { .. })
++        ));
++        assert_eq!(http.requests.lock().unwrap().len(), 3);
++        assert!(slot_released(&client));
++    }
++
++    #[test]
++    fn initial_private_key_rotation_rejects_a_replaced_onchain_key() {
++        let keys = history::keys();
++        let http = Arc::new(RotationHistoryHost {
++            public_key: keys.current.verifying_key().to_bytes(),
++            history: b"unavailable".to_vec(),
++            requests: Mutex::new(Vec::new()),
++        });
++        let client = WalletClient::new(
++            client_config(),
++            http.clone(),
++            history::PhraseHost::new(&hex_of(keys.anchor.as_bytes())),
++        )
++        .unwrap();
++        assert!(matches!(
++            prepare_rotation(&client),
++            Err(WalletClientError::KeyRotationUnavailable { .. })
++        ));
++        assert_eq!(http.requests.lock().unwrap().len(), 3);
++        assert!(slot_released(&client));
++    }
++
++    #[test]
++    fn initial_private_key_and_mnemonic_backups_need_no_history_preflight() {
++        let keys = history::keys();
++        for (phrase, public_key, expected_requests) in [
++            (
++                hex_of(keys.anchor.as_bytes()),
++                keys.anchor.verifying_key().to_bytes(),
++                3,
++            ),
++            (keys.current_phrase, [0; 32], 2),
++        ] {
++            let http = Arc::new(RotationHistoryHost {
++                public_key,
++                history: b"unavailable".to_vec(),
++                requests: Mutex::new(Vec::new()),
++            });
++            let client = WalletClient::new(
++                client_config(),
++                http.clone(),
++                history::PhraseHost::new(&phrase),
++            )
++            .unwrap();
++            assert!(prepare_rotation(&client).is_ok());
++            assert_eq!(http.requests.lock().unwrap().len(), expected_requests);
++            assert!(slot_released(&client));
++        }
++    }
++
+     fn half_words(phrase: &str, skip: usize) -> Vec<String> {
+         phrase
+             .split_whitespace()
+diff --git a/src/engine/key_rotation.rs b/src/engine/key_rotation.rs
+index cfded89..f14458a 100644
+--- a/src/engine/key_rotation.rs
++++ b/src/engine/key_rotation.rs
+@@ -4,14 +4,17 @@ use crate::domain::{ProtectedSecretRead, SecretAccessReason, bounded_diagnostic}
+ use crate::transport::build_toncenter_v2_request;
+ use crate::wallet::crypto::SensitiveMnemonic;
+ use crate::wallet::key_rotation::{KeyRotationError, prepare_key_rotation as prepare_rotation};
++use crate::wallet::private_key::{WalletSecret, recover_anchor};
+ use crate::{
+     AccountStatus, PrepareKeyRotationRequest, PreparedKeyRotation, RecoveryPhrase,
+-    WalletClientError,
++    WalletClientConfig, WalletClientError,
+ };
+
+ use super::WalletClient;
+ use super::provider::parse_account;
+-use super::send_http::{build_seqno_request, parse_seqno};
++use super::send_http::{
++    PublicKeyAnswer, build_public_key_request, build_seqno_request, parse_public_key, parse_seqno,
++};
+ use super::state::{OperationFamily, ensure_running};
+
+ #[uniffi::export]
+@@ -25,7 +28,11 @@ impl WalletClient {
+     /// sign such a deploying request, so a post-rotation phrase then fails with
+     /// `KeyRotationUnavailable`. The client then asks the host to unlock the
+     /// protected phrase. It does not update protected storage and does not
+-    /// submit the returned BOC.
++    /// submit the returned BOC. Private-key wallets return their anchor key
++    /// followed by twelve fresh signing words. Active private-key wallets must
++    /// match the current on-chain key. For an already rotated private-key wallet,
++    /// preparation also verifies the complete key-change history so its address
++    /// and new words can recover the anchor.
+     ///
+     /// The request, signed with the current signing key, carries the new key's
+     /// wallet-address proof signature and the current signing key encrypted
+@@ -38,6 +45,38 @@ impl WalletClient {
+     pub async fn prepare_key_rotation(
+         &self,
+         request: PrepareKeyRotationRequest,
++    ) -> Result<PreparedKeyRotation, WalletClientError> {
++        self.prepare_key_rotation_internal(request, true).await
++    }
++
++    /// Prepares a key change backed up by the complete replacement secret.
++    ///
++    /// Use this explicit alternative when previous rotation history cannot
++    /// recover the anchor. Private-key wallets return the original anchor in
++    /// canonical hexadecimal followed by twelve fresh signing words; mnemonic
++    /// wallets retain their original anchor half followed by twelve fresh words.
++    /// The host must preserve that entire replacement secret. An address and
++    /// only the new words are not guaranteed to recover this wallet.
++    ///
++    /// Only the history-recoverability check is skipped. Fresh account state,
++    /// sequence number, active private-key wallet signing key, wallet identity,
++    /// and expiration range are still validated. The signed message still
++    /// encrypts the current signing key with the new key and does not repair
++    /// older history. This method neither submits the message nor changes
++    /// protected storage; it does not bypass submission or balance checks.
++    pub async fn prepare_key_rotation_with_full_backup(
++        &self,
++        request: PrepareKeyRotationRequest,
++    ) -> Result<PreparedKeyRotation, WalletClientError> {
++        self.prepare_key_rotation_internal(request, false).await
++    }
++}
++
++impl WalletClient {
++    async fn prepare_key_rotation_internal(
++        &self,
++        request: PrepareKeyRotationRequest,
++        require_recoverable_history: bool,
+     ) -> Result<PreparedKeyRotation, WalletClientError> {
+         if u32::try_from(request.valid_until).is_err() {
+             return Err(key_rotation_error(
+@@ -137,6 +176,15 @@ impl WalletClient {
+             WalletClientError::InvalidProtectedSecret
+         })?;
+
++        self.verify_private_key_recovery(
++            generation,
++            &config,
++            &secret,
++            needs_state_init,
++            require_recoverable_history,
++        )
++        .await?;
++
+         let prepared = prepare_rotation(
+             &secret,
+             config.network,
+@@ -187,9 +235,105 @@ impl WalletClient {
+             message_kind: request.message_kind,
+         })
+     }
+-}
+
+-impl WalletClient {
++    /// Verify the active private-key wallet's current key. Address-and-words
++    /// backups also require every previous rotation ciphertext to be recoverable.
++    async fn verify_private_key_recovery(
++        &self,
++        generation: u64,
++        config: &WalletClientConfig,
++        secret: &SensitiveMnemonic,
++        needs_state_init: bool,
++        require_recoverable_history: bool,
++    ) -> Result<(), WalletClientError> {
++        let parsed = secret
++            .as_str()
++            .ok()
++            .and_then(|phrase| WalletSecret::parse(phrase).ok());
++        let Some(parsed) = parsed else {
++            self.discard_key_rotation_operation(generation);
++            return Err(WalletClientError::InvalidProtectedSecret);
++        };
++        if !matches!(parsed, WalletSecret::PrivateKey(_)) {
++            return Ok(());
++        }
++        let keys = parsed.keys();
++        let current_public_key = keys.signing.verifying_key().to_bytes();
++        let is_initial_key = current_public_key == keys.anchor.verifying_key().to_bytes();
++        if needs_state_init {
++            if is_initial_key {
++                return Ok(());
++            }
++            return Err(self.fail_key_rotation(
++                generation,
++                "a rotated recovery phrase requires an already deployed wallet",
++            ));
++        }
++        let request = (|| {
++            let mut state = self.lock()?;
++            if !state.is_current(OperationFamily::Resolution, generation) {
++                return Err(WalletClientError::StateUnavailable);
++            }
++            build_public_key_request(config, state.allocate_request_id()?, &config.address)
++        })()
++        .inspect_err(|_| self.discard_key_rotation_operation(generation))?;
++        let answer = self
++            .execute_tracked_standalone_resolution_request(generation, &request)
++            .await
++            .inspect_err(|_| self.discard_key_rotation_operation(generation))?
++            .and_then(|body| parse_public_key(&body))
++            .map_err(|_| {
++                self.fail_key_rotation(
++                    generation,
++                    "the current wallet signing key could not be verified",
++                )
++            })?;
++        if answer != PublicKeyAnswer::Key(current_public_key) {
++            return Err(self.fail_key_rotation(
++                generation,
++                "the protected signing key is not the wallet's current key",
++            ));
++        }
++        if is_initial_key || !require_recoverable_history {
++            return Ok(());
++        }
++        // A cache sufficient to decrypt an old comment may predate a later
++        // rotation. Always refresh before replacing an address-and-words backup.
++        let changes = self
++            .key_change_history(generation, &current_public_key, true)
++            .await
++            .map_err(|error| {
++                if error == WalletClientError::StateUnavailable {
++                    error
++                } else {
++                    self.fail_key_rotation(
++                        generation,
++                        "the wallet's complete key-change history could not be verified",
++                    )
++                }
++            })?;
++        self.ensure_key_rotation_current(generation)?;
++        let recovered = recover_anchor(
++            &keys.signing,
++            &changes,
++            config.address.as_address(),
++            config.network,
++        )
++        .map_err(|_| {
++            self.fail_key_rotation(
++                generation,
++                "the wallet's key-change history cannot recover its anchor",
++            )
++        })?;
++        if recovered.verifying_key() != keys.anchor.verifying_key() {
++            return Err(self.fail_key_rotation(
++                generation,
++                "the recovered anchor does not match the protected wallet",
++            ));
++        }
++        Ok(())
++    }
++
+     fn ensure_key_rotation_current(&self, generation: u64) -> Result<(), WalletClientError> {
+         let state = self.lock()?;
+         if state.is_current(OperationFamily::Resolution, generation) {
+diff --git a/src/engine/preview.rs b/src/engine/preview.rs
+index 4a91f8a..aa55ba6 100644
+--- a/src/engine/preview.rs
++++ b/src/engine/preview.rs
+@@ -345,6 +345,20 @@ impl WalletClient {
+             )
+             .await?;
+
++        // The opaque signed body does not expose a trustworthy transfer total.
++        // Require a positive remainder after the known wallet fee without
++        // guessing the amount encoded by this wallet-specific operation.
++        if emulation.wallet_fees_nanograms >= account.balance_nanograms {
++            return Err(self.preview_error(
++                generation,
++                WalletClientError::InsufficientBalanceForFees {
++                    available_nanograms: account.balance_nanograms,
++                    requested_nanograms: 0_u64.into(),
++                    estimated_fee_nanograms: emulation.wallet_fees_nanograms,
++                },
++            ));
++        }
++
+         let preview = SendPreview {
+             messages: prepared.messages,
+             valid_until,
+diff --git a/src/wallet/key_rotation.rs b/src/wallet/key_rotation.rs
+index 8cf5d25..07b40d3 100644
+--- a/src/wallet/key_rotation.rs
++++ b/src/wallet/key_rotation.rs
+@@ -84,7 +84,9 @@ pub(crate) fn prepare_key_rotation(
+         let new_half =
+             Bip39Half::from_entropy(&entropy).map_err(|_| KeyRotationError::Preparation)?;
+         let new_key = derive_half_key(&new_half);
+-        if new_key.verifying_key().to_bytes() == current_keys.signing.verifying_key().to_bytes() {
++        if new_key.verifying_key().to_bytes() == current_keys.signing.verifying_key().to_bytes()
++            || new_key.verifying_key().to_bytes() == current_keys.anchor.verifying_key().to_bytes()
++        {
+             continue;
+         }
+
+diff --git a/src/wallet/mod.rs b/src/wallet/mod.rs
+index 614f52a..0ba3b85 100644
+--- a/src/wallet/mod.rs
++++ b/src/wallet/mod.rs
+@@ -17,7 +17,9 @@ pub(crate) mod slip_0010;
+ pub(crate) mod transfer;
+
+ pub use mnemonic_scheme::{MnemonicScheme, detect_mnemonic_schemes, rotation_mnemonic_public_key};
+-pub use private_key::{detect_private_key, private_key_address, private_key_public_key};
++pub use private_key::{
++    detect_private_key, private_key_address, private_key_public_key, wallet_secret_signing_key,
++};
+
+ use std::sync::Arc;
+
+diff --git a/src/wallet/private_key.rs b/src/wallet/private_key.rs
+index c5ade08..c35a016 100644
+--- a/src/wallet/private_key.rs
++++ b/src/wallet/private_key.rs
+@@ -12,12 +12,14 @@
+ //! rotation mnemonic. The engine stores the key as 64 lowercase hex digits;
+ //! import also accepts 128 hex digits (seed followed by its public key), an
+ //! optional `0x` prefix, and standard or URL-safe base64 of either length.
++//! A second raw key is also accepted as the current signing seed. The first
++//! key remains the address anchor; new private-key rotations append fresh words.
+ //!
+ //! A private key never matches a BIP-39 word, so the two secret forms cannot
+ //! be confused, and [`detect_mnemonic_schemes`](super::detect_mnemonic_schemes)
+ //! keeps reporting no scheme for a private key.
+
+-use std::collections::HashMap;
++use std::collections::HashSet;
+ use std::fmt;
+ use std::fmt::Write as _;
+
+@@ -52,7 +54,7 @@ pub(crate) enum WalletSecretError {
+     #[error(transparent)]
+     Mnemonic(#[from] MnemonicError),
+     #[error(
+-        "a private key is followed by no words or by one {HALF_WORD_COUNT}-word half, got {got}"
++        "an anchor key must be followed by no tokens, one signing key, or {HALF_WORD_COUNT} signing words, got {got}"
+     )]
+     SigningHalfWordCount { got: usize },
+ }
+@@ -61,14 +63,15 @@ pub(crate) enum WalletSecretError {
+ pub(crate) enum WalletSecret {
+     /// A rotation mnemonic: 12 words before rotation, 24 after.
+     Rotation(RotationMnemonic),
+-    /// A raw anchor key, plus the signing half once the key was rotated.
++    /// A raw anchor key, plus signing words or a raw signing seed after rotation.
+     PrivateKey(PrivateKeySecret),
+ }
+
+-/// A raw Ed25519 anchor key and, after a key rotation, the signing half.
++/// A raw Ed25519 anchor key and optional signing words or a raw signing seed.
+ pub(crate) struct PrivateKeySecret {
+     anchor: SigningKey,
+     signing: Option<Bip39Half>,
++    raw_signing: Option<SigningKey>,
+ }
+
+ impl fmt::Debug for WalletSecret {
+@@ -93,14 +96,23 @@ impl WalletSecret {
+         if let Some((first, rest)) = tokens.split_first()
+             && let Some(seed) = decode_private_key(first)
+         {
++            let raw_signing = if rest.len() == 1 {
++                Some(SigningKey::from_bytes(
++                    &*decode_private_key(rest[0])
++                        .ok_or(WalletSecretError::SigningHalfWordCount { got: 1 })?,
++                ))
++            } else {
++                None
++            };
+             let signing = match rest.len() {
+-                0 => None,
++                0 | 1 => None,
+                 HALF_WORD_COUNT => Some(Bip39Half::new(rest)?),
+                 got => return Err(WalletSecretError::SigningHalfWordCount { got }),
+             };
+             return Ok(Self::PrivateKey(PrivateKeySecret {
+                 anchor: SigningKey::from_bytes(&seed),
+                 signing,
++                raw_signing,
+             }));
+         }
+         Ok(Self::Rotation(RotationMnemonic::parse(phrase)?))
+@@ -114,10 +126,15 @@ impl WalletSecret {
+             Self::Rotation(mnemonic) => derive_rotation_keys(mnemonic),
+             Self::PrivateKey(secret) => RotationKeys {
+                 anchor: secret.anchor.clone(),
+-                signing: secret
+-                    .signing
+-                    .as_ref()
+-                    .map_or_else(|| secret.anchor.clone(), derive_half_key),
++                signing: secret.signing.as_ref().map_or_else(
++                    || {
++                        secret
++                            .raw_signing
++                            .clone()
++                            .unwrap_or_else(|| secret.anchor.clone())
++                    },
++                    derive_half_key,
++                ),
+             },
+         }
+     }
+@@ -144,6 +161,12 @@ pub(crate) fn canonical_private_key_secret(phrase: &str) -> Option<Zeroizing<Str
+     let WalletSecret::PrivateKey(secret) = WalletSecret::parse(phrase).ok()? else {
+         return None;
+     };
++    if let Some(signing) = &secret.raw_signing {
++        let mut text = private_key_secret_text(&secret.anchor, None)?;
++        text.push(' ');
++        push_hex(&mut text, signing.as_bytes()).ok()?;
++        return Some(text);
++    }
+     private_key_secret_text(&secret.anchor, secret.signing.as_ref())
+ }
+
+@@ -198,30 +221,47 @@ pub(crate) fn rotated_secret(
+     address: &TonAddress,
+     network: Network,
+ ) -> Result<Zeroizing<String>, RotatedSecretError> {
+-    let installed_by: HashMap<[u8; 32], [u8; 32]> = changes
+-        .iter()
+-        .map(|change| (change.new_public_key, change.encrypted_old_private_key))
+-        .collect();
++    let anchor = recover_anchor(current, changes, address, network)?;
++    private_key_secret_text(&anchor, Some(half)).ok_or(RotatedSecretError::Derivation)
++}
++
++/// Recovers the original anchor only from a complete, newest-first history
++/// whose latest installed key is `current`. Used both by address-and-words
++/// recovery and the preflight before replacing a private-key backup.
++pub(crate) fn recover_anchor(
++    current: &SigningKey,
++    changes: &[KeyChange],
++    address: &TonAddress,
++    network: Network,
++) -> Result<SigningKey, RotatedSecretError> {
+     let public_key = current.verifying_key().to_bytes();
+-    if !installed_by.contains_key(&public_key) {
++    if !changes
++        .iter()
++        .any(|change| change.new_public_key == public_key)
++    {
+         return Err(RotatedSecretError::NotInHistory);
+     }
+     if changes.first().map(|change| change.new_public_key) != Some(public_key) {
+         return Err(RotatedSecretError::Replaced);
+     }
+     let mut key = current.clone();
+-    for _ in 0..installed_by.len() {
+-        let Some(encrypted) = installed_by.get(&key.verifying_key().to_bytes()) else {
+-            break;
+-        };
+-        key = decrypt_old_private_key(encrypted, &key);
++    let mut seen = HashSet::new();
++    for change in changes {
++        let public_key = key.verifying_key().to_bytes();
++        if change.new_public_key != public_key || !seen.insert(public_key) {
++            return Err(RotatedSecretError::OtherWallet);
++        }
++        key = decrypt_old_private_key(&change.encrypted_old_private_key, &key);
++    }
++    if seen.contains(&key.verifying_key().to_bytes()) {
++        return Err(RotatedSecretError::OtherWallet);
+     }
+     let (derived, _) = derive_wallet_public_state(&key.verifying_key().to_bytes(), network)
+         .map_err(|_| RotatedSecretError::Derivation)?;
+     if derived != *address {
+         return Err(RotatedSecretError::OtherWallet);
+     }
+-    private_key_secret_text(&key, Some(half)).ok_or(RotatedSecretError::Derivation)
++    Ok(key)
+ }
+
+ /// Reports whether the entered words are a private-key secret.
+@@ -262,6 +302,16 @@ pub fn private_key_public_key(phrase: String) -> Result<Vec<u8>, WalletLifecycle
+     }
+ }
+
++/// Exports the current signing seed after the host has authorized secret access.
++/// The host must never log this value or persist it outside protected storage.
++#[uniffi::export]
++pub fn wallet_secret_signing_key(phrase: String) -> Result<Vec<u8>, WalletLifecycleError> {
++    let phrase = Zeroizing::new(phrase);
++    let secret =
++        WalletSecret::parse(&phrase).map_err(|_| WalletLifecycleError::InvalidRecoveryPhrase)?;
++    Ok(secret.keys().signing.as_bytes().to_vec())
++}
++
+ /// Returns the address of the wallet a private-key secret opens on `network`.
+ ///
+ /// The friendly non-bounceable form that `WalletDescriptor::address` holds
+@@ -540,7 +590,7 @@ mod tests {
+             format!("{SEED} {SIGNING_HALF} {SIGNING_HALF}"),
+             format!("{SEED} zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo"),
+             format!("{SIGNING_HALF} {SEED}"),
+-            format!("{SEED} {SEED}"),
++            format!("{SEED} {short}"),
+         ];
+         for secret in rejected {
+             assert!(WalletSecret::parse(&secret).is_err(), "{secret}");
+@@ -651,6 +701,47 @@ mod tests {
+         }
+     }
+
++    #[test]
++    fn raw_signing_seed_import_keeps_anchor_and_rejects_malformed_keys() {
++        let signing = SigningKey::from_bytes(&[42; 32]);
++        let phrase = format!("{SEED} {}", hex(signing.as_bytes()));
++        let wallet = derive_wallet(&phrase, Network::Mainnet).expect("two keys import");
++        assert_eq!(
++            wallet.address,
++            derive_wallet(SEED, Network::Mainnet).unwrap().address
++        );
++        assert_eq!(
++            wallet.signing_public_key(),
++            signing.verifying_key().to_bytes()
++        );
++        assert_eq!(
++            canonical_private_key_secret(&phrase).unwrap().as_str(),
++            phrase
++        );
++        assert!(!detect_private_key(vec![format!(
++            "{SEED} {}",
++            "ff".repeat(64)
++        )]));
++        assert!(!detect_private_key(vec![format!("{phrase} extra")]));
++        // A two-key backup can also represent the unrotated state.
++        let same_keys = format!("{SEED} {SEED}");
++        let unrotated =
++            derive_wallet(&same_keys, Network::Mainnet).expect("same-key backup imports");
++        assert_eq!(unrotated.address, wallet.address);
++        assert_eq!(
++            WalletSecret::parse(&same_keys)
++                .unwrap()
++                .keys()
++                .signing
++                .verifying_key(),
++            WalletSecret::parse(&same_keys)
++                .unwrap()
++                .keys()
++                .anchor
++                .verifying_key()
++        );
++    }
++
+     #[test]
+     fn rotation_keeps_the_private_key_as_the_anchor() {
+         let wallet = derive_wallet(SEED, Network::Testnet).expect("key derives");
+@@ -680,7 +771,8 @@ mod tests {
+
+             let (anchor, half) = replacement.split_once(' ').expect("key and half");
+             assert_eq!(anchor, SEED);
+-            assert_eq!(half.split(' ').count(), HALF_WORD_COUNT);
++            assert_eq!(half.split_whitespace().count(), HALF_WORD_COUNT);
++            assert!(Bip39Half::new(&half.split_whitespace().collect::<Vec<_>>()).is_ok());
+             let keys = WalletSecret::parse(&replacement)
+                 .expect("replacement parses")
+                 .keys();
+@@ -722,6 +814,97 @@ mod tests {
+         }
+     }
+
++    #[test]
++    fn legacy_raw_rotation_migrates_to_words_and_recovers_through_every_rotation() {
++        use crate::wallet::key_history::encrypt_old_private_key;
++
++        let anchor = WalletSecret::parse(SEED).unwrap().keys().anchor;
++        let old_signing = SigningKey::from_bytes(&[42; 32]);
++        let mut changes = vec![KeyChange {
++            new_public_key: old_signing.verifying_key().to_bytes(),
++            encrypted_old_private_key: encrypt_old_private_key(&anchor, &old_signing),
++        }];
++        let mut phrase = format!("{SEED} {}", hex(old_signing.as_bytes()));
++        let wallet = derive_wallet(&phrase, Network::Mainnet).unwrap();
++        let address = TonAddressString::from_address(&wallet.address, Network::Mainnet);
++        for _ in 0..3 {
++            let secret = SensitiveMnemonic::from_bytes(phrase.into_bytes()).unwrap();
++            let prepared = prepare_key_rotation(
++                &secret,
++                Network::Mainnet,
++                &address,
++                7,
++                false,
++                u64::from(u32::MAX),
++                KeyRotationMessageKind::External,
++            )
++            .unwrap();
++            phrase = prepared.replacement_mnemonic.as_str().unwrap().to_owned();
++            let (_, words) = phrase.split_once(' ').unwrap();
++            let (half, signing) = signing_half(
++                &words
++                    .split_whitespace()
++                    .map(str::to_owned)
++                    .collect::<Vec<_>>(),
++            )
++            .expect("rotations export twelve signing words");
++            changes.insert(
++                0,
++                KeyChange {
++                    new_public_key: prepared.new_public_key,
++                    encrypted_old_private_key: encrypted_old_key(&prepared.signed_boc),
++                },
++            );
++            let recovered =
++                rotated_secret(&signing, &half, &changes, &wallet.address, Network::Mainnet)
++                    .expect("new words recover through the legacy raw signing key");
++            assert_eq!(recovered.as_str(), phrase);
++            let rebuilt = derive_wallet(&recovered, Network::Mainnet).unwrap();
++            assert_eq!(rebuilt.address, wallet.address);
++            assert_eq!(rebuilt.signing_public_key(), prepared.new_public_key);
++        }
++    }
++
++    #[test]
++    fn recovery_rejects_incomplete_corrupt_reordered_and_stale_history() {
++        use crate::wallet::key_history::encrypt_old_private_key;
++
++        let anchor = WalletSecret::parse(SEED).unwrap().keys().anchor;
++        let older = SigningKey::from_bytes(&[42; 32]);
++        let half = Bip39Half::new(&SIGNING_HALF.split_whitespace().collect::<Vec<_>>()).unwrap();
++        let signing = derive_half_key(&half);
++        let wallet = derive_wallet(SEED, Network::Mainnet).unwrap();
++        let newest = KeyChange {
++            new_public_key: signing.verifying_key().to_bytes(),
++            encrypted_old_private_key: encrypt_old_private_key(&older, &signing),
++        };
++        let oldest = KeyChange {
++            new_public_key: older.verifying_key().to_bytes(),
++            encrypted_old_private_key: encrypt_old_private_key(&anchor, &older),
++        };
++        let mut corrupt = oldest;
++        corrupt.encrypted_old_private_key[0] ^= 1;
++        let later = SigningKey::from_bytes(&[43; 32]);
++        let stale = KeyChange {
++            new_public_key: later.verifying_key().to_bytes(),
++            encrypted_old_private_key: encrypt_old_private_key(&signing, &later),
++        };
++        for changes in [
++            vec![],
++            vec![newest],
++            vec![oldest],
++            vec![newest, corrupt],
++            vec![oldest, newest],
++            vec![newest, oldest, oldest],
++            vec![stale, newest, oldest],
++        ] {
++            assert!(
++                rotated_secret(&signing, &half, &changes, &wallet.address, Network::Mainnet)
++                    .is_err()
++            );
++        }
++    }
++
+     /// Reads the encrypted old private key: the second ref of the signed request.
+     fn encrypted_old_key(boc: &crate::Boc) -> [u8; 32] {
+         use ton::block_tlb::Msg;
+diff --git a/tests/scenarios/wallet_lifecycle.rs b/tests/scenarios/wallet_lifecycle.rs
+index be41585..7fe0dfe 100644
+--- a/tests/scenarios/wallet_lifecycle.rs
++++ b/tests/scenarios/wallet_lifecycle.rs
+@@ -283,3 +283,13 @@ fn protected_storage_failure_during_delete_preserves_application_recovery() {
+         .then(protected_secret_is_stored("import"))
+         .run();
+ }
++
++#[test]
++fn signed_rotation_preview_rejects_insufficient_fee_balance_and_releases_slot() {
++    execute_signed_rotation_preview_rejects_insufficient_fee_balance_and_releases_slot();
++}
++
++#[test]
++fn signed_rotation_preview_preserves_boc_when_fresh_balance_covers_fee() {
++    execute_signed_rotation_preview_preserves_boc_when_fresh_balance_covers_fee();
++}
+diff --git a/tests/support/wallet_lifecycle_scenario.rs b/tests/support/wallet_lifecycle_scenario.rs
+index 2fd9f50..e744da5 100644
+--- a/tests/support/wallet_lifecycle_scenario.rs
++++ b/tests/support/wallet_lifecycle_scenario.rs
+@@ -1451,3 +1451,104 @@ impl WalletLifecycleRunner {
+         Ok(error)
+     }
+ }
++
++/// Previews a real prepared rotation against a fresh, scripted account balance.
++/// The fixture emulates a successful transaction with a 1_000_000 nanogram fee.
++fn rotation_preview_fee_fixture() -> (
++    Arc<WalletClient>,
++    Arc<ScenarioHttpHost>,
++    Arc<MemoryPlatformHost>,
++    SendBocRequest,
++) {
++    let platform = Arc::new(MemoryPlatformHost::default());
++    let lifecycle = WalletLifecycle::new(platform.clone());
++    let descriptor = block_on(lifecycle.import_wallet(ImportWalletRequest {
++        record_id: "rotation-preview-fee".to_owned(),
++        network: Network::Testnet,
++        recovery_words: test_wallet().recovery_words(),
++    }))
++    .expect("fixture imports");
++    let http = Arc::new(ScenarioHttpHost::new(wallet().active().seqno(7), None));
++    let client = WalletClient::new(
++        WalletClientConfig {
++            record_id: NonEmptyString::try_from(descriptor.record_id).unwrap(),
++            address: descriptor.address,
++            public_key: descriptor.public_key,
++            local_secret_ref: Some(descriptor.secret_ref),
++            network: descriptor.network,
++            send_validity_seconds: 300,
++            resolution_margin_seconds: 60,
++            providers: ProviderConfig {
++                toncenter_base_url: "https://testnet.toncenter.com".to_owned(),
++                dns_root_address: None,
++                request_timeout_ms: 15_000,
++            },
++        },
++        http.clone(),
++        platform.clone(),
++    )
++    .unwrap();
++    let prepared = block_on(client.prepare_key_rotation_with_full_backup(
++        PrepareKeyRotationRequest {
++            valid_until: 1_900_000_000,
++            message_kind: KeyRotationMessageKind::External,
++        },
++    ))
++    .expect("rotation prepares");
++    let request = SendBocRequest {
++        operation_id: NonEmptyString::try_from("rotation-preview-fee").unwrap(),
++        force: false,
++        signed_boc: prepared.signed_boc,
++        seqno: prepared.seqno,
++        valid_until: prepared.valid_until,
++    };
++    (client, http, platform, request)
++}
++
++pub(crate) fn execute_signed_rotation_preview_rejects_insufficient_fee_balance_and_releases_slot() {
++    let (client, http, platform, request) = rotation_preview_fee_fixture();
++    let reads_before_preview = platform.secret_read_count();
++    for available in [0_u64, 999_999, 1_000_000] {
++        let mut account = wallet().active().seqno(7);
++        account.balance_nanograms = available.to_string();
++        http.set_wallet(account);
++        assert_eq!(
++            block_on(client.preview_send_boc(request.clone())),
++            Err(WalletClientError::InsufficientBalanceForFees {
++                available_nanograms: UnsignedDecimalString::from(available),
++                requested_nanograms: UnsignedDecimalString::from(0_u64),
++                estimated_fee_nanograms: UnsignedDecimalString::from(1_000_000_u64),
++            })
++        );
++    }
++    // A later fresh balance can cover the fee, using the same prepared BOC.
++    let mut account = wallet().active().seqno(7);
++    account.balance_nanograms = "1000001".to_owned();
++    http.set_wallet(account);
++    let preview = block_on(client.preview_send_boc(request.clone())).expect("retry previews");
++    assert_eq!(preview.message_boc_base64, request.signed_boc);
++    assert_eq!(platform.secret_read_count(), reads_before_preview);
++    assert_eq!(platform.stored_secret_count(), 1);
++    assert!(platform.journal_is_empty());
++    assert!(http.submitted_message().is_none());
++}
++
++pub(crate) fn execute_signed_rotation_preview_preserves_boc_when_fresh_balance_covers_fee() {
++    let (client, http, platform, request) = rotation_preview_fee_fixture();
++    let reads_before_preview = platform.secret_read_count();
++    let mut account = wallet().active().seqno(7);
++    account.balance_nanograms = "1000001".to_owned();
++    http.set_wallet(account);
++    let preview = block_on(client.preview_send_boc(request.clone())).expect("fee is covered");
++    assert_eq!(preview.message_boc_base64, request.signed_boc);
++    assert_eq!(preview.valid_until, request.valid_until);
++    assert!(preview.messages.is_empty());
++    assert_eq!(
++        preview.emulation.wallet_fees_nanograms,
++        UnsignedDecimalString::from(1_000_000_u64)
++    );
++    assert_eq!(platform.secret_read_count(), reads_before_preview);
++    assert_eq!(platform.stored_secret_count(), 1);
++    assert!(platform.journal_is_empty());
++    assert!(http.submitted_message().is_none());
++}

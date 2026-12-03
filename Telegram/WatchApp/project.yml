@@ -1,0 +1,135 @@
+# Embedded-build variant of project.yml.
+#
+# Used by tools/export-sources.sh to generate the xcodeproj that the Telegram
+# iOS Bazel build (apple_prebuilt_watchos_application) compiles with
+# `xcodebuild -configuration Release`. Differs from project.yml deliberately:
+#   - watchOS app target only (no watchapp2-container, no test/snapshot targets)
+#   - bundle id com.patchgram.watchkitapp, a companion of this fork's host app
+#   - signing configured for this fork's team, so the project can also be built onto a
+#     paired watch straight from Xcode; the embedded build is unaffected, because
+#     Telegram/prebuilt_watchos_build.sh passes CODE_SIGNING_ALLOWED=NO, the api id/hash,
+#     the versions and PRODUCT_BUNDLE_IDENTIFIER on the xcodebuild command line, and
+#     command-line settings override the project's own
+#   - no SnapshotPreviews (preview/test tooling must not ship)
+# Keep `packages`, `deploymentTarget`, sources and the Info.plist path in sync
+# with project.yml. Do NOT add the container target or SnapshotPreviews here.
+name: tgwatch
+options:
+  bundleIdPrefix: com.patchgram   # only a fallback; the target sets PRODUCT_BUNDLE_IDENTIFIER itself
+  developmentLanguage: en
+  deploymentTarget:
+    watchOS: "26.0"
+# Both configs are required: xcodegen 2.45.4 crashes generating the scheme when
+# only one config exists. The embedded build only ever uses Release.
+configs:
+  Debug: debug
+  Release: release
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  TDShim:
+    path: Packages/TDShim
+  QRCodeGenerator:
+    url: https://github.com/fwcd/swift-qrcode-generator
+    exactVersion: 2.0.2
+  RLottieKit:
+    path: Packages/RLottieKit
+  WebPKit:
+    path: Packages/WebPKit
+  OpusKit:
+    path: Packages/OpusKit
+targets:
+  tgwatch Watch App:
+    type: application
+    platform: watchOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: tgwatch Watch App
+      - path: Assets/SampleStickers
+        buildPhase: resources
+        type: folder
+    info:
+      path: tgwatch Watch App/Info.plist
+      properties:
+        # The fork ships as Patchgram, watch app included. The embed build's patch step
+        # rewrites only the six per-build keys and never touches this one, so the name
+        # set here is what both an Xcode build and the IPA-embedded app display.
+        CFBundleDisplayName: Patchgram
+        CFBundleIconName: AppIcon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        # Derived, never spelled out: `:base` drops the last component, so the companion
+        # always tracks PRODUCT_BUNDLE_IDENTIFIER — including the one the embed build
+        # overrides it with. Hardcoding it desynced the two the moment the fork renamed.
+        WKCompanionAppBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER:base)
+        # Intentional: keeps the watch app independently installable on the watch
+        # while still shipping inside the Telegram IPA. Do not change to false.
+        WKRunsIndependentlyOfCompanionApp: true
+        TG_API_ID: $(TG_API_ID)
+        TG_API_HASH: $(TG_API_HASH)
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSMicrophoneUsageDescription: Record voice messages to send in chats.
+        NSLocationWhenInUseUsageDescription: Share your current location in chats.
+    settings:
+      base:
+        # Companion of com.patchgram, this fork's host app. The embed build overrides this
+        # with "<host bundle id>.watchkitapp" anyway; the value here is what an Xcode build
+        # onto a watch uses, and WKCompanionAppBundleIdentifier derives from it via
+        # $(PRODUCT_BUNDLE_IDENTIFIER:base).
+        PRODUCT_BUNDLE_IDENTIFIER: com.patchgram.watchkitapp
+        DEVELOPMENT_TEAM: YOUR_TEAM_ID
+        TARGETED_DEVICE_FAMILY: "4"
+        GENERATE_INFOPLIST_FILE: "NO"
+        LD_RUNPATH_SEARCH_PATHS: $(inherited) @executable_path/Frameworks
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # Signing is on so Xcode can install onto a paired watch. The embedded build turns
+        # it back off from the command line and signs the result itself with the host's
+        # identity, so this cannot leak an unwanted signature into the IPA.
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: Apple Development
+        # Read at runtime by Secrets.swift through the Info.plist. Left empty here: the embed
+        # build fills them from the build configuration (--watchApiId / --watchApiHash). For a
+        # plain Xcode build, put your own values from https://my.telegram.org/apps here.
+        TG_API_ID: ""
+        TG_API_HASH: ""
+      configs:
+        Release:
+          # Bazel consumes a plain `xcodebuild build`, so DEPLOYMENT_POSTPROCESSING
+          # stays NO and the default strip phase never runs — the executable ships
+          # with its full ~1M-symbol table, doubling each thinned slice to ~100MB
+          # and tripping App Store's 75MB watchOS limit (error 90389). Force the
+          # strip during build. Scoped to this target only: a project-wide setting
+          # also tries to strip the SPM static libs, which errors on COgg.o.
+          DEPLOYMENT_POSTPROCESSING: "YES"
+          STRIP_INSTALLED_PRODUCT: "YES"
+          STRIP_STYLE: "all"
+          DEAD_CODE_STRIPPING: "YES"
+    dependencies:
+      - package: TDShim
+        product: TDShim
+      - package: QRCodeGenerator
+        product: QRCodeGenerator
+      - package: RLottieKit
+        product: RLottieKit
+      - package: WebPKit
+        product: WebPKit
+      - package: OpusKit
+        product: OpusKit
+schemes:
+  tgwatch Watch App:
+    build:
+      targets:
+        tgwatch Watch App: all
+    archive:
+      config: Release
+    run:
+      # Debug for the Run action: this is the config an Xcode build onto a watch uses,
+      # and the embedded build asks for Release explicitly on its own command line.
+      config: Debug
+      executable: tgwatch Watch App

@@ -1,0 +1,61 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.17408,0.17408,0.17408,1.00000",
+          "srgb:0.03866,0.03831,0.04137,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance": "light",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.17408,0.17408,0.17408,1.00000",
+          "srgb:0.03866,0.03831,0.04137,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.17408,0.17408,0.17408,1.00000",
+          "srgb:0.03866,0.03831,0.04137,1.00000"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "Patchgram.svg",
+          "name": "Patchgram",
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.6
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.2
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "iOS"
+    ]
+  }
+}

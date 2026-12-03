@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Outline variant of Chat List/Tabs/IconNews (feed.pdf), same 30x30 frame and geometry.
+     The outer contour runs 0.75 inside the filled glyph's edge so the 1.5 stroke keeps its silhouette;
+     the text lines and the picture keep the filled glyph's cut-out positions, drawn as ink. -->
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30">
+ <g fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M8.07 12.24H5.17A1.75 1.75 0 0 0 3.42 13.99V23.2A1.75 1.75 0 0 0 5.17 24.95H21.83A2.75 2.75 0 0 0 24.58 22.2V7.71A2.75 2.75 0 0 0 21.83 4.96H10.82A2.75 2.75 0 0 0 8.07 7.71V23.2C8.07 24.17 7.38 24.95 6.4 24.95"/>
+  <path d="M11.85 10.01H20.81M11.85 13.28H20.81M17.58 16.56H20.81M17.58 19.78H20.81"/>
+ </g>
+ <rect x="11.1" y="15.81" width="4.59" height="4.72" rx="1.2" fill="#FFFFFF"/>
+</svg>
