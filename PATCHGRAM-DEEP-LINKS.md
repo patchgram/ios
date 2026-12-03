@@ -1,6 +1,8 @@
-# Дип-линки настроек Patchgram
+# Patchgram settings deep links
 
-## Категории
+[🇬🇧 English](PATCHGRAM-DEEP-LINKS.md) · [🇷🇺 Русский](PATCHGRAM-DEEP-LINKS.ru.md)
+
+## Categories
 
 - [Accounts](#accounts)
 - [Messages](#messages)
@@ -11,9 +13,9 @@
 
 ## Accounts
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
-| `pg://accounts` | Открыть раздел | — |
+| `pg://accounts` | Open the section | — |
 | `pg://accounts/accounts-backup` | Accounts Backup | Yes |
 | `pg://accounts/collectible-prices` | Collectible Prices | — |
 | `pg://accounts/collectible-prices/currency` | Collectible Prices → Currency | — |
@@ -41,9 +43,9 @@
 
 ## Messages
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
-| `pg://messages` | Открыть раздел | — |
+| `pg://messages` | Open the section | — |
 | `pg://messages/context-menu` | Context Menu | — |
 | `pg://messages/disable-spoilers-for-media` | Disable spoilers for media | — |
 | `pg://messages/disable-spoilers-for-text` | Disable spoilers for text | — |
@@ -66,7 +68,6 @@
 | `pg://messages/seconds-in-messages/in-last-seen` | Seconds in messages → In last seen | — |
 | `pg://messages/seconds-in-messages/in-other-places` | Seconds in messages → In other places | — |
 | `pg://messages/send-media-in-hd` | Send media in HD | — |
-| `pg://messages/send-photos-in-hd` | Send media in HD (old link) | — |
 | `pg://messages/shot` | Shot | — |
 | `pg://messages/show-media-origin` | Show media origin | — |
 | `pg://messages/spoof-media-origin` | Spoof media origin | — |
@@ -75,7 +76,7 @@
 
 ### Extended Essentials
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://messages/extended-essentials` | Extended Essentials | Yes |
 | `pg://messages/extended-essentials/always-offline` | Always offline | Yes |
@@ -97,7 +98,7 @@
 
 ### Read Actions
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://messages/read-actions/ask-before-sending-receipt` | Ask before sending a receipt | — |
 | `pg://messages/read-actions/mark-as-read-up-to-here` | Mark as Read up to Here | — |
@@ -109,7 +110,7 @@
 
 ### Round Videos & Voice Messages
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://messages/round-videos-voice-messages` | Round Videos & Voice Messages | — |
 | `pg://messages/round-videos-voice-messages/autotune` | Autotune | — |
@@ -133,9 +134,9 @@
 
 ## Gifts
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
-| `pg://gifts` | Открыть раздел | — |
+| `pg://gifts` | Open the section | — |
 | `pg://gifts/choose-users` | Choose users | — |
 | `pg://gifts/disable-custom-gifts` | Disable Custom Gifts | — |
 | `pg://gifts/embed` | Embed | — |
@@ -150,7 +151,7 @@
 
 ### Require 2FA for gift actions
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://gifts/2fa` | Require 2FA for gift actions | — |
 | `pg://gifts/2fa/auctions-and-crafting` | Auctions and crafting | — |
@@ -167,9 +168,9 @@
 
 ## Appearance
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
-| `pg://appearance` | Открыть раздел | — |
+| `pg://appearance` | Open the section | — |
 | `pg://appearance/3-d-redo` | 3D Redo | — |
 | `pg://appearance/all-chats-title` | All chats title | — |
 | `pg://appearance/bad-trip-mode` | Bad Trip Mode | — |
@@ -177,7 +178,6 @@
 | `pg://appearance/snowfall` | Snow in Chats | — |
 | `pg://appearance/camera-in-gallery` | Camera in Gallery | — |
 | `pg://appearance/camera-preview-in-gallery` | Camera Preview in Gallery | — |
-| `pg://appearance/chat-list-beside-chats` | Chat List Beside Chats (compatibility alias) | — |
 | `pg://appearance/chats-at-bottom` | Chats at Bottom | — |
 | `pg://appearance/customize-money` | Customize Money | — |
 | `pg://appearance/disable-ads` | Disable ads | Yes |
@@ -206,7 +206,6 @@
 | `pg://appearance/settings-menu` | Settings menu | — |
 | `pg://appearance/show-calls-tab` | Show Calls Tab | — |
 | `pg://appearance/show-contacts-tab` | Show Contacts Tab | — |
-| `pg://appearance/show-feed-tab` | Show News Tab (compatibility alias) | — |
 | `pg://appearance/show-news-tab` | Show News Tab | — |
 | `pg://appearance/show-tab-names` | Show Tab Names | — |
 | `pg://appearance/smaller-spacing` | Smaller spacing | — |
@@ -217,7 +216,7 @@
 
 ### Chats & Channels
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://appearance/chats-channels` | Chats & Channels | — |
 | `pg://appearance/chats-channels/chat-list-beside-chats` | Chat List Beside Chats (iPhone Duo) | — |
@@ -244,7 +243,7 @@
 
 ### New Design
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://appearance/new-design` | New Design | — |
 | `pg://appearance/new-design/alerts` | Alerts | — |
@@ -260,7 +259,6 @@
 | `pg://appearance/new-design/new-design` | New Design | — |
 | `pg://appearance/new-design/posts-panel` | Posts panel | — |
 | `pg://appearance/new-design/profile` | Profile | — |
-| `pg://appearance/new-design/profile-design` | Profile (compatibility alias) | — |
 | `pg://appearance/new-design/settings` | Settings | — |
 | `pg://appearance/new-design/share-sheet` | Share sheet | — |
 | `pg://appearance/new-design/share-stories` | Share stories | — |
@@ -268,7 +266,7 @@
 
 ### Stickers & Emojis & Keyboard
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://appearance/stickers-emojis-keyboard` | Stickers & Emojis & Keyboard | — |
 | `pg://appearance/stickers-emojis-keyboard/add-caption-for-sticker` | Add Caption for Sticker | — |
@@ -291,20 +289,12 @@
 
 ## Misc
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
-| `pg://misc` | Открыть раздел | — |
+| `pg://misc` | Open the section | — |
 | `pg://misc/calculation-suggestions` | Calculation suggestions | — |
-| `pg://misc/download-tik-tok-from-link` | Download TikTok from link (old link) | — |
-| `pg://misc/download-type` | Download type (old link) | — |
-| `pg://misc/exported-chats` | Exported chats (old link) | Yes |
-| `pg://misc/instant-view-for-x-post` | Instant View for X post (old link) | — |
 | `pg://misc/look-up-ip-and-domains` | Look up IP and domains | — |
 | `pg://misc/notification-sounds` | Notification sounds | — |
-| `pg://misc/rich-message-with-buttons` | Rich message with buttons (old link) | — |
-| `pg://misc/source-link` | Source link (old link) | — |
-| `pg://misc/video-author` | Video author (old link) | — |
-| `pg://misc/video-description` | Video description (old link) | — |
 | `pg://misc/whisper-messages` | Whisper messages | — |
 | `pg://misc/downloader` | Downloader | — |
 | `pg://misc/downloader/audio-format` | Audio format | — |
@@ -323,7 +313,7 @@
 
 ### Rating
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://misc/rating` | Rating | — |
 | `pg://misc/rating/default-view` | Default rating view | — |
@@ -331,7 +321,7 @@
 
 ### Calls
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://misc/calls` | Calls | — |
 | `pg://misc/calls/call-confirmation` | Call Confirmation | — |
@@ -345,7 +335,7 @@
 
 ### Stories
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://misc/stories` | Stories | — |
 | `pg://misc/stories/disable-swipe-to-record-story` | Disable Swipe to Record Story | — |
@@ -358,7 +348,7 @@
 
 ### Telegram Codes & Money
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://misc/telegram-codes-money` | Telegram Codes & Money | — |
 | `pg://misc/telegram-codes-money/protect-from-screenshots` | Protect from screenshots | — |
@@ -367,7 +357,7 @@
 
 ### Translators
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://misc/translators` | Translators | — |
 | `pg://misc/translators/hide-transcription-button` | Hide transcription button | — |
@@ -377,7 +367,7 @@
 
 ### Upload/Download Boost
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
 | `pg://misc/upload-download-boost` | Upload/Download Boost | — |
 | `pg://misc/upload-download-boost/download-boost` | Download Boost | — |
@@ -385,9 +375,9 @@
 
 ## Settings
 
-| Ссылка | Функция | Premium |
+| Link | Function | Premium |
 |---|---|---|
-| `pg://settings` | Открыть раздел | — |
+| `pg://settings` | Open the section | — |
 | `pg://settings/crash-logs` | Crash Logs | — |
 | `pg://settings/debug-type` | Debug Type | — |
 | `pg://settings/language` | Language | — |

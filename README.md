@@ -15,26 +15,36 @@ features on top of the stock app.
 
 ## Before you build
 
-The repository contains no credentials. Everything that needs one ships with a
-placeholder; fill in your own:
+The repository ships without any credentials: every value that needs one is a
+placeholder you fill in yourself.
 
-| What | Where |
-|---|---|
-| Telegram `api_id` / `api_hash` ([my.telegram.org](https://my.telegram.org/apps)), Apple team id, bundle id | `build-system/appstore-configuration.json` (or your own copy of `build-system/template_minimal_development_configuration.json`) |
-| Link downloader (a [Cobalt](https://github.com/imputnet/cobalt) instance) and its key | `submodules/PatchgramChatFeatures/Sources/PatchgramMediaDownloadConfiguration.swift` |
-| Watch app team id and API credentials | `Telegram/WatchApp/project.yml` |
+**Required**
+
+- **Telegram API credentials.** Get an `api_id` and `api_hash` at
+  [my.telegram.org](https://my.telegram.org/apps) and put them, together with
+  your Apple team id and bundle id, into
+  `build-system/appstore-configuration.json`.
+
+**Optional**
+
+- **Link downloader.** Point
+  `submodules/PatchgramChatFeatures/Sources/PatchgramMediaDownloadConfiguration.swift`
+  at your own [Cobalt](https://github.com/imputnet/cobalt) instance.
+- **Apple Watch app.** Set its team id and API credentials in
+  `Telegram/WatchApp/project.yml`.
 
 ## Build
 
-Clone the repository with submodules and build through
-`build-system/Make/Make.py` with your own Telegram API credentials and Apple
-signing configuration. The supported full build command is documented in
+Build through `build-system/Make/Make.py` with your own configuration and Apple
+signing. The supported full build command is documented in
 [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
 
 ## Deep links
 
-Every Patchgram setting can be opened with a `pg://` link. The full list is in
-[PATCHGRAM-DEEP-LINKS.md](PATCHGRAM-DEEP-LINKS.md).
+Every Patchgram setting can be opened with a `pg://` link:
+
+- [🇬🇧 English](PATCHGRAM-DEEP-LINKS.md)
+- [🇷🇺 Русский](PATCHGRAM-DEEP-LINKS.ru.md)
 
 ## License
 

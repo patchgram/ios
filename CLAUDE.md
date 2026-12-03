@@ -430,7 +430,7 @@ a subscriber reads and keep a `distinctUntilChanged` after the map.
 
 Whenever adding a new Patchgram function, also register its navigation deep link in
 `submodules/TelegramCore/Sources/PatchgramSettingsDeepLink.swift`, wire its settings destination
-and row highlight, and update `PATCHGRAM-DEEP-LINKS.md` in the same change. Use
+and row highlight, and update `PATCHGRAM-DEEP-LINKS.md` (English) and `PATCHGRAM-DEEP-LINKS.ru.md` (Russian) in the same change. Use
 `pg://<section>/<function-name>` or nested section paths in lowercase kebab-case, for example
 `pg://appearance/chats-channels/disable-custom-background`. Modal configuration links stop at
 the parent button; Shot is `pg://messages/shot`. Links must navigate and highlight without
@@ -571,7 +571,7 @@ Non-obvious:
 Misc → Downloader (`pg://misc/downloader`, `PatchgramMiscPage.downloader`) holds every link-download switch: TikTok
 and X, "Download from other sites" (`linkDownloadOtherSites`, off by default) and the quality options
 (`linkDownloadVideoQuality`, `linkDownloadMode`, `linkDownloadAudioFormat`, sent to Cobalt as `videoQuality`,
-`downloadMode`, `audioFormat`). None is a profile field. The pre-page links `pg://misc/<row>` are kept as aliases.
+`downloadMode`, `audioFormat`). None is a profile field.
 
 - **The site list is the Cobalt instance's** (`GET <downloader origin>/` → `cobalt.services`; the origin and key are in
   `PatchgramMediaDownloadConfiguration`): `patchgramLinkDownloadSites` maps each to the hosts its links use. A site

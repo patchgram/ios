@@ -72,7 +72,6 @@ require(PatchgramSettingsDeepLink.parse("pg://appearance/chats-channels/disable-
 let besideChats = PatchgramSettingsDeepLink.parse("pg://appearance/chats-channels/chat-list-beside-chats")!
 require(besideChats.page == "appearance/chats-channels")
 require(besideChats.entry == "duoChatListBesideChats")
-require(PatchgramSettingsDeepLink.parse("pg://appearance/chat-list-beside-chats") == besideChats)
 let giftTwoStepEntries = [
     "2fa": "confirmGiftActionsWithTwoStep",
     "2fa/sending-a-grid": "confirmGiftGridSending",
