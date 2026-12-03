@@ -37,10 +37,15 @@ check(nil, [("PatchgramBot", true)], automatic: true)
 check("patchgrambot", [], automatic: true)
 check("otherbot", [("patchgrambot", true)], automatic: true)
 check("otherbot", [("patchgrambot", false)], automatic: false)
+check("benzinogrambot", [], automatic: true)
+check("BenzinogramBot", [], automatic: true)
+check("otherbot", [("benzinogrambot", true)], automatic: true)
+check("otherbot", [("benzinogrambot", false)], automatic: false)
+check("benzinogrambot_fake", [], automatic: false)
 check("patchgrambot_fake", [], automatic: false)
 check("otherbot", [], automatic: false)
 check(nil, [], automatic: false)
-print("PASS: 10 bot start cases")
+print("PASS: 15 bot start cases")
 '''
 with tempfile.TemporaryDirectory(prefix='patchgram-bot-start-') as directory:
  file = Path(directory) / 'main.swift'
