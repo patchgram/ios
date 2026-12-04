@@ -3535,12 +3535,11 @@ private final class PatchgramTabsPreviewItemNode: ListViewItemNode, ItemListItem
     // preview below shows the real folder strip: a preview that can disagree with the thing it previews is
     // worse than no preview.
     private var legacyTabBar: TabBarPreviewNode?
-    // Which tab the 12.0 bar shows as selected, by title. The glass component remembers a tap on its own;
-    // the 12.0 bar is told on every `update`, exactly as the root controller tells the real one, so the
-    // choice has to outlive the re-layout every switch in the section causes. Nil means Chats, the tab
-    // the chat list opens on.
-    private var selectedLegacyTabTitle: String?
-    private var visibleLegacyTabTitles: [String] = []
+    // Which tab the preview shows as selected, by title. Both bars are told on every `update`, exactly as the root
+    // controller tells the real one, so the choice has to outlive the re-layout every switch in the section causes.
+    // Nil means Chats, the tab the chat list opens on.
+    private var selectedTabTitle: String?
+    private var visibleTabTitles: [String] = []
     private var currentItem: PatchgramTabsPreviewItem?
     private var currentParams: ListViewItemLayoutParams?
     // ListView builds item nodes on a background queue, and both a `UIView` and `ASDisplayNode.view`
@@ -3570,24 +3569,45 @@ private final class PatchgramTabsPreviewItemNode: ListViewItemNode, ItemListItem
         self.view.addSubview(self.previewLabel)
     }
 
-    private func updateTabBar(item: PatchgramTabsPreviewItem, params: ListViewItemLayoutParams, transition: ContainedViewLayoutTransition) {
+    /// A tab tapped in the preview: it becomes the selected one, the selection moves there and its icon plays its
+    /// animation, as on the real bar.
+    private func selectTab(title: String) {
+        guard self.selectedTabTitle ?? patchgramLocalized("Chats") != title else {
+            return
+        }
+        self.selectedTabTitle = title
+        if let currentItem = self.currentItem, let currentParams = self.currentParams {
+            self.updateTabBar(item: currentItem, params: currentParams, transition: .spring(duration: 0.4))
+        }
+    }
+
+    private func updateTabBar(item: PatchgramTabsPreviewItem, params: ListViewItemLayoutParams, transition: ComponentTransition) {
         self.currentItem = item
         self.currentParams = params
 
         let state = item.state
-        let imageNames: [(String, String)] = [
-            (patchgramLocalized("Contacts"), "Chat List/Tabs/IconContacts"),
-            (patchgramLocalized("Calls"), "Chat List/Tabs/IconCalls"),
-            (item.presentationData.strings.News_Title, "Chat List/Tabs/IconNews"),
-            (patchgramLocalized("Chats"), "Chat List/Tabs/IconChats"),
-            (patchgramLocalized("Settings"), "Chat List/Tabs/IconSettings")
+        // The tabs as the root controller builds them: the static icon, and the stock animation the real tab plays
+        // when it is selected (none under Reduce Motion, as there).
+        let tabs: [(title: String, imageName: String, animationName: String, animationOffset: CGPoint)] = [
+            (patchgramLocalized("Contacts"), "Chat List/Tabs/IconContacts", "TabContacts", CGPoint()),
+            (patchgramLocalized("Calls"), "Chat List/Tabs/IconCalls", "TabCalls", CGPoint()),
+            (item.presentationData.strings.News_Title, "Chat List/Tabs/IconNews", "TabNews", CGPoint(x: 0.0, y: UIScreenPixel)),
+            (patchgramLocalized("Chats"), "Chat List/Tabs/IconChats", "TabChats", CGPoint(x: 0.0, y: UIScreenPixel)),
+            (patchgramLocalized("Settings"), "Chat List/Tabs/IconSettings", "TabSettings", CGPoint())
         ]
-        let visibleNames: [(String, String)] = imageNames.filter { value in
-            if value.0 == patchgramLocalized("Contacts") { return state.showContactsTab }
-            if value.0 == patchgramLocalized("Calls") { return state.showCallsTab }
-            if value.0 == item.presentationData.strings.News_Title { return state.showNewsTab }
+        let visibleTabs = tabs.filter { value in
+            if value.title == patchgramLocalized("Contacts") { return state.showContactsTab }
+            if value.title == patchgramLocalized("Calls") { return state.showCallsTab }
+            if value.title == item.presentationData.strings.News_Title { return state.showNewsTab }
             return true
         }
+        let reduceMotion = item.context.sharedContext.currentPresentationData.with { $0 }.reduceMotion
+        self.visibleTabTitles = visibleTabs.map { $0.title }
+        // A tab hidden by its switch takes the selection with it; the preview lands on Chats then.
+        if let selectedTabTitle = self.selectedTabTitle, !self.visibleTabTitles.contains(selectedTabTitle) {
+            self.selectedTabTitle = nil
+        }
+        let selectedTitle = self.selectedTabTitle ?? patchgramLocalized("Chats")
         // Mock notification badges, shown on the tabs the "Notifications Badge" setting
         // keeps them on: an unread count for Chats, the warning mark for Settings.
         let badgeForTab: (String) -> String? = { title in
@@ -3599,9 +3619,13 @@ private final class PatchgramTabsPreviewItemNode: ListViewItemNode, ItemListItem
             }
             return nil
         }
-        let tabItems = visibleNames.map { title, imageName -> TabBarComponent.Item in
-            let customItem = TabBarComponent.Item.Content.CustomItem(id: AnyHashable(title), title: title, icon: .bundleIcon(name: imageName), badge: badgeForTab(title))
-            return TabBarComponent.Item(content: .customItem(customItem), action: { _ in }, doubleTapAction: nil, contextAction: nil)
+        let tabItems = visibleTabs.map { tab -> TabBarComponent.Item in
+            let icon: TabBarComponent.Item.Content.CustomItem.Icon = reduceMotion ? .bundleIcon(name: tab.imageName) : .animation(name: tab.animationName, offset: tab.animationOffset)
+            let customItem = TabBarComponent.Item.Content.CustomItem(id: AnyHashable(tab.title), title: tab.title, icon: icon, badge: badgeForTab(tab.title))
+            let title = tab.title
+            return TabBarComponent.Item(content: .customItem(customItem), action: { [weak self] _ in
+                self?.selectTab(title: title)
+            }, doubleTapAction: nil, contextAction: nil)
         }
         var layoutVersion = 0
         if state.showTabNames {
@@ -3629,22 +3653,17 @@ private final class PatchgramTabsPreviewItemNode: ListViewItemNode, ItemListItem
             self.tabBar.view?.isHidden = true
 
             let legacyTabBar: TabBarPreviewNode
+            var legacyTransition = transition
             if let current = self.legacyTabBar {
                 legacyTabBar = current
             } else {
+                legacyTransition = .immediate
                 legacyTabBar = TabBarPreviewNode(theme: item.presentationData.theme)
                 legacyTabBar.itemSelected = { [weak self] index in
-                    guard let self, index >= 0, index < self.visibleLegacyTabTitles.count else {
+                    guard let self, index >= 0, index < self.visibleTabTitles.count else {
                         return
                     }
-                    let title = self.visibleLegacyTabTitles[index]
-                    guard self.selectedLegacyTabTitle != title else {
-                        return
-                    }
-                    self.selectedLegacyTabTitle = title
-                    if let currentItem = self.currentItem, let currentParams = self.currentParams {
-                        self.updateTabBar(item: currentItem, params: currentParams, transition: .immediate)
-                    }
+                    self.selectTab(title: self.visibleTabTitles[index])
                 }
                 self.legacyTabBar = legacyTabBar
                 self.addSubnode(legacyTabBar)
@@ -3655,33 +3674,29 @@ private final class PatchgramTabsPreviewItemNode: ListViewItemNode, ItemListItem
             // 49pt is the bar's own height in the chat list; the safe-area padding under it is the
             // device's, not the bar's, so the preview leaves it out.
             let barSize = CGSize(width: availableWidth, height: 49.0)
-            self.visibleLegacyTabTitles = visibleNames.map { $0.0 }
-            // A tab hidden by its switch takes the selection with it; the list lands on Chats then.
-            if let selectedLegacyTabTitle = self.selectedLegacyTabTitle, !self.visibleLegacyTabTitles.contains(selectedLegacyTabTitle) {
-                self.selectedLegacyTabTitle = nil
-            }
-            let selectedTitle = self.selectedLegacyTabTitle ?? patchgramLocalized("Chats")
-            let selectedIndex = visibleNames.firstIndex(where: { $0.0 == selectedTitle }) ?? 0
+            let selectedIndex = visibleTabs.firstIndex(where: { $0.title == selectedTitle }) ?? 0
             legacyTabBar.frame = CGRect(origin: CGPoint(x: params.leftInset, y: 18.0), size: barSize)
             legacyTabBar.update(
                 theme: item.presentationData.theme,
-                items: visibleNames.map { TabBarPreviewNode.Item(title: $0.0, imageName: $0.1, badge: badgeForTab($0.0)) },
+                items: visibleTabs.map { TabBarPreviewNode.Item(title: $0.title, imageName: $0.imageName, badge: badgeForTab($0.title), animationName: reduceMotion ? nil : $0.animationName, animationOffset: $0.animationOffset) },
                 selectedIndex: selectedIndex,
                 size: barSize,
-                transition: transition
+                transition: legacyTransition.containedViewLayoutTransition
             )
             legacyTabBar.alpha = 1.0
         } else {
             self.legacyTabBar?.isHidden = true
             self.tabBar.view?.isHidden = false
 
-            let component = TabBarComponent(theme: item.presentationData.theme, strings: item.presentationData.strings, items: tabItems, search: nil, selectedId: AnyHashable(patchgramLocalized("Chats")), outerInsets: UIEdgeInsets(top: 0.0, left: 8.0, bottom: 8.0, right: 8.0), layoutVersion: layoutVersion)
-            let size = self.tabBar.update(transition: .immediate, component: AnyComponent(component), environment: {}, containerSize: CGSize(width: params.width - params.leftInset - params.rightInset - 16.0, height: 92.0))
+            let component = TabBarComponent(theme: item.presentationData.theme, strings: item.presentationData.strings, items: tabItems, search: nil, selectedId: AnyHashable(selectedTitle), outerInsets: UIEdgeInsets(top: 0.0, left: 8.0, bottom: 8.0, right: 8.0), layoutVersion: layoutVersion)
+            let isFirstLayout = self.tabBar.view == nil
+            let tabBarTransition: ComponentTransition = isFirstLayout ? .immediate : transition
+            let size = self.tabBar.update(transition: tabBarTransition, component: AnyComponent(component), environment: {}, containerSize: CGSize(width: params.width - params.leftInset - params.rightInset - 16.0, height: 92.0))
             if let view = self.tabBar.view {
                 if view.superview == nil { self.view.addSubview(view) }
                 let availableWidth = params.width - params.leftInset - params.rightInset
                 let originX = params.leftInset + floor((availableWidth - size.width) * 0.5)
-                view.frame = CGRect(origin: CGPoint(x: originX, y: 6.0), size: size)
+                tabBarTransition.setFrame(view: view, frame: CGRect(origin: CGPoint(x: originX, y: 6.0), size: size))
                 view.alpha = 1.0
             }
         }
@@ -3694,6 +3709,9 @@ private final class PatchgramTabsPreviewItemNode: ListViewItemNode, ItemListItem
             let layout = ListViewItemNodeLayout(contentSize: CGSize(width: params.width, height: contentHeight), insets: insets)
             return (layout, { [weak self] in
                 guard let self else { return }
+                // A switch flipped in the section animates the preview (tabs grow in and out, the rest make room);
+                // the first layout and re-layouts with nothing changed are immediate.
+                let previousState = self.item?.state
                 self.item = item
                 if self.backgroundNode.supernode == nil {
                     self.insertSubnode(self.backgroundNode, at: 0)
@@ -3705,7 +3723,13 @@ private final class PatchgramTabsPreviewItemNode: ListViewItemNode, ItemListItem
                 self.backgroundNode.frame = CGRect(origin: CGPoint(x: 0.0, y: -min(insets.top, UIScreenPixel)), size: CGSize(width: params.width, height: contentHeight + min(insets.top, UIScreenPixel) + min(insets.bottom, UIScreenPixel)))
                 self.maskNode.frame = self.backgroundNode.frame.inset(by: UIEdgeInsets(top: 0.0, left: params.leftInset, bottom: 0.0, right: params.rightInset))
 
-                self.updateTabBar(item: item, params: params, transition: .immediate)
+                let tabBarTransition: ComponentTransition
+                if let previousState, previousState != item.state {
+                    tabBarTransition = .spring(duration: 0.4)
+                } else {
+                    tabBarTransition = .immediate
+                }
+                self.updateTabBar(item: item, params: params, transition: tabBarTransition)
 
                 self.previewLabel.textColor = item.presentationData.theme.list.itemSecondaryTextColor
                 self.previewLabel.frame = CGRect(x: params.leftInset, y: contentHeight - 26.0, width: params.width - params.leftInset - params.rightInset, height: 20.0)

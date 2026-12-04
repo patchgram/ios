@@ -17,11 +17,16 @@ public final class TabBarPreviewNode: ASDisplayNode {
         public let title: String
         public let imageName: String
         public let badge: String?
+        /// The tab's stock icon animation (`TabChats`, …), played when the tab is selected, as on the real bar.
+        public let animationName: String?
+        public let animationOffset: CGPoint
 
-        public init(title: String, imageName: String, badge: String? = nil) {
+        public init(title: String, imageName: String, badge: String? = nil, animationName: String? = nil, animationOffset: CGPoint = CGPoint()) {
             self.title = title
             self.imageName = imageName
             self.badge = badge
+            self.animationName = animationName
+            self.animationOffset = animationOffset
         }
     }
 
@@ -49,12 +54,19 @@ public final class TabBarPreviewNode: ASDisplayNode {
     public func update(theme: PresentationTheme, items: [Item], selectedIndex: Int, size: CGSize, transition: ContainedViewLayoutTransition) {
         self.tabBarNode.updateTheme(theme)
 
+        var itemsTransition: ItemsTransition?
         if self.currentItems != items {
+            let previousItems = self.currentItems ?? []
             self.currentItems = items
+            if transition.isAnimated && !previousItems.isEmpty {
+                itemsTransition = self.captureItemsTransition(previousItems: previousItems, items: items)
+            }
             self.tabBarNode.tabBarItems = items.map { item in
                 let icon = UIImage(bundleImageName: item.imageName)
                 let barItem = UITabBarItem(title: item.title, image: icon, selectedImage: icon)
                 barItem.badgeValue = item.badge
+                barItem.animationName = item.animationName
+                barItem.animationOffset = item.animationOffset
                 return TabBarNodeItem(item: barItem, contextActionType: .none)
             }
         }
@@ -68,6 +80,69 @@ public final class TabBarPreviewNode: ASDisplayNode {
         self.tabBarNode.updateTabNamesVisibility()
 
         transition.updateFrame(node: self.tabBarNode, frame: CGRect(origin: CGPoint(), size: size))
-        self.tabBarNode.updateLayout(size: size, leftInset: 0.0, rightInset: 0.0, additionalSideInsets: UIEdgeInsets(), bottomInset: 0.0, transition: transition)
+        // The bar makes new item nodes for a new set of tabs; laid out with the transition they would fly in from
+        // the corner. They are placed at once and then animated from where their tabs stood.
+        self.tabBarNode.updateLayout(size: size, leftInset: 0.0, rightInset: 0.0, additionalSideInsets: UIEdgeInsets(), bottomInset: 0.0, transition: itemsTransition != nil ? .immediate : transition)
+        if let itemsTransition {
+            self.applyItemsTransition(itemsTransition, items: items, transition: transition)
+        }
+    }
+
+    /// Where each kept tab stood before the set changed, and snapshots of the tabs that left.
+    private struct ItemsTransition {
+        var previousFrames: [String: CGRect]
+        var removedSnapshots: [UIView]
+    }
+
+    private func captureItemsTransition(previousItems: [Item], items: [Item]) -> ItemsTransition {
+        let titles = Set(items.map(\.title))
+        var previousFrames: [String: CGRect] = [:]
+        var removedSnapshots: [UIView] = []
+        for (index, item) in previousItems.enumerated() {
+            guard index < self.tabBarNode.tabBarItems.count, let view = self.tabBarNode.viewForControllerTab(at: index) else {
+                continue
+            }
+            if titles.contains(item.title) {
+                previousFrames[item.title] = view.frame
+            } else if let snapshot = view.snapshotView(afterScreenUpdates: false) {
+                snapshot.frame = view.frame
+                removedSnapshots.append(snapshot)
+            }
+        }
+        return ItemsTransition(previousFrames: previousFrames, removedSnapshots: removedSnapshots)
+    }
+
+    private func applyItemsTransition(_ itemsTransition: ItemsTransition, items: [Item], transition: ContainedViewLayoutTransition) {
+        let duration: Double
+        let curve: ContainedViewLayoutTransitionCurve
+        if case let .animated(animationDuration, animationCurve) = transition {
+            duration = animationDuration
+            curve = animationCurve
+        } else {
+            duration = 0.4
+            curve = .spring
+        }
+        for (index, item) in items.enumerated() {
+            guard index < self.tabBarNode.tabBarItems.count, let view = self.tabBarNode.viewForControllerTab(at: index) else {
+                continue
+            }
+            if let previousFrame = itemsTransition.previousFrames[item.title] {
+                let position = view.layer.position
+                let previousPosition = CGPoint(x: previousFrame.midX, y: previousFrame.midY)
+                if previousPosition != position {
+                    view.layer.animatePosition(from: previousPosition, to: position, duration: duration, timingFunction: curve.timingFunction, mediaTimingFunction: curve.mediaTimingFunction)
+                }
+            } else {
+                view.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.25)
+                view.layer.animateSpring(from: 0.01 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: 0.5)
+            }
+        }
+        for snapshot in itemsTransition.removedSnapshots {
+            self.view.addSubview(snapshot)
+            snapshot.layer.animateScale(from: 1.0, to: 0.01, duration: 0.25, removeOnCompletion: false)
+            snapshot.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.25, removeOnCompletion: false, completion: { [weak snapshot] _ in
+                snapshot?.removeFromSuperview()
+            })
+        }
     }
 }

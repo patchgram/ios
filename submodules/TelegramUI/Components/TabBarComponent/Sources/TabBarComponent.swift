@@ -1010,6 +1010,9 @@ public final class TabBarComponent: Component {
                 
                 let itemView: ComponentView<Empty>
                 var itemTransition = transition
+                // An item added to a bar already on screen, in an animated update, grows in where it lands while the
+                // others make room (the Patchgram tab bar preview, and the bar itself when a tab is switched on).
+                var animateItemIn = false
                 
                 if let current = self.itemViews[item.id] {
                     itemView = current
@@ -1017,6 +1020,7 @@ public final class TabBarComponent: Component {
                     itemTransition = itemTransition.withAnimation(.none)
                     itemView = ComponentView()
                     self.itemViews[item.id] = itemView
+                    animateItemIn = previousComponent != nil && !transition.animation.isImmediate
                 }
                 
                 let selectedItemView: ComponentView<Empty>
@@ -1105,6 +1109,13 @@ public final class TabBarComponent: Component {
                     itemTransition.setBounds(view: selectedItemComponentView, bounds: CGRect(origin: CGPoint(), size: itemFrame.size))
                     itemTransition.setScale(view: selectedItemComponentView, scale: (self.selectionGestureState != nil && component.isLiftedStateEnabled) ? 1.15 : 1.0)
                     
+                    if animateItemIn {
+                        for view in [itemComponentView, selectedItemComponentView] {
+                            transition.animateScale(view: view, from: 0.01, to: 1.0)
+                            itemAlphaTransition.animateAlpha(view: view, from: 0.0, to: 1.0)
+                        }
+                    }
+                    
                     if let previousComponent, previousComponent.selectedId != item.id, isItemSelected {
                         itemComponentView.playSelectionAnimation()
                         selectedItemComponentView.playSelectionAnimation()
@@ -1113,11 +1124,25 @@ public final class TabBarComponent: Component {
             }
             
             var removeIds: [AnyHashable] = []
+            // An item taken away in an animated update shrinks out where it stood.
+            let animateItemsOut = previousComponent != nil && !transition.animation.isImmediate
             for (id, itemView) in self.itemViews {
                 if !validIds.contains(id) {
                     removeIds.append(id)
-                    itemView.view?.removeFromSuperview()
-                    self.selectedItemViews[id]?.view?.removeFromSuperview()
+                    for view in [itemView.view, self.selectedItemViews[id]?.view] {
+                        guard let view else {
+                            continue
+                        }
+                        if animateItemsOut {
+                            view.isUserInteractionEnabled = false
+                            transition.setScale(view: view, scale: 0.01)
+                            alphaTransition.setAlpha(view: view, alpha: 0.0, completion: { [weak view] _ in
+                                view?.removeFromSuperview()
+                            })
+                        } else {
+                            view.removeFromSuperview()
+                        }
+                    }
                 }
             }
             for id in removeIds {
