@@ -4,387 +4,387 @@
 
 ## Категории
 
-- [Accounts](#accounts)
-- [Messages](#messages)
-- [Gifts](#gifts)
-- [Appearance](#appearance)
-- [Misc](#misc)
-- [Settings](#settings)
+- [Аккаунты](#аккаунты)
+- [Сообщения](#сообщения)
+- [Подарки](#подарки)
+- [Оформление](#оформление)
+- [Разное](#разное)
+- [Настройки](#настройки)
 
-## Accounts
+## Аккаунты
 
 | Ссылка | Функция | Premium |
 |---|---|---|
 | `pg://accounts` | Открыть раздел | — |
-| `pg://accounts/accounts-backup` | Accounts Backup | Yes |
-| `pg://accounts/collectible-prices` | Collectible Prices | — |
-| `pg://accounts/collectible-prices/currency` | Collectible Prices → Currency | — |
-| `pg://accounts/data-center-next-to-id` | Data Center next to ID | — |
-| `pg://accounts/hide-message-blocked-users` | Hide Message Blocked Users | Yes |
-| `pg://accounts/hide-phone` | Hide Phone | — |
-| `pg://accounts/hide-profile-id` | Hide Profile ID | — |
-| `pg://accounts/hide-usernames` | Hide Usernames | — |
-| `pg://accounts/hide-visual-balance` | Hide Visual Balance | — |
-| `pg://accounts/manage-list-accounts` | Manage List Accounts | Yes |
-| `pg://accounts/manage-list-accounts/hide-accounts` | Manage List Accounts → Hide Accounts | Yes |
-| `pg://accounts/my-profile-hide-phone` | Hide Phone | — |
-| `pg://accounts/notifications` | Notifications | — |
-| `pg://accounts/other-profile-hide-id` | Hide Profile ID | — |
-| `pg://accounts/other-profile-hide-phone` | Hide Phone | — |
-| `pg://accounts/other-profile-hide-usernames` | Hide Usernames | — |
-| `pg://accounts/other-profile-hide-visual-balance` | Hide Visual Balance | — |
-| `pg://accounts/prices-at-purchase-date` | Prices at Purchase Date | — |
-| `pg://accounts/show-data-center` | Show Data Center | — |
-| `pg://accounts/show-joined-date` | Show Joined Date | — |
-| `pg://accounts/show-mutual-contact` | Show Mutual Contact | — |
-| `pg://accounts/show-profile-id` | Show Profile ID | — |
-| `pg://accounts/show-registration-date` | Show Registration Date | — |
-| `pg://accounts/unlimited-accounts` | Unlimited accounts | — |
+| `pg://accounts/accounts-backup` | Бэкап аккаунтов | Yes |
+| `pg://accounts/collectible-prices` | Цена покупки NFT | — |
+| `pg://accounts/collectible-prices/currency` | Цена покупки NFT → Валюта | — |
+| `pg://accounts/data-center-next-to-id` | Дата-центр рядом с ID | — |
+| `pg://accounts/hide-message-blocked-users` | Скрывать сообщения заблокированных | Yes |
+| `pg://accounts/hide-phone` | Скрыть номер телефона | — |
+| `pg://accounts/hide-profile-id` | Скрывать ID профиля | — |
+| `pg://accounts/hide-usernames` | Скрывать юзернеймы | — |
+| `pg://accounts/hide-visual-balance` | Скрыть визуальный баланс | — |
+| `pg://accounts/manage-list-accounts` | Управление списком аккаунтов | Yes |
+| `pg://accounts/manage-list-accounts/hide-accounts` | Управление списком аккаунтов → Скрытие аккаунтов | Yes |
+| `pg://accounts/my-profile-hide-phone` | Скрыть номер телефона | — |
+| `pg://accounts/notifications` | Уведомления | — |
+| `pg://accounts/other-profile-hide-id` | Скрывать ID профиля | — |
+| `pg://accounts/other-profile-hide-phone` | Скрыть номер телефона | — |
+| `pg://accounts/other-profile-hide-usernames` | Скрывать юзернеймы | — |
+| `pg://accounts/other-profile-hide-visual-balance` | Скрыть визуальный баланс | — |
+| `pg://accounts/prices-at-purchase-date` | Цены на дату покупки | — |
+| `pg://accounts/show-data-center` | Показывать дата-центр | — |
+| `pg://accounts/show-joined-date` | Показывать дату вступления | — |
+| `pg://accounts/show-mutual-contact` | Показывать взаимный контакт | — |
+| `pg://accounts/show-profile-id` | Показывать ID профиля | — |
+| `pg://accounts/show-registration-date` | Показывать дату регистрации | — |
+| `pg://accounts/unlimited-accounts` | Неограниченные аккаунты | — |
 
-## Messages
+## Сообщения
 
 | Ссылка | Функция | Premium |
 |---|---|---|
 | `pg://messages` | Открыть раздел | — |
-| `pg://messages/context-menu` | Context Menu | — |
-| `pg://messages/disable-spoilers-for-media` | Disable spoilers for media | — |
-| `pg://messages/disable-spoilers-for-text` | Disable spoilers for text | — |
-| `pg://messages/disable-widgets` | Disable Widgets | — |
-| `pg://messages/double-tap-to-edit-messages` | Double-tap to edit messages | — |
-| `pg://messages/edit-text-when-forwarding` | Edit Text When Forwarding | — |
-| `pg://messages/exact-view-counts` | Exact view counts | — |
-| `pg://messages/forward-counts` | Forward counts | — |
-| `pg://messages/hide-notifications` | Hide Notifications | — |
-| `pg://messages/hide-preview-links` | Hide Preview Links | — |
-| `pg://messages/message-deletion-effects` | Message Deletion Effects | — |
-| `pg://messages/open-menu-on-tap` | Open menu on tap | — |
-| `pg://messages/original-date-of-forwards` | Original date of forwards | — |
-| `pg://messages/post-as-channel-by-default` | Post as channel by default | — |
-| `pg://messages/protected-content` | Protected content | — |
-| `pg://messages/read-actions` | Read Actions | — |
-| `pg://messages/seconds-in-messages` | Seconds in messages | — |
-| `pg://messages/seconds-in-messages/in-message-bubbles` | Seconds in messages → In message bubbles | — |
-| `pg://messages/seconds-in-messages/in-the-chat-list` | Seconds in messages → In the chat list | — |
-| `pg://messages/seconds-in-messages/in-last-seen` | Seconds in messages → In last seen | — |
-| `pg://messages/seconds-in-messages/in-other-places` | Seconds in messages → In other places | — |
-| `pg://messages/send-media-in-hd` | Send media in HD | — |
-| `pg://messages/shot` | Shot | — |
-| `pg://messages/show-media-origin` | Show media origin | — |
-| `pg://messages/spoof-media-origin` | Spoof media origin | — |
-| `pg://messages/video-files-in-gallery` | Video files in gallery | — |
-| `pg://messages/warn-about-disguised-links` | Warn about disguised links | — |
+| `pg://messages/context-menu` | Контекстное меню | — |
+| `pg://messages/disable-spoilers-for-media` | Отключить спойлеры для медиа | — |
+| `pg://messages/disable-spoilers-for-text` | Отключить спойлеры для текста | — |
+| `pg://messages/disable-widgets` | Отключить виджеты | — |
+| `pg://messages/double-tap-to-edit-messages` | Двойное нажатие для редактирования | — |
+| `pg://messages/edit-text-when-forwarding` | Редактирование при пересылке | — |
+| `pg://messages/exact-view-counts` | Точное число просмотров | — |
+| `pg://messages/forward-counts` | Количество пересылок | — |
+| `pg://messages/hide-notifications` | Скрывать уведомления | — |
+| `pg://messages/hide-preview-links` | Скрыть превью ссылок | — |
+| `pg://messages/message-deletion-effects` | Эффекты удаления сообщений | — |
+| `pg://messages/open-menu-on-tap` | Открывать меню по нажатию | — |
+| `pg://messages/original-date-of-forwards` | Дата оригинала пересылки | — |
+| `pg://messages/post-as-channel-by-default` | По умолчанию писать от имени канала | — |
+| `pg://messages/protected-content` | Защищённый контент | — |
+| `pg://messages/read-actions` | Действия прочтения | — |
+| `pg://messages/seconds-in-messages` | Секунды во времени сообщений | — |
+| `pg://messages/seconds-in-messages/in-message-bubbles` | Секунды во времени сообщений → В сообщениях | — |
+| `pg://messages/seconds-in-messages/in-the-chat-list` | Секунды во времени сообщений → В списке чатов | — |
+| `pg://messages/seconds-in-messages/in-last-seen` | Секунды во времени сообщений → В «был(а) в сети» | — |
+| `pg://messages/seconds-in-messages/in-other-places` | Секунды во времени сообщений → В остальных местах | — |
+| `pg://messages/send-media-in-hd` | Отправлять медиа в HD | — |
+| `pg://messages/shot` | Снимок | — |
+| `pg://messages/show-media-origin` | Показывать источник медиа | — |
+| `pg://messages/spoof-media-origin` | Подмена источника медиа | — |
+| `pg://messages/video-files-in-gallery` | Видео-файлы в галерее | — |
+| `pg://messages/warn-about-disguised-links` | Предупреждать о подменённых ссылках | — |
 
-### Extended Essentials
-
-| Ссылка | Функция | Premium |
-|---|---|---|
-| `pg://messages/extended-essentials` | Extended Essentials | Yes |
-| `pg://messages/extended-essentials/always-offline` | Always offline | Yes |
-| `pg://messages/extended-essentials/always-offline-send-warning` | Warn before sending | Yes |
-| `pg://messages/extended-essentials/cache` | Cache | Yes |
-| `pg://messages/extended-essentials/chat-export` | Chat Export | Yes |
-| `pg://messages/extended-essentials/chat-export/exported-chats` | Chat Export → Exported chats | Yes |
-| `pg://messages/extended-essentials/customize` | Customize | Yes |
-| `pg://messages/extended-essentials/disable-read-messages` | Disable read messages | Yes |
-| `pg://messages/extended-essentials/disable-writing-status` | Disable writing status | Yes |
-| `pg://messages/extended-essentials/disable-writing-status-exceptions` | Exceptions | Yes |
-| `pg://messages/extended-essentials/exceptions` | Exceptions | Yes |
-| `pg://messages/extended-essentials/local-drafts` | Local drafts | Yes |
-| `pg://messages/extended-essentials/read-on-action` | Read on action | Yes |
-| `pg://messages/extended-essentials/save-deleted-from-bots` | Save deleted from bots | Yes |
-| `pg://messages/extended-essentials/save-deleted-messages` | Save deleted messages | Yes |
-| `pg://messages/extended-essentials/save-edit-history` | Save edit history | Yes |
-| `pg://messages/extended-essentials/send-messages-with-delay` | Send messages with delay | Yes |
-
-### Read Actions
+### Расширенные функции
 
 | Ссылка | Функция | Premium |
 |---|---|---|
-| `pg://messages/read-actions/ask-before-sending-receipt` | Ask before sending a receipt | — |
-| `pg://messages/read-actions/mark-as-read-up-to-here` | Mark as Read up to Here | — |
-| `pg://messages/read-actions/mark-as-read-up-to-here/show-in-every-chat` | Show in every chat | — |
-| `pg://messages/read-actions/read-all-chats` | Read All Chats | — |
-| `pg://messages/read-actions/read-and-send-receipt` | Read and Send Receipt | — |
-| `pg://messages/read-actions/read-mentions` | Read Mentions | — |
-| `pg://messages/read-actions/read-reactions` | Read Reactions | — |
+| `pg://messages/extended-essentials` | Расширенные функции | Yes |
+| `pg://messages/extended-essentials/always-offline` | Всегда офлайн | Yes |
+| `pg://messages/extended-essentials/always-offline-send-warning` | Предупреждать перед отправкой | Yes |
+| `pg://messages/extended-essentials/cache` | Кэш | Yes |
+| `pg://messages/extended-essentials/chat-export` | Экспорт чатов | Yes |
+| `pg://messages/extended-essentials/chat-export/exported-chats` | Экспорт чатов → Экспортированные чаты | Yes |
+| `pg://messages/extended-essentials/customize` | Настроить | Yes |
+| `pg://messages/extended-essentials/disable-read-messages` | Не отмечать сообщения прочитанными | Yes |
+| `pg://messages/extended-essentials/disable-writing-status` | Скрыть статус набора | Yes |
+| `pg://messages/extended-essentials/disable-writing-status-exceptions` | Исключения | Yes |
+| `pg://messages/extended-essentials/exceptions` | Исключения | Yes |
+| `pg://messages/extended-essentials/local-drafts` | Локальные черновики | Yes |
+| `pg://messages/extended-essentials/read-on-action` | Отмечать прочитанным при действии | Yes |
+| `pg://messages/extended-essentials/save-deleted-from-bots` | Сохранять удалённые сообщения ботов | Yes |
+| `pg://messages/extended-essentials/save-deleted-messages` | Сохранять удалённые сообщения | Yes |
+| `pg://messages/extended-essentials/save-edit-history` | Сохранять историю изменений | Yes |
+| `pg://messages/extended-essentials/send-messages-with-delay` | Отправлять сообщения с задержкой | Yes |
 
-### Round Videos & Voice Messages
+### Действия прочтения
 
 | Ссылка | Функция | Premium |
 |---|---|---|
-| `pg://messages/round-videos-voice-messages` | Round Videos & Voice Messages | — |
-| `pg://messages/round-videos-voice-messages/autotune` | Autotune | — |
-| `pg://messages/round-videos-voice-messages/autotune-key` | Autotune key | — |
-| `pg://messages/round-videos-voice-messages/autotune-scale` | Autotune scale | — |
-| `pg://messages/round-videos-voice-messages/autotune-strength` | Autotune strength | — |
-| `pg://messages/round-videos-voice-messages/custom-pitch` | Custom pitch | — |
-| `pg://messages/round-videos-voice-messages/force-60-fps` | Force 60 FPS | — |
-| `pg://messages/round-videos-voice-messages/force-x0-5` | Force x0.5 | — |
-| `pg://messages/round-videos-voice-messages/hear-yourself` | Hear yourself | — |
-| `pg://messages/round-videos-voice-messages/keep-music-playing` | Keep music playing | — |
-| `pg://messages/round-videos-voice-messages/pitch` | Pitch | — |
-| `pg://messages/round-videos-voice-messages/recording-microphone` | Recording microphone | — |
-| `pg://messages/round-videos-voice-messages/remember-playback-position` | Remember playback position | — |
-| `pg://messages/round-videos-voice-messages/round-video-in-hd` | Round Video in HD | — |
-| `pg://messages/round-videos-voice-messages/select-camera` | Select Camera | — |
-| `pg://messages/round-videos-voice-messages/show-voice-origin` | Show voice origin | — |
-| `pg://messages/round-videos-voice-messages/spoof-voice-origin` | Spoof voice origin | — |
-| `pg://messages/round-videos-voice-messages/spoof-round-video-origin` | Spoof round video origin | — |
-| `pg://messages/round-videos-voice-messages/start-with-rear-camera` | Start with Rear Camera | — |
+| `pg://messages/read-actions/ask-before-sending-receipt` | Спрашивать перед отправкой отметки | — |
+| `pg://messages/read-actions/mark-as-read-up-to-here` | Прочитать до этого сообщения | — |
+| `pg://messages/read-actions/mark-as-read-up-to-here/show-in-every-chat` | Показывать во всех чатах | — |
+| `pg://messages/read-actions/read-all-chats` | Прочитать все чаты | — |
+| `pg://messages/read-actions/read-and-send-receipt` | Прочитать и отправить отметку | — |
+| `pg://messages/read-actions/read-mentions` | Прочитать упоминания | — |
+| `pg://messages/read-actions/read-reactions` | Прочитать реакции | — |
 
-## Gifts
+### Кружки и голосовые сообщения
+
+| Ссылка | Функция | Premium |
+|---|---|---|
+| `pg://messages/round-videos-voice-messages` | Кружки и голосовые сообщения | — |
+| `pg://messages/round-videos-voice-messages/autotune` | Автотюн | — |
+| `pg://messages/round-videos-voice-messages/autotune-key` | Тональность автотюна | — |
+| `pg://messages/round-videos-voice-messages/autotune-scale` | Лад автотюна | — |
+| `pg://messages/round-videos-voice-messages/autotune-strength` | Сила автотюна | — |
+| `pg://messages/round-videos-voice-messages/custom-pitch` | Изменение тона | — |
+| `pg://messages/round-videos-voice-messages/force-60-fps` | Всегда 60 кадров/с | — |
+| `pg://messages/round-videos-voice-messages/force-x0-5` | Всегда доступен x0.5 | — |
+| `pg://messages/round-videos-voice-messages/hear-yourself` | Слышать себя | — |
+| `pg://messages/round-videos-voice-messages/keep-music-playing` | Не выключать музыку | — |
+| `pg://messages/round-videos-voice-messages/pitch` | Тон | — |
+| `pg://messages/round-videos-voice-messages/recording-microphone` | Микрофон для записи | — |
+| `pg://messages/round-videos-voice-messages/remember-playback-position` | Запоминать позицию воспроизведения | — |
+| `pg://messages/round-videos-voice-messages/round-video-in-hd` | Кружок в HD | — |
+| `pg://messages/round-videos-voice-messages/select-camera` | Выбирать камеру | — |
+| `pg://messages/round-videos-voice-messages/show-voice-origin` | Показывать источник голосовых | — |
+| `pg://messages/round-videos-voice-messages/spoof-voice-origin` | Подмена источника голосовых | — |
+| `pg://messages/round-videos-voice-messages/spoof-round-video-origin` | Подмена источника кружков | — |
+| `pg://messages/round-videos-voice-messages/start-with-rear-camera` | Начинать с задней камеры | — |
+
+## Подарки
 
 | Ссылка | Функция | Premium |
 |---|---|---|
 | `pg://gifts` | Открыть раздел | — |
-| `pg://gifts/choose-users` | Choose users | — |
-| `pg://gifts/disable-custom-gifts` | Disable Custom Gifts | — |
-| `pg://gifts/embed` | Embed | — |
-| `pg://gifts/gift-cart` | Gift cart | — |
-| `pg://gifts/gift-manager` | Gift Manager | — |
-| `pg://gifts/grid-sending` | Grid sending | — |
-| `pg://gifts/multiple-gift-sending` | Multiple gift sending | — |
-| `pg://gifts/search-gifts-in-send-profile` | Search gifts in send/profile | — |
-| `pg://gifts/show-hidden-gifts` | Show hidden gifts | — |
-| `pg://gifts/show-id-gifts` | Show ID Gifts | — |
-| `pg://gifts/skip-upgrade-rolling` | Skip upgrade rolling | — |
+| `pg://gifts/choose-users` | Выбирать пользователей | — |
+| `pg://gifts/disable-custom-gifts` | Отключить кастомные подарки | — |
+| `pg://gifts/embed` | Встроить | — |
+| `pg://gifts/gift-cart` | Корзина подарков | — |
+| `pg://gifts/gift-manager` | Менеджер подарков | — |
+| `pg://gifts/grid-sending` | Отправка сеткой | — |
+| `pg://gifts/multiple-gift-sending` | Отправка нескольких подарков | — |
+| `pg://gifts/search-gifts-in-send-profile` | Поиск подарков при отправке и в профиле | — |
+| `pg://gifts/show-hidden-gifts` | Показывать скрытые подарки | — |
+| `pg://gifts/show-id-gifts` | Показывать ID подарков | — |
+| `pg://gifts/skip-upgrade-rolling` | Пропускать прокрутку при апгрейде | — |
 
-### Require 2FA for gift actions
+### Требовать 2FA для действий с подарками
 
 | Ссылка | Функция | Premium |
 |---|---|---|
-| `pg://gifts/2fa` | Require 2FA for gift actions | — |
-| `pg://gifts/2fa/auctions-and-crafting` | Auctions and crafting | — |
-| `pg://gifts/2fa/confirm-gift-passcode` | Confirm gift passcode | — |
-| `pg://gifts/2fa/confirm-with` | Confirm with | — |
-| `pg://gifts/2fa/profile-changes` | Profile changes | — |
-| `pg://gifts/2fa/purchases` | Purchases | — |
-| `pg://gifts/2fa/reset-local-password` | Reset Local Password | — |
-| `pg://gifts/2fa/sales-and-offers` | Sales and offers | — |
-| `pg://gifts/2fa/sending-a-grid` | Sending a grid | — |
-| `pg://gifts/2fa/sending-gifts` | Sending gifts | — |
-| `pg://gifts/2fa/transfers` | Transfers | — |
-| `pg://gifts/2fa/upgrades-and-conversions` | Upgrades and conversions | — |
+| `pg://gifts/2fa` | Требовать 2FA для действий с подарками | — |
+| `pg://gifts/2fa/auctions-and-crafting` | Аукционы и крафты | — |
+| `pg://gifts/2fa/confirm-gift-passcode` | Задать локальный пароль | — |
+| `pg://gifts/2fa/confirm-with` | Подтверждать через | — |
+| `pg://gifts/2fa/profile-changes` | Изменения профиля | — |
+| `pg://gifts/2fa/purchases` | Покупки | — |
+| `pg://gifts/2fa/reset-local-password` | Сбросить локальный пароль | — |
+| `pg://gifts/2fa/sales-and-offers` | Продажи и предложения | — |
+| `pg://gifts/2fa/sending-a-grid` | Отправка сетки | — |
+| `pg://gifts/2fa/sending-gifts` | Отправка подарков | — |
+| `pg://gifts/2fa/transfers` | Передачи | — |
+| `pg://gifts/2fa/upgrades-and-conversions` | Улучшения и конвертация | — |
 
-## Appearance
+## Оформление
 
 | Ссылка | Функция | Premium |
 |---|---|---|
 | `pg://appearance` | Открыть раздел | — |
 | `pg://appearance/3-d-redo` | 3D Redo | — |
-| `pg://appearance/all-chats-title` | All chats title | — |
+| `pg://appearance/all-chats-title` | Название «Все чаты» | — |
 | `pg://appearance/bad-trip-mode` | Bad Trip Mode | — |
-| `pg://appearance/black-hole` | Black Hole | — |
-| `pg://appearance/snowfall` | Snow in Chats | — |
-| `pg://appearance/camera-in-gallery` | Camera in Gallery | — |
-| `pg://appearance/camera-preview-in-gallery` | Camera Preview in Gallery | — |
-| `pg://appearance/chats-at-bottom` | Chats at Bottom | — |
-| `pg://appearance/customize-money` | Customize Money | — |
-| `pg://appearance/disable-ads` | Disable ads | Yes |
-| `pg://appearance/disable-badge-effect` | Disable Badge Effect | — |
-| `pg://appearance/disable-paid-visuals` | Disable Paid Visuals | Yes |
-| `pg://appearance/disable-proxy-sponsor` | Disable proxy sponsor | Yes |
-| `pg://appearance/disable-visual-badge` | Disable Visual Badge | — |
-| `pg://appearance/double-tap-reactions` | Double-Tap Reactions | — |
-| `pg://appearance/fix-invisible-name` | Fix Invisible Name | — |
-| `pg://appearance/folder-badge` | Notifications Badge | — |
-| `pg://appearance/folders-at-bottom` | Folders at Bottom | — |
-| `pg://appearance/hide-all-chats` | Hide all chats | — |
-| `pg://appearance/hide-reactions` | Hide Reactions | — |
-| `pg://appearance/hide-suggested` | Hide Suggested | — |
-| `pg://appearance/include-archive` | Include Archive | — |
-| `pg://appearance/my-badges` | My Badges | — |
-| `pg://appearance/notifications-badge` | Notifications Badge | — |
-| `pg://appearance/old-design` | Old Design | — |
-| `pg://appearance/open-last-folder` | Open Last Folder | — |
-| `pg://appearance/rank-colors` | Rank Colors | — |
-| `pg://appearance/reaction-for-triple-tap` | Reaction for Triple Tap | — |
-| `pg://appearance/recent-chats` | Recent Chats | — |
-| `pg://appearance/recent-chats-badges` | Recent Chats badges | — |
-| `pg://appearance/recent-chats-mode` | Recent Chats mode | — |
-| `pg://appearance/recent-chats-types` | Recent chats types | — |
-| `pg://appearance/settings-menu` | Settings menu | — |
-| `pg://appearance/show-calls-tab` | Show Calls Tab | — |
-| `pg://appearance/show-contacts-tab` | Show Contacts Tab | — |
-| `pg://appearance/show-news-tab` | Show News Tab | — |
-| `pg://appearance/show-tab-names` | Show Tab Names | — |
-| `pg://appearance/smaller-spacing` | Smaller spacing | — |
+| `pg://appearance/black-hole` | Чёрная дыра | — |
+| `pg://appearance/snowfall` | Снег в чатах | — |
+| `pg://appearance/camera-in-gallery` | Камера в галерее | — |
+| `pg://appearance/camera-preview-in-gallery` | Превью камеры в галерее | — |
+| `pg://appearance/chats-at-bottom` | Чаты снизу | — |
+| `pg://appearance/customize-money` | Оформление Money | — |
+| `pg://appearance/disable-ads` | Отключить рекламу | Yes |
+| `pg://appearance/disable-badge-effect` | Отключить эффект значка | — |
+| `pg://appearance/disable-paid-visuals` | Скрыть платные элементы | Yes |
+| `pg://appearance/disable-proxy-sponsor` | Отключить спонсора прокси | Yes |
+| `pg://appearance/disable-visual-badge` | Скрыть значок верификации | — |
+| `pg://appearance/double-tap-reactions` | Реакция по двойному нажатию | — |
+| `pg://appearance/fix-invisible-name` | Исправлять невидимое имя | — |
+| `pg://appearance/folder-badge` | Бейдж уведомлений | — |
+| `pg://appearance/folders-at-bottom` | Папки снизу | — |
+| `pg://appearance/hide-all-chats` | Скрыть «Все чаты» | — |
+| `pg://appearance/hide-reactions` | Скрыть реакции | — |
+| `pg://appearance/hide-suggested` | Скрыть предлагаемые | — |
+| `pg://appearance/include-archive` | Учитывать архив | — |
+| `pg://appearance/my-badges` | Мои значки | — |
+| `pg://appearance/notifications-badge` | Бейдж уведомлений | — |
+| `pg://appearance/old-design` | Старый дизайн | — |
+| `pg://appearance/open-last-folder` | Открывать последнюю папку | — |
+| `pg://appearance/rank-colors` | Цвета тегов | — |
+| `pg://appearance/reaction-for-triple-tap` | Реакция для тройного нажатия | — |
+| `pg://appearance/recent-chats` | Недавние чаты | — |
+| `pg://appearance/recent-chats-badges` | Счётчики и реакции | — |
+| `pg://appearance/recent-chats-mode` | Режим недавних чатов | — |
+| `pg://appearance/recent-chats-types` | Типы чатов | — |
+| `pg://appearance/settings-menu` | Меню настроек | — |
+| `pg://appearance/show-calls-tab` | Показывать вкладку звонков | — |
+| `pg://appearance/show-contacts-tab` | Показывать вкладку контактов | — |
+| `pg://appearance/show-news-tab` | Показывать вкладку новостей | — |
+| `pg://appearance/show-tab-names` | Показывать названия вкладок | — |
+| `pg://appearance/smaller-spacing` | Уменьшенные отступы | — |
 | `pg://appearance/suggested-reactions` | Suggested Reactions | — |
-| `pg://appearance/telegram-suggestions` | Telegram's suggestions | — |
-| `pg://appearance/triple-tap-reaction` | Triple-Tap Reaction | — |
-| `pg://appearance/wide-tab-bar` | Wide Tab bar | — |
+| `pg://appearance/telegram-suggestions` | Подсказки Telegram | — |
+| `pg://appearance/triple-tap-reaction` | Реакция по тройному нажатию | — |
+| `pg://appearance/wide-tab-bar` | Широкая панель вкладок | — |
 
-### Chats & Channels
-
-| Ссылка | Функция | Premium |
-|---|---|---|
-| `pg://appearance/chats-channels` | Chats & Channels | — |
-| `pg://appearance/chats-channels/chat-list-beside-chats` | Chat List Beside Chats (iPhone Duo) | — |
-| `pg://appearance/chats-channels/chat-links` | Chat Links | — |
-| `pg://appearance/chats-channels/chat-list-swipe-options` | Chat List Swipe Options | — |
-| `pg://appearance/chats-channels/compact-chat-list` | Compact Chat List | — |
-| `pg://appearance/chats-channels/disable-custom-background` | Disable Custom Background | — |
-| `pg://appearance/chats-channels/disable-join-message` | Disable Join Message | — |
-| `pg://appearance/chats-channels/disable-similar-channels` | Disable Similar Channels | — |
-| `pg://appearance/chats-channels/disable-welcome-message` | Disable Welcome Message | — |
-| `pg://appearance/chats-channels/multipanel` | Multipanel | — |
-| `pg://appearance/chats-channels/multipanel/bots` | Multipanel → Bots | — |
-| `pg://appearance/chats-channels/multipanel/channels` | Multipanel → Channels | — |
-| `pg://appearance/chats-channels/multipanel/enabled` | Multipanel → Show Multipanel | — |
-| `pg://appearance/chats-channels/multipanel/groups` | Multipanel → Groups | — |
-| `pg://appearance/chats-channels/multipanel/hide-on-scroll` | Multipanel → Hide panel on scroll | — |
-| `pg://appearance/chats-channels/multipanel/private-chats` | Multipanel → Private Chats | — |
-| `pg://appearance/chats-channels/multipanel/topics` | Multipanel → Topics | — |
-| `pg://appearance/chats-channels/online-indicator-on-avatars` | Online Indicator on Avatars | — |
-| `pg://appearance/chats-channels/pull-to-next-topic` | Pull to Next Topic | — |
-| `pg://appearance/chats-channels/pull-to-next-unread-channel` | Pull to Next Unread Channel | — |
-| `pg://appearance/chats-channels/swipe-to-delete-chat` | Swipe to Delete Chat | — |
-| `pg://appearance/chats-channels/unlimited-pinned-chats` | Unlimited Pinned Chats | — |
-
-### New Design
+### Чаты и каналы
 
 | Ссылка | Функция | Premium |
 |---|---|---|
-| `pg://appearance/new-design` | New Design | — |
-| `pg://appearance/new-design/alerts` | Alerts | — |
-| `pg://appearance/new-design/attach-button` | Attach button | — |
-| `pg://appearance/new-design/chat-title` | Chat title | — |
-| `pg://appearance/new-design/flat-chat-list` | Flat chat list | — |
-| `pg://appearance/new-design/floating-navigation` | Floating navigation | — |
-| `pg://appearance/new-design/glass` | Glass | — |
-| `pg://appearance/new-design/header-avatar` | Header avatar | — |
-| `pg://appearance/new-design/liquid-glass-level` | Liquid Glass level | — |
-| `pg://appearance/new-design/message` | Message | — |
-| `pg://appearance/new-design/message-menu` | Message menu | — |
-| `pg://appearance/new-design/new-design` | New Design | — |
-| `pg://appearance/new-design/posts-panel` | Posts panel | — |
-| `pg://appearance/new-design/profile` | Profile | — |
-| `pg://appearance/new-design/settings` | Settings | — |
-| `pg://appearance/new-design/share-sheet` | Share sheet | — |
-| `pg://appearance/new-design/share-stories` | Share stories | — |
-| `pg://appearance/new-design/sync-with-system` | Sync with System | — |
+| `pg://appearance/chats-channels` | Чаты и каналы | — |
+| `pg://appearance/chats-channels/chat-list-beside-chats` | Список чатов сбоку (iPhone Duo) | — |
+| `pg://appearance/chats-channels/chat-links` | Связанные чаты | — |
+| `pg://appearance/chats-channels/chat-list-swipe-options` | Действия по свайпу в списке чатов | — |
+| `pg://appearance/chats-channels/compact-chat-list` | Компактный список чатов | — |
+| `pg://appearance/chats-channels/disable-custom-background` | Отключить кастомные фоны | — |
+| `pg://appearance/chats-channels/disable-join-message` | Скрыть «Вы подписались на канал» | — |
+| `pg://appearance/chats-channels/disable-similar-channels` | Скрыть похожие каналы | — |
+| `pg://appearance/chats-channels/disable-welcome-message` | Отключить приветственное сообщение | — |
+| `pg://appearance/chats-channels/multipanel` | Мультипанель | — |
+| `pg://appearance/chats-channels/multipanel/bots` | Мультипанель → Боты | — |
+| `pg://appearance/chats-channels/multipanel/channels` | Мультипанель → Каналы | — |
+| `pg://appearance/chats-channels/multipanel/enabled` | Мультипанель → Показывать мультипанель | — |
+| `pg://appearance/chats-channels/multipanel/groups` | Мультипанель → Группы | — |
+| `pg://appearance/chats-channels/multipanel/hide-on-scroll` | Мультипанель → Скрывать при прокрутке | — |
+| `pg://appearance/chats-channels/multipanel/private-chats` | Мультипанель → Личные чаты | — |
+| `pg://appearance/chats-channels/multipanel/topics` | Мультипанель → Темы | — |
+| `pg://appearance/chats-channels/online-indicator-on-avatars` | Индикатор онлайна на аватарках | — |
+| `pg://appearance/chats-channels/pull-to-next-topic` | К следующей теме | — |
+| `pg://appearance/chats-channels/pull-to-next-unread-channel` | К следующему непрочитанному каналу | — |
+| `pg://appearance/chats-channels/swipe-to-delete-chat` | Удалять чат свайпом | — |
+| `pg://appearance/chats-channels/unlimited-pinned-chats` | Безлимитное закрепление чатов | — |
 
-### Stickers & Emojis & Keyboard
+### Новый дизайн
 
 | Ссылка | Функция | Premium |
 |---|---|---|
-| `pg://appearance/stickers-emojis-keyboard` | Stickers & Emojis & Keyboard | — |
-| `pg://appearance/stickers-emojis-keyboard/add-caption-for-sticker` | Add Caption for Sticker | — |
-| `pg://appearance/stickers-emojis-keyboard/ai-editor` | Ai editor | — |
-| `pg://appearance/stickers-emojis-keyboard/article` | Article | — |
-| `pg://appearance/stickers-emojis-keyboard/attach` | Attach | — |
-| `pg://appearance/stickers-emojis-keyboard/commands` | Commands | — |
-| `pg://appearance/stickers-emojis-keyboard/confirm-before-sending` | Confirm Before Sending | — |
-| `pg://appearance/stickers-emojis-keyboard/download-stickers` | Download Stickers | — |
-| `pg://appearance/stickers-emojis-keyboard/emoji` | Emoji | — |
-| `pg://appearance/stickers-emojis-keyboard/emoji-tab-first` | Emoji tab first | — |
-| `pg://appearance/stickers-emojis-keyboard/gift` | Gift | — |
-| `pg://appearance/stickers-emojis-keyboard/recording-button` | Recording Button | — |
-| `pg://appearance/stickers-emojis-keyboard/send-as` | Send as | — |
-| `pg://appearance/stickers-emojis-keyboard/show-timestamp` | Show timestamp | — |
-| `pg://appearance/stickers-emojis-keyboard/size` | Size | — |
-| `pg://appearance/stickers-emojis-keyboard/standard-emojis-first` | Standard emojis first | — |
-| `pg://appearance/stickers-emojis-keyboard/sticker-downloads` | Sticker Downloads | — |
-| `pg://appearance/stickers-emojis-keyboard/ttl` | Ttl | — |
+| `pg://appearance/new-design` | Новый дизайн | — |
+| `pg://appearance/new-design/alerts` | Алерты | — |
+| `pg://appearance/new-design/attach-button` | Кнопка вложений | — |
+| `pg://appearance/new-design/chat-title` | Заголовок чата | — |
+| `pg://appearance/new-design/flat-chat-list` | Плоский список чатов | — |
+| `pg://appearance/new-design/floating-navigation` | Плавающая навигация | — |
+| `pg://appearance/new-design/glass` | Стекло | — |
+| `pg://appearance/new-design/header-avatar` | Аватар в шапке | — |
+| `pg://appearance/new-design/liquid-glass-level` | Уровень Liquid Glass | — |
+| `pg://appearance/new-design/message` | Сообщение | — |
+| `pg://appearance/new-design/message-menu` | Меню сообщения | — |
+| `pg://appearance/new-design/new-design` | Новый дизайн | — |
+| `pg://appearance/new-design/posts-panel` | Панель в Posts | — |
+| `pg://appearance/new-design/profile` | Профиль | — |
+| `pg://appearance/new-design/settings` | Настройки | — |
+| `pg://appearance/new-design/share-sheet` | Окно «Поделиться» | — |
+| `pg://appearance/new-design/share-stories` | Окно сторис | — |
+| `pg://appearance/new-design/sync-with-system` | Как в системе | — |
 
-## Misc
+### Стикеры, эмодзи и клавиатура
+
+| Ссылка | Функция | Premium |
+|---|---|---|
+| `pg://appearance/stickers-emojis-keyboard` | Стикеры, эмодзи и клавиатура | — |
+| `pg://appearance/stickers-emojis-keyboard/add-caption-for-sticker` | Добавить подпись к стикеру | — |
+| `pg://appearance/stickers-emojis-keyboard/ai-editor` | ИИ-редактор | — |
+| `pg://appearance/stickers-emojis-keyboard/article` | Статья | — |
+| `pg://appearance/stickers-emojis-keyboard/attach` | Вложения | — |
+| `pg://appearance/stickers-emojis-keyboard/commands` | Команды | — |
+| `pg://appearance/stickers-emojis-keyboard/confirm-before-sending` | Подтверждение отправки | — |
+| `pg://appearance/stickers-emojis-keyboard/download-stickers` | Скачивание стикеров | — |
+| `pg://appearance/stickers-emojis-keyboard/emoji` | Эмодзи | — |
+| `pg://appearance/stickers-emojis-keyboard/emoji-tab-first` | Сначала вкладка эмодзи | — |
+| `pg://appearance/stickers-emojis-keyboard/gift` | Подарок | — |
+| `pg://appearance/stickers-emojis-keyboard/recording-button` | Кнопка записи | — |
+| `pg://appearance/stickers-emojis-keyboard/send-as` | Отправлять от имени | — |
+| `pg://appearance/stickers-emojis-keyboard/show-timestamp` | Показывать время | — |
+| `pg://appearance/stickers-emojis-keyboard/size` | Размер | — |
+| `pg://appearance/stickers-emojis-keyboard/standard-emojis-first` | Сначала стандартные эмодзи | — |
+| `pg://appearance/stickers-emojis-keyboard/sticker-downloads` | Загрузки стикеров | — |
+| `pg://appearance/stickers-emojis-keyboard/ttl` | TTL | — |
+
+## Разное
 
 | Ссылка | Функция | Premium |
 |---|---|---|
 | `pg://misc` | Открыть раздел | — |
-| `pg://misc/calculation-suggestions` | Calculation suggestions | — |
-| `pg://misc/look-up-ip-and-domains` | Look up IP and domains | — |
-| `pg://misc/notification-sounds` | Notification sounds | — |
-| `pg://misc/whisper-messages` | Whisper messages | — |
-| `pg://misc/downloader` | Downloader | — |
-| `pg://misc/downloader/audio-format` | Audio format | — |
-| `pg://misc/downloader/download-tik-tok-from-link` | Download TikTok from link | — |
-| `pg://misc/downloader/download-type` | Download type | — |
-| `pg://misc/downloader/instant-view-for-x-post` | Instant View for X post | — |
-| `pg://misc/downloader/other-sites` | Download from other sites | — |
-| `pg://misc/downloader/other-sites/rich-message-with-buttons` | Rich message with buttons | — |
-| `pg://misc/downloader/other-sites/source-link` | Source link | — |
-| `pg://misc/downloader/rich-message-with-buttons` | Rich message with buttons | — |
-| `pg://misc/downloader/sound` | Sound | — |
-| `pg://misc/downloader/source-link` | Source link | — |
-| `pg://misc/downloader/video-author` | Video author | — |
-| `pg://misc/downloader/video-description` | Video description | — |
-| `pg://misc/downloader/video-quality` | Video quality | — |
+| `pg://misc/calculation-suggestions` | Подсказки вычислений | — |
+| `pg://misc/look-up-ip-and-domains` | Смотреть IP и домены | — |
+| `pg://misc/notification-sounds` | Звуки уведомлений | — |
+| `pg://misc/whisper-messages` | Шёпот в сообщениях | — |
+| `pg://misc/downloader` | Загрузчик | — |
+| `pg://misc/downloader/audio-format` | Формат аудио | — |
+| `pg://misc/downloader/download-tik-tok-from-link` | Скачивать TikTok по ссылке | — |
+| `pg://misc/downloader/download-type` | Тип загрузки | — |
+| `pg://misc/downloader/instant-view-for-x-post` | Instant View для публикаций X | — |
+| `pg://misc/downloader/other-sites` | Скачивать с других сайтов | — |
+| `pg://misc/downloader/other-sites/rich-message-with-buttons` | Рич-сообщение с кнопками | — |
+| `pg://misc/downloader/other-sites/source-link` | Ссылка на источник | — |
+| `pg://misc/downloader/rich-message-with-buttons` | Рич-сообщение с кнопками | — |
+| `pg://misc/downloader/sound` | Звук | — |
+| `pg://misc/downloader/source-link` | Ссылка на источник | — |
+| `pg://misc/downloader/video-author` | Автор видео | — |
+| `pg://misc/downloader/video-description` | Описание видео | — |
+| `pg://misc/downloader/video-quality` | Качество видео | — |
 
-### Rating
-
-| Ссылка | Функция | Premium |
-|---|---|---|
-| `pg://misc/rating` | Rating | — |
-| `pg://misc/rating/default-view` | Default rating view | — |
-| `pg://misc/rating/show-remaining` | Show remaining to next level | — |
-
-### Calls
+### Рейтинг
 
 | Ссылка | Функция | Premium |
 |---|---|---|
-| `pg://misc/calls` | Calls | — |
-| `pg://misc/calls/call-confirmation` | Call Confirmation | — |
-| `pg://misc/calls/force-tcp` | Force TCP | — |
-| `pg://misc/calls/recording-calls` | Recording calls | Yes |
-| `pg://misc/calls/recordings` | Recordings | Yes |
-| `pg://misc/calls/settings-recording` | Settings recording | Yes |
-| `pg://misc/calls/settings-recording/hear-yourself` | Hear yourself (calls) | Yes |
-| `pg://misc/calls/soundpad` | Soundpad | Yes |
-| `pg://misc/calls/soundpad-sounds` | Soundpad sounds | Yes |
+| `pg://misc/rating` | Рейтинг | — |
+| `pg://misc/rating/default-view` | Рейтинг при открытии | — |
+| `pg://misc/rating/show-remaining` | Осталось до следующего уровня | — |
 
-### Stories
+### Звонки
 
 | Ссылка | Функция | Premium |
 |---|---|---|
-| `pg://misc/stories` | Stories | — |
-| `pg://misc/stories/disable-swipe-to-record-story` | Disable Swipe to Record Story | — |
-| `pg://misc/stories/hide-my-view` | Hide my view | Yes |
-| `pg://misc/stories/hide-stories` | Hide Stories | — |
-| `pg://misc/stories/repost-to-story` | Repost to Story | — |
-| `pg://misc/stories/save-protected-stories` | Save protected stories | Yes |
-| `pg://misc/stories/story-poster` | Story Poster | — |
-| `pg://misc/stories/warn-before-view` | Warn before View | — |
+| `pg://misc/calls` | Звонки | — |
+| `pg://misc/calls/call-confirmation` | Подтверждение звонка | — |
+| `pg://misc/calls/force-tcp` | Только TCP | — |
+| `pg://misc/calls/recording-calls` | Запись звонков | Yes |
+| `pg://misc/calls/recordings` | Записи | Yes |
+| `pg://misc/calls/settings-recording` | Настройки записи | Yes |
+| `pg://misc/calls/settings-recording/hear-yourself` | Слышать себя (звонки) | Yes |
+| `pg://misc/calls/soundpad` | Саундпад | Yes |
+| `pg://misc/calls/soundpad-sounds` | Звуки саундпада | Yes |
 
-### Telegram Codes & Money
-
-| Ссылка | Функция | Premium |
-|---|---|---|
-| `pg://misc/telegram-codes-money` | Telegram Codes & Money | — |
-| `pg://misc/telegram-codes-money/protect-from-screenshots` | Protect from screenshots | — |
-| `pg://misc/telegram-codes-money/spoiler-for-codes` | Spoiler for codes | — |
-| `pg://misc/telegram-codes-money/wallet-secret-capture-protection` | Protect from screenshots | — |
-
-### Translators
+### Истории
 
 | Ссылка | Функция | Premium |
 |---|---|---|
-| `pg://misc/translators` | Translators | — |
-| `pg://misc/translators/hide-transcription-button` | Hide transcription button | — |
-| `pg://misc/translators/quick-translate-button` | Quick Translate button | — |
-| `pg://misc/translators/service` | Service | — |
-| `pg://misc/translators/transcription-service` | Service | — |
+| `pg://misc/stories` | Истории | — |
+| `pg://misc/stories/disable-swipe-to-record-story` | Отключить свайп для записи истории | — |
+| `pg://misc/stories/hide-my-view` | Скрывать мой просмотр | Yes |
+| `pg://misc/stories/hide-stories` | Скрыть истории | — |
+| `pg://misc/stories/repost-to-story` | Репост в историю | — |
+| `pg://misc/stories/save-protected-stories` | Сохранять защищённые истории | Yes |
+| `pg://misc/stories/story-poster` | Постер из историй | — |
+| `pg://misc/stories/warn-before-view` | Предупреждать перед просмотром | — |
 
-### Upload/Download Boost
+### Коды Telegram и Деньги
 
 | Ссылка | Функция | Premium |
 |---|---|---|
-| `pg://misc/upload-download-boost` | Upload/Download Boost | — |
-| `pg://misc/upload-download-boost/download-boost` | Download Boost | — |
-| `pg://misc/upload-download-boost/upload-boost` | Upload Boost | — |
+| `pg://misc/telegram-codes-money` | Коды Telegram и Деньги | — |
+| `pg://misc/telegram-codes-money/protect-from-screenshots` | Защита от скриншотов | — |
+| `pg://misc/telegram-codes-money/spoiler-for-codes` | Спойлер на коды | — |
+| `pg://misc/telegram-codes-money/wallet-secret-capture-protection` | Защита от скриншотов | — |
 
-## Settings
+### Переводчики
+
+| Ссылка | Функция | Premium |
+|---|---|---|
+| `pg://misc/translators` | Переводчики | — |
+| `pg://misc/translators/hide-transcription-button` | Скрыть кнопку расшифровки | — |
+| `pg://misc/translators/quick-translate-button` | Кнопка быстрого перевода | — |
+| `pg://misc/translators/service` | Сервис | — |
+| `pg://misc/translators/transcription-service` | Сервис | — |
+
+### Ускорение отправки/загрузки
+
+| Ссылка | Функция | Premium |
+|---|---|---|
+| `pg://misc/upload-download-boost` | Ускорение отправки/загрузки | — |
+| `pg://misc/upload-download-boost/download-boost` | Ускорение загрузки | — |
+| `pg://misc/upload-download-boost/upload-boost` | Ускорение отправки | — |
+
+## Настройки
 
 | Ссылка | Функция | Premium |
 |---|---|---|
 | `pg://settings` | Открыть раздел | — |
-| `pg://settings/crash-logs` | Crash Logs | — |
-| `pg://settings/debug-type` | Debug Type | — |
-| `pg://settings/language` | Language | — |
-| `pg://settings/lowercase-mode` | Lowercase mode | — |
-| `pg://settings/match-app-language` | Match app language | — |
-| `pg://settings/open-original-debug-menu` | Open original debug menu | — |
-| `pg://settings/prefer-cloudflare-domains` | Prefer Cloudflare domains | — |
-| `pg://settings/profiles` | Profiles | — |
-| `pg://settings/proxy` | Proxy | — |
-| `pg://settings/reset-badge-cache-and-refresh` | Reset badge cache and refresh | — |
+| `pg://settings/crash-logs` | Журналы сбоев | — |
+| `pg://settings/debug-type` | Меню отладки | — |
+| `pg://settings/language` | Язык | — |
+| `pg://settings/lowercase-mode` | Строчные буквы | — |
+| `pg://settings/match-app-language` | Как в приложении | — |
+| `pg://settings/open-original-debug-menu` | Открыть оригинальное меню отладки | — |
+| `pg://settings/prefer-cloudflare-domains` | Предпочитать домены Cloudflare | — |
+| `pg://settings/profiles` | Профили | — |
+| `pg://settings/proxy` | Прокси | — |
+| `pg://settings/reset-badge-cache-and-refresh` | Сбросить кэш бейджей и обновить | — |
