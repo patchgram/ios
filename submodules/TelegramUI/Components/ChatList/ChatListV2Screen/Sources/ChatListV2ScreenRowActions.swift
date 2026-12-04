@@ -230,10 +230,9 @@ extension ChatListV2Screen {
                 }
                 
                 if !didDisplayTip, chatListHead.items.count < 10 {
-                    #if DEBUG
-                    #else
+                    // Patchgram: saved in debug builds too. Upstream skipped it there, so the archive's intro opened on
+                    // every visit to an archive of fewer than ten chats in every build the fork installs.
                     let _ = ApplicationSpecificNotice.setDisplayChatListArchiveTooltip(accountManager: self.context.sharedContext.accountManager).startStandalone()
-                    #endif
                     
                     self.push(ArchiveInfoScreen(context: self.context, settings: settings))
                 }
