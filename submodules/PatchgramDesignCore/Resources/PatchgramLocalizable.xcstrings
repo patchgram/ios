@@ -3875,6 +3875,16 @@
         }
       }
     },
+    "Source Code": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исходный код"
+          }
+        }
+      }
+    },
     "Channels": {
       "localizations": {
         "ru": {

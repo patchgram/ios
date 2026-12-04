@@ -338,9 +338,10 @@ private final class PatchgramSettingsControllerArguments {
     let openMisc: () -> Void
     let openSettings: () -> Void
     let openChannel: () -> Void
+    let openSourceCode: () -> Void
     let openSearchResult: (String) -> Void
 
-    init(openPremium: @escaping () -> Void, openAccounts: @escaping () -> Void, openMessages: @escaping () -> Void, openGifts: @escaping () -> Void, openAppearance: @escaping () -> Void, openMisc: @escaping () -> Void, openSettings: @escaping () -> Void, openChannel: @escaping () -> Void, openSearchResult: @escaping (String) -> Void) {
+    init(openPremium: @escaping () -> Void, openAccounts: @escaping () -> Void, openMessages: @escaping () -> Void, openGifts: @escaping () -> Void, openAppearance: @escaping () -> Void, openMisc: @escaping () -> Void, openSettings: @escaping () -> Void, openChannel: @escaping () -> Void, openSourceCode: @escaping () -> Void, openSearchResult: @escaping (String) -> Void) {
         self.openSearchResult = openSearchResult
         self.openPremium = openPremium
         self.openAccounts = openAccounts
@@ -350,6 +351,7 @@ private final class PatchgramSettingsControllerArguments {
         self.openMisc = openMisc
         self.openSettings = openSettings
         self.openChannel = openChannel
+        self.openSourceCode = openSourceCode
     }
 }
 
@@ -371,6 +373,7 @@ private enum PatchgramSettingsEntry: ItemListNodeEntry {
     case settings
     case aboutHeader
     case channel
+    case sourceCode
     case searchResult(Int32, PatchgramSettingsSearchResult)
     case searchEmpty
 
@@ -382,7 +385,7 @@ private enum PatchgramSettingsEntry: ItemListNodeEntry {
             return PatchgramSettingsSection.functions.rawValue
         case .functionsHeader, .premium, .accounts, .messages, .gifts, .appearance, .misc, .settings:
             return PatchgramSettingsSection.functions.rawValue
-        case .aboutHeader, .channel:
+        case .aboutHeader, .channel, .sourceCode:
             return PatchgramSettingsSection.about.rawValue
         }
     }
@@ -411,6 +414,8 @@ private enum PatchgramSettingsEntry: ItemListNodeEntry {
             return 11
         case .channel:
             return 12
+        case .sourceCode:
+            return 13
         case .searchEmpty:
             return 99
         case let .searchResult(index, _):
@@ -482,6 +487,10 @@ private enum PatchgramSettingsEntry: ItemListNodeEntry {
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramChannel", theme: presentationData.theme), title: patchgramLocalized("Channel"), label: "@patchgram", sectionId: self.section, style: .blocks, action: {
                 arguments.openChannel()
             })
+        case .sourceCode:
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramGitHub", theme: presentationData.theme), title: patchgramLocalized("Source Code"), label: "GitHub", sectionId: self.section, style: .blocks, action: {
+                arguments.openSourceCode()
+            })
         }
     }
 }
@@ -519,6 +528,7 @@ private func patchgramSettingsEntries(presentationData: PresentationData, premiu
     entries.append(.premium(premiumActive))
     entries.append(.aboutHeader)
     entries.append(.channel)
+    entries.append(.sourceCode)
     return entries
 }
 
@@ -555,6 +565,9 @@ public func patchgramSettingsController(context: AccountContext) -> ViewControll
         },
         openChannel: {
             context.sharedContext.openExternalUrl(context: context, urlContext: .generic, url: "https://t.me/patchgram", forceExternal: false, presentationData: context.sharedContext.currentPresentationData.with { $0 }, navigationController: getNavigationControllerImpl?(), dismissInput: {})
+        },
+        openSourceCode: {
+            context.sharedContext.openExternalUrl(context: context, urlContext: .generic, url: "https://github.com/patchgram/ios", forceExternal: true, presentationData: context.sharedContext.currentPresentationData.with { $0 }, navigationController: nil, dismissInput: {})
         },
         openSearchResult: { url in
             // The search stays open behind the pushed page, so Back returns to the results.
@@ -7999,6 +8012,7 @@ extension PatchgramSettingsEntry: PatchgramDeepLinkEntry {
         case .settings: return "settings"
         case .aboutHeader: return "aboutHeader"
         case .channel: return "channel"
+        case .sourceCode: return "sourceCode"
         case let .searchResult(index, _): return "searchResult\(index)"
         case .searchEmpty: return "searchEmpty"
         }
