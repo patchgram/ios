@@ -432,7 +432,13 @@ public final class CustomizeMoneyScreen: ViewController, UIScrollViewDelegate {
         if self.appearance.enabled && !self.appearance.syncWithGiftStatus {
             let forceGiftsUpdate = self.forceGiftsUpdate
             self.forceGiftsUpdate = false
-            let size = self.giftsView.update(transition: transition, component: AnyComponent(CustomizeMoneyGiftListItemComponent(
+            // A list that is not on screen yet (the first time Use a Gift Colors is switched on the view does not even
+            // exist, so its frame is zero) is laid out in place at once and only fades in. Laid out with the
+            // switch's animation it slid down from the top of the scroll view, over the settings, with its empty
+            // state still growing.
+            let isAppearing = self.giftsView.view?.superview == nil
+            let giftsTransition: ComponentTransition = isAppearing ? .immediate : transition
+            let size = self.giftsView.update(transition: giftsTransition, component: AnyComponent(CustomizeMoneyGiftListItemComponent(
                 context: self.context, theme: theme, strings: self.presentationData.strings, subject: .profile,
                 gifts: self.gifts, starGifts: [], selectedId: self.appearance.gift?.id,
                 selectionUpdated: { [weak self] gift in
@@ -450,7 +456,7 @@ public final class CustomizeMoneyScreen: ViewController, UIScrollViewDelegate {
                     if animateAppearance { view.alpha = 0.0 }
                 }
                 transition.setAlpha(view: view, alpha: 1.0)
-                transition.setFrame(view: view, frame: CGRect(origin: CGPoint(x: 16.0, y: y), size: size))
+                giftsTransition.setFrame(view: view, frame: CGRect(origin: CGPoint(x: 16.0, y: y), size: size))
             }
             y += size.height
             self.scrollViewDidScroll(self.scrollView)
