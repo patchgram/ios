@@ -42,6 +42,8 @@ struct NewsPostMenu {
     let interesting: () -> Void
     let notInterested: () -> Void
     let share: () -> Void
+    /// Added's Remove from News, as the channel chat's bar offers it: only for a channel in News without being in Chats.
+    let removeFromNews: (() -> Void)?
     /// The chat preview tapped through: the post was opened (`open_post`).
     let openedFromPreview: () -> Void
     /// The card's read (`.card` only): reading in the card counts toward the post's read.
@@ -53,6 +55,20 @@ struct NewsPostMenu {
 struct NewsPostCardRead {
     let update: (NewsPreviewGeometry?) -> Void
     let userActivity: () -> Void
+}
+
+/// Whether an Added post's menu offers Remove from News: the channel chat's bar offers it for a broadcast channel in News
+/// that is not in Chats (a light join); a joined channel is removed from Chats instead, which the menu does not offer.
+func newsPostMenuOffersRemoveFromNews(peer: EnginePeer) -> Bool {
+    guard case let .channel(channel) = peer, case .broadcast = channel.info else {
+        return false
+    }
+    switch channel.participationStatus {
+    case .member, .kicked:
+        return false
+    case .left:
+        return channel.flags.contains(.isInNews)
+    }
 }
 
 /// A sponsored post's menu: Sponsor Info, Copy, About This Ad, Report Ad, over the ad's card.
@@ -690,6 +706,27 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
         }))
     }
 
+    /// Remove from News from an Added post's menu: what the channel chat's bar does for a light-joined channel (leave,
+    /// which takes it out of News), with its toast. The channel's posts leave Added at once.
+    private func removeChannelFromNews(peer: EnginePeer) {
+        let context = self.context
+        let title = peer.compactDisplayTitle
+        self.added.hideChannel(peer.id, engine: context.engine)
+        // A light-joined channel has no chat-list entry to lose, so there is no confirmation (as in the bar).
+        let _ = (context.engine.peers.removePeerChat(peerId: peer.id, reportChatSpam: false)
+        |> deliverOnMainQueue).startStandalone(completed: { [weak self] in
+            guard let self else {
+                return
+            }
+            let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+            let toast = NewsChannelToast.removedFromNews
+            let icon = generateTintedImage(image: UIImage(bundleImageName: toast.iconName), color: .white) ?? UIImage()
+            self.controller?.present(UndoOverlayController(presentationData: presentationData, content: .universalImage(image: icon, size: CGSize(width: 30.0, height: 30.0), title: nil, text: presentationData.strings.Channel_Toast_RemovedFromNews(title).string, customUndoText: nil, timeout: toast.timeout), elevatedLayout: true, action: { _ in
+                return true
+            }), in: .window(.root))
+        })
+    }
+
     /// Forward: the share sheet with the post's messages, as the media viewer forwards. `shared` learns of a copied link
     /// or a share outside Telegram (`messages.reportFeedEvents`'s `forward`); a forward to a chat the server sees itself.
     private func forward(messages: [EngineMessage], shared: @escaping (EngineFeedForwardKind) -> Void) {
@@ -1207,7 +1244,9 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
                     }
                     self.feedEvents.report(self.feedAction(.forward(kind), messageId: first.id, analytics: analytics))
                 })
-            }, openedFromPreview: { [weak self] in
+            }, removeFromNews: segment == 1 && newsPostMenuOffersRemoveFromNews(peer: peer) ? { [weak self] in
+                self?.removeChannelFromNews(peer: peer)
+            } : nil, openedFromPreview: { [weak self] in
                 guard let self else {
                     return
                 }

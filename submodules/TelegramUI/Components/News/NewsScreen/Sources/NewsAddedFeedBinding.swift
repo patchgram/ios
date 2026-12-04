@@ -59,6 +59,9 @@ final class NewsAddedFeedBinding {
     private var heldBack = Set<AnyHashable>()
     /// The last reveal: its posts and time, until `NewsFreshBlock.lifetime` later.
     private var freshReveal: (keys: Set<AnyHashable>, time: Double)?
+    /// Channels taken out of News from a post's menu: their posts leave the rows at once, before the window drops them.
+    /// Each watches its channel and comes back if it returns to News (Add to News from its chat) after it was seen out.
+    private var hiddenChannels: [EnginePeer.Id: Disposable] = [:]
     var onPullRefreshEnded: ((NewsRefreshOutcome) -> Void)?
 
     /// What the list starts with is known: the stored window is read and, when it has posts, so are their messages. Its
@@ -125,6 +128,32 @@ final class NewsAddedFeedBinding {
 
     deinit {
         self.stateDisposable?.dispose()
+        for (_, disposable) in self.hiddenChannels {
+            disposable.dispose()
+        }
+    }
+
+    /// Remove from News from a post's menu: the channel's posts leave the feed now.
+    func hideChannel(_ peerId: EnginePeer.Id, engine: TelegramEngine) {
+        guard self.hiddenChannels[peerId] == nil else {
+            return
+        }
+        var wasSeenOut = false
+        let disposable = (engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: peerId))
+        |> deliverOnMainQueue).start(next: { [weak self] peer in
+            guard let self, case let .channel(channel)? = peer else {
+                return
+            }
+            let isInFeed = channel.flags.contains(.isInNews) || channel.participationStatus == .member
+            if !isInFeed {
+                wasSeenOut = true
+            } else if wasSeenOut, let disposable = self.hiddenChannels.removeValue(forKey: peerId) {
+                disposable.dispose()
+                self.updated?(false)
+            }
+        })
+        self.hiddenChannels[peerId] = disposable
+        self.updated?(false)
     }
 
     /// News is shown for the first time: the feed's held requests go out.
@@ -250,7 +279,7 @@ final class NewsAddedFeedBinding {
             // The list the jump slides in shows its skeleton.
             return Rows(items: [], positions: [:], firstUnreadItemIndex: nil, isLoading: true)
         }
-        let entries = newsResolvedEntries(state.entries, availableMessageIds: Set(self.messages.keys)).filter { !self.heldBack.contains(newsPostIdentity($0)) }
+        let entries = newsResolvedEntries(state.entries, availableMessageIds: Set(self.messages.keys)).filter { !self.heldBack.contains(newsPostIdentity($0)) && self.hiddenChannels[$0.peerId] == nil }
         if entries.isEmpty, !state.entries.isEmpty, !self.isWindowResolved {
             // The window's messages are still loading: the list keeps what it shows. Blank before the stored window,
             // whose posts then appear still; the skeleton during a load from the network, which they then cascade out

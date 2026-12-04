@@ -248,7 +248,10 @@ below Show more is marked once the text is expanded.
   activation, then the menu's `endPressedAppearance`); the second must not re-animate the release, or the press drops
   in one frame. **The menu** (`NewsPostMenu`): For you's Interesting and Not Interested side by side, each a thumb over
   its title (`NewsVoteContextItem`, a custom row of two buttons, 72 pt with the separator's row under it: it takes taps only, not the drag from the long
-  press), then Share (the Forward arrow; the share screen); Added's and search's, Share only. Show in Chat is gone: the
+  press), then Share (the Forward arrow; the share screen); search's, Share only; Added's, Share and, for a channel in News
+  but not in Chats (`newsPostMenuOffersRemoveFromNews`, the channel bar's rule), Remove from News: the bar's leave and
+  toast, and the channel's posts leave Added at once (`NewsAddedFeedBinding.hideChannel`, until the channel is seen back
+  in News). Show in Chat is gone: the
   row's tap and the chat preview's open the post. A long press on the tab bar's item shows the "…" menu
   (`tabBarItemContextAction`), the only place it is now (VoiceOver: the header switch's actions). The tab bar's swipe yields to a gallery that can scroll
   (`NewsFeedListView.hasHorizontalScrollingRow`), and so does the row's own swipe

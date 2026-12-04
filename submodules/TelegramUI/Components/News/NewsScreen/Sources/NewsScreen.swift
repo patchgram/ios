@@ -16,6 +16,7 @@ import Pasteboard
 import AdsInfoScreen
 import AdsReportScreen
 import NewsFeedComponents
+import NewsFeedSupport
 
 /// The News tab: For you and Added feeds under the chat list's header and search.
 public final class NewsScreen: ViewController {
@@ -215,8 +216,8 @@ public final class NewsScreen: ViewController {
     }
 
     /// A post row's context menu (the design of 2026-11-27): For you's Interesting and Not Interested side by side, then
-    /// Share; Added's, Share only. Over the post's preview: a compact row's channel chat at the post, an expanded row's
-    /// card.
+    /// Share; Added's, Share and, for a channel in News but not in Chats, Remove from News. Over the post's preview: a
+    /// compact row's channel chat at the post, an expanded row's card.
     private func openPostMenu(row: NewsFeedPostComponent.View, gesture: ContextGesture, menu: NewsPostMenu) {
         let strings = self.presentationData.strings
         var items: [ContextMenuItem] = []
@@ -239,6 +240,14 @@ public final class NewsScreen: ViewController {
                 menu.share()
             })
         })))
+        if let removeFromNews = menu.removeFromNews {
+            items.append(.action(ContextMenuActionItem(text: strings.Channel_RemoveFromNews, textColor: .destructive, icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: NewsChannelMenuItem.removeFromNews.iconName), color: theme.contextMenu.destructiveColor)
+            }, action: { _, f in
+                f(.default)
+                removeFromNews()
+            })))
+        }
 
         let navigationController = self.navigationController as? NavigationController
         let source: ContextContentSource
@@ -259,7 +268,7 @@ public final class NewsScreen: ViewController {
             source = .controller(NewsPostPreviewContentSource(controller: chatController, sourceView: row, navigationController: navigationController, passthroughTouches: true))
         case let .card(component):
             previewChatController = nil
-            let cardController = NewsPostPreviewController(component: component, maxHeight: self.previewCardMaxHeight(menuHeight: menu.hasFeedbackActions ? 144.0 : 50.0))
+            let cardController = NewsPostPreviewController(component: component, maxHeight: self.previewCardMaxHeight(menuHeight: (menu.hasFeedbackActions ? 144.0 : 50.0) + (menu.removeFromNews != nil ? 44.0 : 0.0)))
             if let cardRead = menu.cardRead {
                 cardController.onScroll = { geometry in
                     cardRead.update(geometry)
