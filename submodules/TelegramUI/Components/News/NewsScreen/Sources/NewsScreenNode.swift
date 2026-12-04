@@ -130,6 +130,10 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
     private var selectedSegment = 0
     /// The tab a tap selected while its shutter runs: the tabs show it at once, the pages swap under the shutter.
     private var tappedSegment: Int?
+    /// When the morph between Compact and Expanded started by the switch or the pinch ends (`applyDisplayMode`).
+    private var displayModeMorphEnd: Double?
+    /// The tab a tap selected during that morph: the shutter swaps the pages once the morph has landed.
+    private var segmentAwaitingMorph: Int?
     private let tabSwitchGeneration = NewsGeneration()
     private var validLayout: (layout: ContainerViewLayout, navigationBarHeight: CGFloat)?
     private var listInsets = UIEdgeInsets()
@@ -480,6 +484,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
             return
         }
         self.modeHaptic.impact(.medium)
+        self.displayModeMorphEnd = CACurrentMediaTime() + NewsScreenNode.displayModeTransition.duration
         // An open row the switch morphs closes at once, its content springing back on the morph's spring, in one
         // commit with the passes below: the swipe control renders in explicit transactions of its own, and one of them
         // alone could show the closed row ahead of its morph (the menu's switch runs in a turn of its own).
@@ -983,6 +988,21 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
     }
 
     private func selectSegment(_ index: Int) {
+        // The mirror of `displayModeSwitchIsAvailable`: a tab tapped while the rows morph between Compact and Expanded
+        // swaps the pages once the morph has landed. Swapped under it, the page left kept rows caught mid-morph, and a
+        // quick run of switches and tabs once left both feeds' rows drawn over each other.
+        if let morphEnd = self.displayModeMorphEnd, case let now = CACurrentMediaTime(), now < morphEnd {
+            self.segmentAwaitingMorph = index
+            Queue.mainQueue().after(morphEnd - now + 0.05, { [weak self] in
+                guard let self, self.segmentAwaitingMorph == index else {
+                    return
+                }
+                self.segmentAwaitingMorph = nil
+                self.selectSegment(index)
+            })
+            return
+        }
+        self.segmentAwaitingMorph = nil
         let displayed = self.tappedSegment ?? self.selectedSegment
         guard index != displayed else {
             if self.tappedSegment == nil {

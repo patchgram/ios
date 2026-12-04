@@ -52,7 +52,10 @@ below Show more is marked once the text is expanded.
   `VoiceOver.Common.*`: a mode's name would be heard as the mode on screen) and offers the tab bar menu's Reload Feed
   and Mark All as Read as its actions (`NavigationBarComponent.Button.accessibilityActions`): VoiceOver cannot
   long-press the tab bar's item. **The switch and the pinch wait while a tab's shutter swaps the pages**
-  (`newsDisplayModeSwitchIsAvailable`): a change then would morph the page on screen and switch the other at once. The menu's choice and the stored choice
+  (`newsDisplayModeSwitchIsAvailable`): a change then would morph the page on screen and switch the other at once. The
+  reverse holds too: a tab tapped while the rows morph swaps the pages once the morph has landed
+  (`segmentAwaitingMorph`); swapped under it, the page left kept rows caught mid-morph, and a quick run of switches and
+  tabs once left both feeds' rows drawn over each other. The menu's choice and the stored choice
   always apply. A stored choice read while the screen's own save is out is not applied, but it still counts as the
   first read, so later changes from elsewhere morph (`NewsDisplayModeReports`). On iPhone Duo the
   switch is in the side strip, as the "…" button was (`.custom` is a column item).
