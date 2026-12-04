@@ -457,6 +457,9 @@ open class TabBarControllerImpl: ViewController, TabBarController {
         if let currentView = self.currentController?.view {
             transitionScale = (currentView.frame.height - 3.0) / currentView.frame.height
         }
+        if let currentController = self.currentController, !(self._selectedIndex.flatMap({ self.controllers.indices.contains($0) ? self.controllers[$0] : nil }) === currentController) {
+            self.releaseTabBarHidden(leaving: currentController)
+        }
         if let currentController = self.currentController {
             currentController.willMove(toParent: nil)
             currentController.tabBarSearchStateUpdated = nil
@@ -518,6 +521,20 @@ open class TabBarControllerImpl: ViewController, TabBarController {
     
     /// What the tab that became the current one gets however it was selected, by a tap or by a swipe: its content
     /// displayed, its status bar style, and its hold on the bar's search.
+    /// The bar is hidden by the tab on screen, for its search (Settings, Contacts, Chats, News), and shown again only by
+    /// that tab's own close. A tab left while it is hidden (another tab tapped while the bar was still sliding away)
+    /// left it hidden on every tab, until the app was opened again. The tab left closes its search, while it is still a
+    /// child and can reach the bar, and the bar comes back whatever the tab does.
+    private func releaseTabBarHidden(leaving controller: ViewController) {
+        guard self.tabBarControllerNode.tabBarHidden else {
+            return
+        }
+        controller.tabBarDeactivateSearch()
+        if self.tabBarControllerNode.tabBarHidden {
+            self.updateIsTabBarHidden(false, transition: .animated(duration: 0.4, curve: .spring))
+        }
+    }
+
     private func connectCurrentController(_ currentController: ViewController) {
         currentController.displayNode.recursivelyEnsureDisplaySynchronously(true)
         self.statusBar.statusBarStyle = currentController.statusBar.statusBarStyle
@@ -834,6 +851,7 @@ open class TabBarControllerImpl: ViewController, TabBarController {
         self._selectedIndex = index
         self.tabBarControllerNode.updateSelectedIndex(index: index)
         
+        self.releaseTabBarHidden(leaving: tabSwipe.origin)
         tabSwipe.origin.tabBarSearchStateUpdated = nil
         tabSwipe.origin.currentTabBarSearchNode = nil
         // The tab left leaves the children now, as after a tap: what it still has under way (a QR code it prepares to

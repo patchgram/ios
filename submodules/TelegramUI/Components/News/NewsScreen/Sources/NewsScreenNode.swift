@@ -180,7 +180,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
 
     private var searchDisplayController: SearchDisplayController?
     private var searchContentNode: NewsSearchContentNode?
-    private var isSearchActive = false
+    private(set) var isSearchActive = false
     /// The header and the pills recorded onto the active feed's flights (`MotionBake`; the design:
     /// docs/superpowers/specs/2026-11-20-news-keyframe-scrolling-design.md).
     private var headerBake: MotionBake?

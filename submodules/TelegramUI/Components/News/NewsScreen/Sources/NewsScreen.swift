@@ -209,6 +209,14 @@ public final class NewsScreen: ViewController {
         self.requestLayout(transition: .animated(duration: 0.5, curve: .spring))
     }
 
+    /// The tab bar asks this when News is left with its search open (`TabBarController.releaseTabBarHidden`).
+    override public func tabBarDeactivateSearch() {
+        guard self.isNodeLoaded, self.newsNode.isSearchActive else {
+            return
+        }
+        self.deactivateSearch(animated: false)
+    }
+
     /// The "…" menu, on a long press of the tab bar's item: the header shows only the Compact / Expanded switch.
     override public func tabBarItemContextAction(sourceView: ContextExtractedContentContainingView, gesture: ContextGesture) {
         let contextController = makeContextController(presentationData: self.presentationData, source: .reference(NewsTabBarContextReferenceContentSource(controller: self, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(self.moreMenuItems()))), recognizer: nil, gesture: gesture)
