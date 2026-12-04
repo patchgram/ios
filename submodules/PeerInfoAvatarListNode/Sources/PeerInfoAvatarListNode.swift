@@ -1757,7 +1757,11 @@ public final class PeerInfoAvatarListContainerNode: ASDisplayNode {
         var additiveTransitionOffset: CGFloat = 0.0
         var itemsAdded = false
         if self.currentIndex >= 0 && self.currentIndex < self.items.count {
-            let preloadSpan: Int = 2
+            // Each item draws its photo as wide as the screen (a 1284 px square, 6.3 MB, on a 3x phone). Collapsed, the
+            // list shows only the current photo and cannot be swiped, so its neighbours are made when it expands
+            // (`update(size:…isExpanded:…)` lays the items out on every pass) rather than drawn for nothing: with
+            // them, a collapsed header kept up to four more full-width photos (measured on device: three photos, 19 MB).
+            let preloadSpan: Int = self.isExpanded ? 2 : 0
             for i in max(0, self.currentIndex - preloadSpan) ... min(self.currentIndex + preloadSpan, self.items.count - 1) {
                 if self.items[i].representations.isEmpty {
                     continue
