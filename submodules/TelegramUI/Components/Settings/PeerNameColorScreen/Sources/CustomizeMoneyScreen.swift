@@ -396,7 +396,7 @@ public final class CustomizeMoneyScreen: ViewController, UIScrollViewDelegate {
             theme: theme, style: .glass,
             title: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: patchgramLocalized("Balance Precision"), font: Font.regular(self.presentationData.listsFontSize.baseDisplaySize), textColor: theme.list.itemPrimaryTextColor)), maximumNumberOfLines: 1)),
             accessory: .custom(ListActionItemComponent.CustomAccessory(component: AnyComponentWithIdentity(id: "precisionLabel", component: AnyComponent(HStack([
-                AnyComponentWithIdentity(id: "value", component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: self.precisionTitle(self.appearance.balancePrecision), font: Font.regular(15.0), textColor: theme.list.itemSecondaryTextColor)), maximumNumberOfLines: 1))),
+                AnyComponentWithIdentity(id: "value", component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: self.precisionTitle(self.appearance.balancePrecision), font: Font.regular(self.presentationData.listsFontSize.baseDisplaySize), textColor: theme.list.itemSecondaryTextColor)), maximumNumberOfLines: 1))),
                 AnyComponentWithIdentity(id: "arrow", component: AnyComponent(BundleIconComponent(name: "Item List/DisclosureArrow", tintColor: theme.list.itemSecondaryTextColor)))
             ], spacing: 7.0))), insets: UIEdgeInsets(top: 0.0, left: 8.0, bottom: 0.0, right: 16.0))),
             action: { [weak self] view in self?.chooseBalancePrecision(sourceView: view) }
