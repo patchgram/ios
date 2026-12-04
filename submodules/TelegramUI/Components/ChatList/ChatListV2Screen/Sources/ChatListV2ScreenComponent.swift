@@ -203,6 +203,9 @@ final class ChatListV2ScreenComponent: Component {
         /// A swipe that caught a settling switch starts from where the pages were.
         private var pagerFractionOffset: CGFloat = 0.0
         private var isPagerDragging = false
+        // Patchgram: the pages follow the finger frame by frame, which a ProMotion screen would run at
+        // 60 Hz; held through the swipe and the spring that settles it.
+        private let pagerRefreshLease = ProMotionRefreshRateLease()
         private var pagerRecognizer: InteractiveTransitionGestureRecognizer?
         /// A tab's switch waiting for its page's first rows (`ChatListContainerNode.pendingItemNode`).
         private var pendingSwitchId: ChatListV2FolderId?
@@ -1090,6 +1093,7 @@ final class ChatListV2ScreenComponent: Component {
                 self.matchNeighbours()
                 self.pagerFraction = self.pagerFractionOffset
                 self.isPagerDragging = true
+                self.pagerRefreshLease.begin(in: self, gesture: recognizer)
                 self.layoutPages(size: size, insets: insets, transition: .immediate)
                 self.headerHost?.tabsView?.updateTabSwitchFraction(fraction: self.pagerFraction, isDragging: true, transition: .immediate)
             case .changed:
@@ -1141,6 +1145,7 @@ final class ChatListV2ScreenComponent: Component {
             case .ended, .cancelled:
                 let translation = recognizer.translation(in: self).x
                 let velocity = recognizer.velocity(in: self).x
+                self.pagerRefreshLease.hold(in: self, for: 0.5)
                 if screen.hasStoryCameraTransition {
                     // The camera finishes opening or closes from where the finger left it; the pages come back.
                     let wasDragging = self.isPagerDragging

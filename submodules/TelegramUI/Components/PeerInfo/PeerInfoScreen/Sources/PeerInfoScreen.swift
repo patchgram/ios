@@ -7116,8 +7116,12 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         self.canAddVelocity = true
         self.canOpenAvatarByDragging = self.headerNode.isAvatarExpanded
         self.paneContainerNode.currentPane?.node.cancelPreviewGestures()
+        self.scrollRefreshLease.begin(in: scrollView, scrollView: scrollView)
     }
     
+    // Patchgram: the header is re-laid out on every scroll, and a ProMotion screen drops the drag to
+    // 80–90 Hz; held until the scroll view stops moving.
+    private let scrollRefreshLease = ProMotionRefreshRateLease()
     private var previousVelocityM1: CGFloat = 0.0
     private var previousVelocity: CGFloat = 0.0
     private var canAddVelocity: Bool = false

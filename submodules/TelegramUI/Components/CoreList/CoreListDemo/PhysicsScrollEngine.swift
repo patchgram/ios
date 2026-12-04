@@ -10,6 +10,8 @@ public final class PhysicsScrollEngine: NSObject, ScrollEngine {
     private let core: PhysicsScrollCore
     private let pan = PhysicsPanGestureRecognizer(target: nil, action: nil)
     private var displayLink: CADisplayLink?
+    /// Holds ProMotion at its full rate while a finger drags (`startDragRefreshLink`).
+    private var dragRefreshLink: CADisplayLink?
     /// Whether the pan recognized a drag this gesture (so a bare-tap touch-up can spring back without
     /// double-handling a real release, which `.ended`/`.cancelled` already handle).
     private var sawDrag = false
@@ -204,6 +206,7 @@ public final class PhysicsScrollEngine: NSObject, ScrollEngine {
         FlightTrace.shared.flush()
         if notification.name == UIScene.willDeactivateNotification {
             touchDownCountAtDeactivation = touchDownCount
+            stopDragRefreshLink()
         } else {
             let heldSinceDeactivation = touchDownCountAtDeactivation == touchDownCount
             touchDownCountAtDeactivation = nil
@@ -1305,6 +1308,7 @@ public final class PhysicsScrollEngine: NSObject, ScrollEngine {
             // Braking: this is a finger landing on moving content, the one catch a user watches happen.
             if flight != nil { catchFlight(braking: true) }
             stopDisplayLink()
+            startDragRefreshLink()
             refreshScale()                 // round the upcoming decel to DEVICE PIXELS, not whole points
             // Trackpad (indirect) overscroll uses a looser rubber-band than touch (0.715 vs 0.55).
             core.updateRubberBandCoefficient(isIndirect ? RubberBand.trackpadCoefficient
@@ -1331,6 +1335,7 @@ public final class PhysicsScrollEngine: NSObject, ScrollEngine {
             // can produce one; treat it as the gesture start rather than dragging from stale state.
             if !core.isDragging {
                 core.beginDrag()
+                startDragRefreshLink()
             }
             let tr = (forced && isIndirect) ? translation.y - trackpadTranslationBaseline
                                             : translation.y
@@ -1343,6 +1348,8 @@ public final class PhysicsScrollEngine: NSObject, ScrollEngine {
             updateChainDrag()
         case .ended, .cancelled:
             isDragInProgress = false
+            // The release's flight or stepped link pins the rate from here on.
+            stopDragRefreshLink()
             if let chain = chainDrag {
                 chainDrag = nil
                 core.dragCeiling = nil
@@ -1939,6 +1946,47 @@ public final class PhysicsScrollEngine: NSObject, ScrollEngine {
         1000.0 / CGFloat(Swift.max(UIScreen.main.maximumFramesPerSecond, 60))
     }
 
+    /// Patchgram: a drag moves `bounds` from a pan recognizer on a plain view, with no display link and
+    /// no animation running, so CoreAnimation lets a ProMotion screen fall to 60–90 Hz under the finger
+    /// and only returns to its full rate once the release starts a flight. This link does nothing but
+    /// ask for that rate, and checks every frame that the drag is still on: it ends with the drag, when
+    /// the host leaves the window or hides, and in Low Power Mode, which it never overrides.
+    private final class DragRefreshTarget: NSObject {
+        weak var engine: PhysicsScrollEngine?
+        init(engine: PhysicsScrollEngine) {
+            self.engine = engine
+        }
+        @objc func tick(_ link: CADisplayLink) {
+            guard let engine = self.engine else {
+                link.invalidate()
+                return
+            }
+            engine.validateDragRefreshLink()
+        }
+    }
+
+    private func startDragRefreshLink() {
+        guard dragRefreshLink == nil, host.window != nil, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        guard #available(iOS 15.0, *), let range = maxRefreshRange() else { return }
+        let link = CADisplayLink(target: DragRefreshTarget(engine: self), selector: #selector(DragRefreshTarget.tick(_:)))
+        link.preferredFrameRateRange = range
+        link.add(to: .main, forMode: .common)
+        dragRefreshLink = link
+    }
+
+    private func validateDragRefreshLink() {
+        guard host.window != nil, !host.isHidden, pan.state == .began || pan.state == .changed,
+              !ProcessInfo.processInfo.isLowPowerModeEnabled else {
+            stopDragRefreshLink()
+            return
+        }
+    }
+
+    private func stopDragRefreshLink() {
+        dragRefreshLink?.invalidate()
+        dragRefreshLink = nil
+    }
+
     private func stopDisplayLink() {
         displayLink?.invalidate()
         displayLink = nil
@@ -1972,9 +2020,13 @@ public final class PhysicsScrollEngine: NSObject, ScrollEngine {
         dissolveLinkedPairForHalt()
         if flight != nil { catchFlight() }
         stopDisplayLink()
+        stopDragRefreshLink()
     }
 
-    deinit { displayLink?.invalidate() }
+    deinit {
+        displayLink?.invalidate()
+        dragRefreshLink?.invalidate()
+    }
 }
 
 extension PhysicsScrollEngine: UIGestureRecognizerDelegate {

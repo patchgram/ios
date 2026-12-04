@@ -414,6 +414,9 @@ final class ContextControllerExtractedPresentationNode: ASDisplayNode, ContextCo
     private let dismissAccessibilityArea: AccessibilityAreaNode
     private let clippingNode: ASDisplayNode
     private let scroller: UIScrollView
+    // Patchgram: the hidden scroller's bounds are copied onto the visible content, which iOS does not see
+    // as a scroll, so a ProMotion screen would scroll a long menu at 60 Hz. Ends when the scroller stops.
+    private let scrollRefreshLease = ProMotionRefreshRateLease()
     private let scrollNode: ASDisplayNode
     
     private var reactionContextNode: ReactionContextNode?
@@ -589,6 +592,7 @@ final class ContextControllerExtractedPresentationNode: ASDisplayNode, ContextCo
     }
     
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        self.scrollRefreshLease.begin(in: self.view, scrollView: scrollView)
         if let reactionContextNode = self.reactionContextNode, (reactionContextNode.isExpanded || !reactionContextNode.canBeExpanded) {
             self.overscrollMode = .disabled
             self.scroller.alwaysBounceVertical = false

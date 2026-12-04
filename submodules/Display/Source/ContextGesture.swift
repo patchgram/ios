@@ -79,6 +79,8 @@ public final class ContextGesture: UIGestureRecognizer, UIGestureRecognizerDeleg
     private var currentProgress: CGFloat = 0.0
     private var delayTimer: Timer?
     private var animator: DisplayLinkAnimator?
+    // Patchgram: the press shrink is frame-driven, so a ProMotion screen would run it at 60 Hz.
+    private let refreshLease = ProMotionRefreshRateLease()
     private var isValidated: Bool = false
     private var wasActivated: Bool = false
     
@@ -109,6 +111,7 @@ public final class ContextGesture: UIGestureRecognizer, UIGestureRecognizerDeleg
         self.externalEnded = nil
         self.animator?.invalidate()
         self.animator = nil
+        self.refreshLease.end()
         self.wasActivated = false
     }
     
@@ -140,6 +143,7 @@ public final class ContextGesture: UIGestureRecognizer, UIGestureRecognizerDeleg
                 }
                 strongSelf.isValidated = true
                 if strongSelf.animator == nil {
+                    strongSelf.refreshLease.hold(in: strongSelf.view, for: 0.25)
                     strongSelf.animator = DisplayLinkAnimator(duration: 0.2, from: 0.0, to: 1.0, update: { value in
                         guard let strongSelf = self else {
                             return

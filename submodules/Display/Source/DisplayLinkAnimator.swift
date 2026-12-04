@@ -109,6 +109,10 @@ public final class SharedDisplayLinkDriver {
             self.isInForeground = true
             self.update()
         })
+        // Patchgram: a pinned range is dropped (or restored) as soon as Low Power Mode changes.
+        let _ = NotificationCenter.default.addObserver(forName: Notification.Name.NSProcessInfoPowerStateDidChange, object: nil, queue: .main, using: { [weak self] _ in
+            self?.requestUpdate()
+        })
         let _ = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil, using: { [weak self] _ in
             guard let self else {
                 return
@@ -190,7 +194,8 @@ public final class SharedDisplayLinkDriver {
 
                     // A scrolling list needs the high-rate hint while the finger is moving
                     // as well as during deceleration. Other clients retain adaptive timing.
-                    if requiresMaximumFrameRate {
+                    // Patchgram: never in Low Power Mode, which the system means to cap the rate.
+                    if requiresMaximumFrameRate && !ProcessInfo.processInfo.isLowPowerModeEnabled {
                         frameRateRange = CAFrameRateRange(minimum: maxFps, maximum: maxFps, preferred: maxFps)
                     }
                 }
@@ -307,7 +312,9 @@ public final class DisplayLinkAnimator {
         
         self.startTime = CACurrentMediaTime()
         
-        self.displayLink = SharedDisplayLinkDriver.shared.add { [weak self] _ in
+        // Patchgram: every frame, not every other one on a ProMotion screen. These animators are
+        // bounded (a context menu's press shrink, transitions) and release the link when they finish.
+        self.displayLink = SharedDisplayLinkDriver.shared.add(framesPerSecond: .max) { [weak self] _ in
             self?.tick()
         }
         self.displayLink?.isPaused = false
@@ -335,6 +342,8 @@ public final class DisplayLinkAnimator {
         if abs(t - 1.0) < Double.ulpOfOne {
             self.completed = true
             self.displayLink?.isPaused = true
+            self.displayLink?.invalidate()
+            self.displayLink = nil
             self.completion()
         }
     }

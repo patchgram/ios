@@ -1001,6 +1001,26 @@ local `size` avoids it; removing other constructs of the function did not.
 Replaying the crashing frontend command from a CI log, without corrupting bazel's module cache:
 `build-system/Make/CLAUDE.md`.
 
+## ProMotion: holding 120 Hz through an interaction
+
+iOS picks the refresh rate from what it sees moving, and app-driven motion that is neither a `UIScrollView`
+deceleration nor a pinned Core Animation animation runs at 60–90 Hz on a ProMotion screen: a frame-driven drag, a
+pan that moves views itself, a `DisplayLinkAnimator`. Ported from Swiftgram's fix
+([Swiftgram/Telegram-iOS#225](https://github.com/Swiftgram/Telegram-iOS/pull/225)), always on, with no setting:
+
+- **`ProMotionRefreshRateLease`** (`Display`) holds the full rate for one interaction through
+  `SharedDisplayLinkDriver`'s `requiresMaximumFrameRate` (no display link of its own): `begin(in:scrollView:gesture:)`
+  until the scroll or gesture stops, `hold(in:for:)` for a bounded animation after it. Used by the folder swipe (both
+  chat lists), swipe to reply, the context menu (press, open/close, its scroll, the source swipe) and the profile's
+  scroll. CoreList's `PhysicsScrollEngine` has its own drag link instead (CoreList has no dependencies).
+- **Never pin an animation that is handed back to a caller.** `CAAnimationUtils` pins only animations it adds itself,
+  finite and not repeating (`pinFrameRateForFiniteAnimation`): `makeAnimation` returns animations that callers make
+  repeat forever (the loading shimmers), and pinned they would keep the screen at 120 Hz while a skeleton is shown.
+  Fades keep the adaptive range.
+- **Low Power Mode wins.** `pinnedFrameRateRange()` is nil there, a running lease ends on the next frame, and
+  `SharedDisplayLinkDriver` drops `requiresMaximumFrameRate` while it is on (it re-reads it on
+  `NSProcessInfoPowerStateDidChange`).
+
 ## Per-module `-O` and pixel loops
 
 Almost every submodule builds `-Onone` under `--configuration=debug_*`. Exactly **two** override it with

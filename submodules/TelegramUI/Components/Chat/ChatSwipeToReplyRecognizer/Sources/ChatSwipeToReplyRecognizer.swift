@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import Display
 
 public class ChatSwipeToReplyRecognizer: UIPanGestureRecognizer {
     public var validatedGesture = false
@@ -7,6 +8,10 @@ public class ChatSwipeToReplyRecognizer: UIPanGestureRecognizer {
     public var allowBothDirections: Bool = true
     
     public var shouldBegin: (() -> Bool)?
+    
+    // Patchgram: the bubble follows the finger frame by frame, which a ProMotion screen would run at
+    // 60 Hz; held through the drag and the spring back after it.
+    private let refreshLease = ProMotionRefreshRateLease()
     
     override public init(target: Any?, action: Selector?) {
         super.init(target: target, action: action)
@@ -50,6 +55,29 @@ public class ChatSwipeToReplyRecognizer: UIPanGestureRecognizer {
         
         if self.validatedGesture {
             super.touchesMoved(touches, with: event)
+            if self.state == .began || self.state == .changed {
+                self.refreshLease.begin(in: self.view, gesture: self)
+            }
+        }
+    }
+    
+    override public func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        let wasValidated = self.validatedGesture
+        super.touchesEnded(touches, with: event)
+        self.holdRefreshRateForSpringBack(wasValidated: wasValidated)
+    }
+    
+    override public func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        let wasValidated = self.validatedGesture
+        super.touchesCancelled(touches, with: event)
+        self.holdRefreshRateForSpringBack(wasValidated: wasValidated)
+    }
+    
+    private func holdRefreshRateForSpringBack(wasValidated: Bool) {
+        if wasValidated {
+            self.refreshLease.hold(in: self.view, for: 0.35)
+        } else {
+            self.refreshLease.end()
         }
     }
 }

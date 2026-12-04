@@ -11,6 +11,7 @@ swift_library(
         "-no-warnings-as-errors",
     ],
     deps = [
+        "//submodules/Display",
     ],
     visibility = [
         "//visibility:public",

@@ -53,6 +53,9 @@ final class ContextControllerNode: ViewControllerTracingNode, ASScrollViewDelega
     private let effectView: UIVisualEffectView
     private var propertyAnimator: AnyObject?
     private var displayLinkAnimator: DisplayLinkAnimator?
+    // Patchgram: the menu's opening and closing and its scrolling at the screen's full rate on ProMotion.
+    private let transitionRefreshLease = ProMotionRefreshRateLease()
+    private let scrollRefreshLease = ProMotionRefreshRateLease()
     private let dimNode: ASDisplayNode
     private let withoutBlurDimNode: ASDisplayNode
     private let dismissNode: ASDisplayNode
@@ -495,6 +498,7 @@ final class ContextControllerNode: ViewControllerTracingNode, ASScrollViewDelega
     func animateIn() {
         self.gesture?.endPressedAppearance()
         self.hapticFeedback.impact()
+        self.transitionRefreshLease.hold(in: self.view, for: 0.55)
         
         if let sourceContainer = self.sourceContainer {
             self.didCompleteAnimationIn = true
@@ -681,6 +685,12 @@ final class ContextControllerNode: ViewControllerTracingNode, ASScrollViewDelega
         self.isUserInteractionEnabled = false
         
         self.beganAnimatingOut()
+        
+        var refreshHoldDuration: TimeInterval = 0.45
+        if case let .custom(.animated(duration, _)) = initialResult {
+            refreshHoldDuration = max(refreshHoldDuration, duration + 0.15)
+        }
+        self.transitionRefreshLease.hold(in: self.view, for: refreshHoldDuration)
         
         if let sourceContainer = self.sourceContainer {
             sourceContainer.animateOut(result: initialResult, completion: completion)
@@ -1729,6 +1739,10 @@ final class ContextControllerNode: ViewControllerTracingNode, ASScrollViewDelega
         
         transition.updateFrame(node: self.dismissNode, frame: CGRect(origin: CGPoint(), size: self.scrollNode.view.contentSize))
         self.dismissAccessibilityArea.frame = CGRect(origin: CGPoint(), size: self.scrollNode.view.contentSize)
+    }
+    
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        self.scrollRefreshLease.begin(in: self.view, scrollView: scrollView)
     }
     
     func scrollViewDidScroll(_ scrollView: UIScrollView) {

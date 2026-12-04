@@ -124,6 +124,9 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
     private var enableAdjacentFilterLoading: Bool = false
     
     private var panRecognizer: InteractiveTransitionGestureRecognizer?
+    // Patchgram: the folder swipe follows the finger frame by frame, which a ProMotion screen would run
+    // at 60 Hz; held through the swipe and the spring that settles it.
+    private let panRefreshLease = ProMotionRefreshRateLease()
     
     let leftSeparatorLayer: SimpleLayer
     
@@ -691,6 +694,7 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
         
         switch recognizer.state {
         case .began:
+            self.panRefreshLease.begin(in: self.view, gesture: recognizer)
             self.onFilterSwitch?()
             
             self.transitionFractionOffset = 0.0
@@ -806,6 +810,7 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
                 self.pinnedHeaderDisplayFractionUpdated?(transition)
             }
         case .cancelled, .ended:
+            self.panRefreshLease.hold(in: self.view, for: 0.5)
             if let (layout, navigationBarHeight, visualNavigationHeight, originalNavigationHeight: originalNavigationHeight, cleanNavigationBarHeight, insets, isReorderingFilters, isEditing, inlineNavigationLocation, inlineNavigationTransitionFraction, storiesInset) = self.validLayout, let selectedIndex = self.availableFilters.firstIndex(where: { $0.id == self.selectedId }) {
                 let translation = recognizer.translation(in: self.view)
                 let velocity = recognizer.velocity(in: self.view)

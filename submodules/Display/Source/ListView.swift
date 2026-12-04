@@ -635,9 +635,7 @@ open class ListViewImpl: ASDisplayNode, ListView, ASScrollViewDelegate, ASGestur
         self.displayLink = CADisplayLink(target: DisplayLinkProxy(target: self), selector: #selector(DisplayLinkProxy.displayLinkEvent))
         self.displayLink.add(to: RunLoop.main, forMode: RunLoop.Mode.common)
         
-        if #available(iOS 15.0, iOSApplicationExtension 15.0, *) {
-            self.displayLink?.preferredFrameRateRange = CAFrameRateRange(minimum: 60.0, maximum: 120.0, preferred: 120.0)
-        }
+        self.updateAnimationFrameRateRange()
         
         self.displayLink.isPaused = true
     }
@@ -677,9 +675,19 @@ open class ListViewImpl: ASDisplayNode, ListView, ASScrollViewDelegate, ASGestur
         self.updateAnimations()
     }
     
+    /// Patchgram: the list's own animations (insertions, removals, height changes) run at the screen's
+    /// full rate on ProMotion; the 60–120 range let them drop to 60 Hz. Read again each time they start,
+    /// so Low Power Mode switched on in the meantime gets the adaptive range.
+    private func updateAnimationFrameRateRange() {
+        if #available(iOS 15.0, iOSApplicationExtension 15.0, *) {
+            self.displayLink?.preferredFrameRateRange = ProMotionRefreshRateLease.pinnedFrameRateRange() ?? CAFrameRateRange(minimum: 60.0, maximum: 120.0, preferred: 120.0)
+        }
+    }
+    
     private func setNeedsAnimations() {
         if !self.needsAnimations {
             self.needsAnimations = true
+            self.updateAnimationFrameRateRange()
             self.displayLink.isPaused = false
         }
     }

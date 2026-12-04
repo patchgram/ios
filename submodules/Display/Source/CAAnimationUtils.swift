@@ -68,6 +68,25 @@ private func adjustFrameRate(animation: CAAnimation) {
     }
 }
 
+/// Patchgram: pins a ProMotion screen at its maximum rate for an animation that is about to be added
+/// and will end on its own: the adaptive range above lets the system run motion at 60–80 Hz. Only
+/// call it where the animation is added right away, never on one handed back to a caller, who may
+/// still make it repeat forever (the loading shimmers do), which would keep the screen at 120 Hz for
+/// as long as it is shown. Fades keep the adaptive range, as above.
+private func pinFrameRateForFiniteAnimation(_ animation: CAAnimation) {
+    if #available(iOS 15.0, *) {
+        if let animation = animation as? CABasicAnimation, animation.keyPath == "opacity" {
+            return
+        }
+        if animation.repeatCount > 1.0 || animation.repeatDuration > 0.0 || animation.autoreverses || animation.duration > 2.0 {
+            return
+        }
+        if let range = ProMotionRefreshRateLease.pinnedFrameRateRange() {
+            animation.preferredFrameRateRange = range
+        }
+    }
+}
+
 public extension CALayer {
     func makeAnimation(from: Any?, to: Any, keyPath: String, timingFunction: String, duration: Double, delay: Double = 0.0, mediaTimingFunction: CAMediaTimingFunction? = nil, removeOnCompletion: Bool = true, additive: Bool = false, completion: ((Bool) -> Void)? = nil) -> CAAnimation {
         if timingFunction.hasPrefix(kCAMediaTimingFunctionCustomSpringPrefix) {
@@ -245,6 +264,7 @@ public extension CALayer {
     
     func animate(from: Any?, to: Any, keyPath: String, timingFunction: String, duration: Double, delay: Double = 0.0, mediaTimingFunction: CAMediaTimingFunction? = nil, removeOnCompletion: Bool = true, additive: Bool = false, completion: ((Bool) -> Void)? = nil, key: String? = nil) {
         let animation = self.makeAnimation(from: from, to: to, keyPath: keyPath, timingFunction: timingFunction, duration: duration, delay: delay, mediaTimingFunction: mediaTimingFunction, removeOnCompletion: removeOnCompletion, additive: additive, completion: completion)
+        pinFrameRateForFiniteAnimation(animation)
         self.add(animation, forKey: key ?? (additive ? nil : keyPath))
     }
     
@@ -262,6 +282,7 @@ public extension CALayer {
         }
         
         adjustFrameRate(animation: animationGroup)
+        pinFrameRateForFiniteAnimation(animationGroup)
         
         self.add(animationGroup, forKey: key)
     }
@@ -305,6 +326,7 @@ public extension CALayer {
         }
         
         adjustFrameRate(animation: animation)
+        pinFrameRateForFiniteAnimation(animation)
         
         self.add(animation, forKey: keyPath)
     }
@@ -361,6 +383,7 @@ public extension CALayer {
         animation.isAdditive = additive
         
         adjustFrameRate(animation: animation)
+        pinFrameRateForFiniteAnimation(animation)
         
         self.add(animation, forKey: additive ? key : (key ?? keyPath))
     }
@@ -390,6 +413,7 @@ public extension CALayer {
         }
         
         adjustFrameRate(animation: animation)
+        pinFrameRateForFiniteAnimation(animation)
         
         self.add(animation, forKey: key)
     }

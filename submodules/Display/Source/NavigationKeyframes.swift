@@ -59,8 +59,13 @@ public func makeNavigationKeyframeAnimation(keyPath: String, values: [Any], timi
         animation.beginTime = layer.convertTime(time, from: nil)
     }
     if #available(iOS 15.0, *), UIScreen.main.maximumFramesPerSecond > 61 {
-        // UIKit's push/pop runs at this range (screen RE notes §4); ProMotion caps app-driven refresh otherwise.
-        animation.preferredFrameRateRange = CAFrameRateRange(minimum: 80.0, maximum: 120.0, preferred: 0.0)
+        if let range = ProMotionRefreshRateLease.pinnedFrameRateRange() {
+            // Patchgram: a push or pop runs at the screen's full rate; the range below let it drop to 80 Hz.
+            animation.preferredFrameRateRange = range
+        } else {
+            // UIKit's push/pop runs at this range (screen RE notes §4); ProMotion caps app-driven refresh otherwise.
+            animation.preferredFrameRateRange = CAFrameRateRange(minimum: 80.0, maximum: 120.0, preferred: 0.0)
+        }
     }
     return animation
 }
