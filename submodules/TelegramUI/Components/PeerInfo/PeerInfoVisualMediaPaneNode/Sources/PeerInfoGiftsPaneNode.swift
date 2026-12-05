@@ -246,6 +246,14 @@ public final class PeerInfoGiftsPaneNode: ASDisplayNode, PeerInfoPaneNode, PeerI
         super.didLoad()
         
         self.scrollNode.view.contentInsetAdjustmentBehavior = .never
+        // UIKit's automatic scroll edge effects (iOS 26) off: the grid rides with profile v2's page, and UIKit drew its
+        // top edge (a full-width variable blur, 53 pt) where the grid's scroll view begins, above the tabs, so a strip
+        // of blur crossed the cards over it as the page scrolled (the user's recordings, 2026-12-05; found by a layer
+        // dump on the device). The page draws its own edge under the bar.
+        if #available(iOS 26.0, *) {
+            self.scrollNode.view.topEdgeEffect.isHidden = true
+            self.scrollNode.view.bottomEdgeEffect.isHidden = true
+        }
         self.scrollNode.view.delegate = self
         self.scrollNode.view.scrollsToTop = false
         

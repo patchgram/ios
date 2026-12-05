@@ -563,6 +563,14 @@ plan: `docs/superpowers/{specs,plans}/2026-11-18-profile-gifts-baked-motion*.md`
 
 ## Traps found
 
+- **A tab's own `UIScrollView` gets UIKit's automatic scroll edge effects (iOS 26), which ride with the page.** The Gifts
+  grid's `ASScrollView` carried a `ScrollEdgeEffectView` (a 53 pt variable-blur "Pocket" and its "Replay") at the scroll
+  view's top, above the tab strip: as the page scrolled, a full-width strip of blur crossed the personal channel card
+  over it (the user's recordings, 2026-12-05). `PeerInfoGiftsPaneNode` hides its top and bottom edge effects, as
+  InstantPage does for nested scroll views (`instantPageHideAutomaticEdgeEffects`). Found by a layer dump on the device
+  (every backdrop and filtered layer with its presented frame and its view chain), after hiding the page's own pocket
+  blur changed nothing: when a blur rides with the page, dump the layers before guessing whose it is.
+
 - **The pane container locks the tab under the page's own drag.** Below the pin it sets `isScrollingLockedAtTop` from
   inside the page's scroll callback. With plan 2's hand-over that turned the grid's pan off and UIKit cancelled the
   drag at its first move on K2 (the tabs dipped 10 pt and sprang back) while five synthetic tests were green. Under the
