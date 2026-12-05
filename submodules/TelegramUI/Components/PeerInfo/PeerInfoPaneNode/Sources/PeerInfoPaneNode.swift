@@ -129,6 +129,23 @@ public protocol PeerInfoPaneNode: ASDisplayNode {
     /// The tab's scrolling on CoreList's engine, if it has one (the profile page links to it: a pinned tab dragged
     /// down past its top moves the page, render-server motion plan 2). Nil: the tab keeps every drag.
     var scrollEngine: PhysicsScrollEngine? { get }
+
+    /// A tab that scrolls on its own scroll view (off the page's scroll chain) hands profile v2's page what happens at its
+    /// top, so the pinned tabs come back down in one gesture: a drag pulled down past the top, its release, a fling
+    /// running into the top. The answer to `.pull`: the page took it (the tab holds still at its top); false, the tab
+    /// bounces as before. Today's profile sets nothing. Default: none, the tab hands nothing on.
+    var topEdgeHandOff: ((PeerInfoPaneTopEdgeHandOff) -> Bool)? { get set }
+}
+
+/// What a tab hands the page at its top (`PeerInfoPaneNode.topEdgeHandOff`). Velocities are points per second toward the
+/// top (the content moving down).
+public enum PeerInfoPaneTopEdgeHandOff {
+    /// The finger is `distance` points down past the tab's top (0: back on it).
+    case pull(distance: CGFloat)
+    /// A pull let go.
+    case release(velocity: CGFloat)
+    /// A fling crossed the tab's top: the tab stopped there.
+    case fling(velocity: CGFloat)
 }
 
 public extension PeerInfoPaneNode {
@@ -152,6 +169,12 @@ public extension PeerInfoPaneNode {
         }
     }
     var externalDataUpdated: ((ContainedViewLayoutTransition) -> Void)? {
+        get {
+            return nil
+        } set(value) {
+        }
+    }
+    var topEdgeHandOff: ((PeerInfoPaneTopEdgeHandOff) -> Bool)? {
         get {
             return nil
         } set(value) {

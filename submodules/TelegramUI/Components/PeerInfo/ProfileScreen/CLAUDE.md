@@ -294,6 +294,20 @@ Plan 3's final review (fix pass, 2026-11-16):
   turning it off ends the page's drag. A page that cannot scroll (the media-only page, its holds while stories are
   selected or a tab reorders) chains nothing: the tab scrolls on its own pan. The other tabs (Members, Gifts, Links,
   GIFs, the Saved chats list, Similar channels and bots) keep every drag while pinned (the user's ruling, 2026-11-16).
+- **Gifts hands its top to the page** (the user's report, 2026-12-05: a pinned Gifts tab came back only by a drag on
+  the header). `PeerInfoPaneNode.topEdgeHandOff` (`PeerInfoPaneTopEdgeHandOff`), from the tab's own scroll view:
+  - `.pull`: a drag pulled down past the grid's top moves the page by the finger's travel past it (measured in the
+    window: the grid rides down with the page) and the grid holds at its top, no rubber band; back above that point the
+    grid scrolls again. The page takes it only at rest on the pin (`pageCanTakePaneMotion`); refused, the grid bounces.
+  - `.release`: the pull let go, at the finger's speed in the window; `.fling`: a fling crossing the top stops the grid
+    there and passes its speed. Both release the page through `pageRelease`, as a drag let go there would be.
+  - **The lock waits for the release.** Below the pin the pane container locks the tab (`isScrollingLockedAtTop`), and
+    turning its scroll view off under the finger cancels the drag, so the grid skips that while pulling and applies it
+    after (`applyDeferredScrollingLock`). This is not the gesture gate below: no recognizer is added, the grid's own
+    pan keeps the drag and moves the page by offset writes.
+  - Unpinned by a motion, the content above the tabs comes back in 0.12 s instead of the look switch's 0.3 s
+    (`applyPinnedContentAlpha`): a fast pull scrolled it in dark.
+  Only Gifts sets it; the other off-chain tabs could do the same from their scroll views.
 - **Virtualized tabs at any depth** (Groups, Saved, Polls): such a list knows its top only while its first row is
   loaded, so deep in it the chain moves the tab alone and goes on into the page once its top is declared, in the same
   drag or flight (CoreList guide, "The chain at any depth"). Groups and the chats apply the pane container's lock by

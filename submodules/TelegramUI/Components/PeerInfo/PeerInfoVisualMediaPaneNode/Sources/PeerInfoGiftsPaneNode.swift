@@ -430,11 +430,166 @@ public final class PeerInfoGiftsPaneNode: ASDisplayNode, PeerInfoPaneNode, PeerI
     }
     
     public func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        self.handOffAtTopIfNeeded(scrollView)
         self.updateScrolling(interactive: true, transition: .immediate)
     }
     
     public func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        self.handsOffFlingAtTop = false
+        self.lastDecelerationSample = nil
+        self.pullAnchorTranslation = nil
+        self.isPullingPage = false
+        self.pullRefused = false
         cancelContextGestures(view: scrollView)
+    }
+
+    /// Profile v2's page (`PeerInfoPaneNode.topEdgeHandOff`): with the tabs pinned, a drag pulled down past the grid's top
+    /// moves the page instead of stretching the grid, its release carries on in the page, and a fling that runs into the
+    /// top hands its speed on, so the profile comes back in one gesture (the user, 2026-12-05).
+    public var topEdgeHandOff: ((PeerInfoPaneTopEdgeHandOff) -> Bool)?
+    /// Below this speed toward the top (points per second) a fling stops at the top as before.
+    private static let topEdgeFlingMinimumVelocity: CGFloat = 150.0
+    /// The pan's translation where the finger reached the top, while it is down past it.
+    private var pullAnchorTranslation: CGFloat?
+    /// The page took the pull: the grid holds at its top until the finger comes back above the anchor.
+    private var isPullingPage = false
+    /// The page refused this drag's pull (editing, searching, moving): the grid stretches as before.
+    private var pullRefused = false
+    /// Our own writes of the offset while pulling re-enter `scrollViewDidScroll`.
+    private var isWritingPullOffset = false
+    /// The released fling is headed for the top (UIKit's target is the top).
+    private var handsOffFlingAtTop = false
+    /// The deceleration's previous frame, for its speed where it crosses the top.
+    private var lastDecelerationSample: (offset: CGFloat, time: CFTimeInterval)?
+
+    public func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
+        self.handsOffFlingAtTop = false
+        self.lastDecelerationSample = nil
+        self.pullAnchorTranslation = nil
+        // `velocity`: points per millisecond, offset-signed (negative: toward the top).
+        if self.isPullingPage {
+            targetContentOffset.pointee.y = 0.0
+            // The finger's own speed, in the window: the grid moved with the page, so UIKit's velocity (in the scroll
+            // view) undercounts it.
+            let fingerVelocity = scrollView.panGestureRecognizer.velocity(in: nil).y
+            // Still pulling during the call: the page's motion relayouts the tabs, and the lock must wait for the pan's end.
+            let _ = self.topEdgeHandOff?(.release(velocity: fingerVelocity))
+            self.isPullingPage = false
+            // The page's layouts may have asked for the lock while the pull held it off.
+            DispatchQueue.main.async { [weak self] in
+                self?.applyDeferredScrollingLock()
+            }
+            return
+        }
+        if self.topEdgeHandOff != nil, velocity.y < 0.0, scrollView.contentOffset.y > 0.5, targetContentOffset.pointee.y <= 0.0 {
+            // UIKit clamps the target to the top: the deceleration crosses it, and hands on there.
+            self.handsOffFlingAtTop = true
+        }
+    }
+
+    public func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        // A drag ended without a release (cancelled): the page settles from where the pull left it.
+        if self.isPullingPage {
+            self.isPullingPage = false
+            self.pullAnchorTranslation = nil
+            let _ = self.topEdgeHandOff?(.release(velocity: 0.0))
+            self.applyDeferredScrollingLock()
+        }
+    }
+
+    private func applyDeferredScrollingLock() {
+        guard !self.isPullingPage, let params = self.currentParams, params.isScrollingLockedAtTop else {
+            return
+        }
+        self.scrollNode.view.contentOffset = .zero
+        self.scrollNode.view.isScrollEnabled = false
+    }
+
+    private func handOffAtTopIfNeeded(_ scrollView: UIScrollView) {
+        if self.isWritingPullOffset {
+            return
+        }
+        guard let handOff = self.topEdgeHandOff else {
+            self.lastDecelerationSample = nil
+            return
+        }
+        if scrollView.isTracking {
+            self.lastDecelerationSample = nil
+            self.pullIfNeeded(scrollView, handOff: handOff)
+            return
+        }
+        guard self.handsOffFlingAtTop, scrollView.isDecelerating else {
+            self.lastDecelerationSample = nil
+            return
+        }
+        let offset = scrollView.contentOffset.y
+        let time = CACurrentMediaTime()
+        let previous = self.lastDecelerationSample
+        self.lastDecelerationSample = (offset, time)
+        guard offset < 0.0, let previous, previous.offset >= 0.0 else {
+            return
+        }
+        self.handsOffFlingAtTop = false
+        self.lastDecelerationSample = nil
+        let elapsed = time - previous.time
+        // The speed over the frame that crossed the top: the grid stops on it (no bounce) and the page goes on.
+        let speed = elapsed > 0.001 ? (previous.offset - offset) / CGFloat(elapsed) : 0.0
+        self.writePullOffset(scrollView)
+        guard speed >= PeerInfoGiftsPaneNode.topEdgeFlingMinimumVelocity else {
+            return
+        }
+        // After this scroll callback: the page's motion relayouts the tabs, which locks this scroll view at its top.
+        DispatchQueue.main.async {
+            let _ = handOff(.fling(velocity: speed))
+        }
+    }
+
+    /// The finger down past the top moves the page by as much (no rubber band); back above where it reached the top, the
+    /// grid scrolls again.
+    private func pullIfNeeded(_ scrollView: UIScrollView, handOff: (PeerInfoPaneTopEdgeHandOff) -> Bool) {
+        if self.pullRefused {
+            return
+        }
+        // In the window's coordinates: the grid moves down with the page it pulls, which the finger's travel in its own
+        // coordinates would subtract (the page would follow at half the finger's speed).
+        let translation = scrollView.panGestureRecognizer.translation(in: nil).y
+        if self.pullAnchorTranslation == nil {
+            let offset = scrollView.contentOffset.y
+            guard offset < 0.0 else {
+                return
+            }
+            // Where the finger was as the top was reached: the stretch so far is about the finger's travel past it.
+            self.pullAnchorTranslation = translation + offset
+        }
+        guard let anchor = self.pullAnchorTranslation else {
+            return
+        }
+        let distance = max(0.0, translation - anchor)
+        // Set before the call: the page's layout inside it locks the tabs below the pin, and the lock must not turn this
+        // scroll view off under the finger (that cancels the drag).
+        self.isPullingPage = self.isPullingPage || distance > 0.0
+        if handOff(.pull(distance: distance)) {
+            self.isPullingPage = distance > 0.0
+            if distance > 0.0 || scrollView.contentOffset.y < 0.0 {
+                self.writePullOffset(scrollView)
+            }
+            if distance <= 0.0 {
+                self.pullAnchorTranslation = nil
+            }
+        } else {
+            self.pullRefused = true
+            self.isPullingPage = false
+            self.pullAnchorTranslation = nil
+        }
+    }
+
+    private func writePullOffset(_ scrollView: UIScrollView) {
+        guard scrollView.contentOffset.y != 0.0 else {
+            return
+        }
+        self.isWritingPullOffset = true
+        scrollView.contentOffset = CGPoint(x: scrollView.contentOffset.x, y: 0.0)
+        self.isWritingPullOffset = false
     }
     
     private func displayUnpinScreen(gift: ProfileGiftsContext.State.StarGift, completion: (() -> Void)? = nil) {
@@ -1688,9 +1843,15 @@ public final class PeerInfoGiftsPaneNode: ASDisplayNode, PeerInfoPaneNode, PeerI
         transition.updateFrame(view: self.giftsListView, frame: CGRect(origin: CGPoint(), size: CGSize(width: size.width, height: max(size.height, contentHeight))))
         
         if isScrollingLockedAtTop {
+            self.isWritingPullOffset = true
             self.scrollNode.view.contentOffset = .zero
+            self.isWritingPullOffset = false
         }
-        self.scrollNode.view.isScrollEnabled = !isScrollingLockedAtTop
+        // While a pull moves the page, the lock waits for the release (`applyDeferredScrollingLock`): turning the scroll
+        // view off under the finger would cancel the drag.
+        if !self.isPullingPage {
+            self.scrollNode.view.isScrollEnabled = !isScrollingLockedAtTop
+        }
 
         self.updateScrolling(transition: ComponentTransition(transition))
 

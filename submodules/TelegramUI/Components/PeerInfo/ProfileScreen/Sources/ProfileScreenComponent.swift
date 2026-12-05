@@ -4766,6 +4766,12 @@ final class ProfileScreenComponent: Component {
         /// during the fade does not cut it.
         private func applyPinnedContentAlpha(transition: ComponentTransition) {
             let alpha: CGFloat = self.areTabsPinned ? 0.0 : 1.0
+            var transition = transition
+            if !self.areTabsPinned, transition.animation.isImmediate == false, self.pageScroller.isMoving || self.pageScroller.isDragging || self.paneTopEdgePullBase != nil {
+                // Unpinned by a motion (a fling or a pull out of a tab): the content comes into view at once, so over the
+                // look switch's 0.3 s it scrolled in dark (the user's report, 2026-12-05).
+                transition = ComponentTransition(animation: .curve(duration: 0.12, curve: .easeInOut))
+            }
             var views: [UIView] = [self.buttonsView, self.infoCardView, self.sectionStackView]
             views.append(contentsOf: Array(self.leadingCardViews.values) as [UIView])
             if let personalChannelCardView = self.personalChannelCardView {
@@ -4862,12 +4868,83 @@ final class ProfileScreenComponent: Component {
         private var paneScrollLink: ScrollFlightLink?
 
         private func updatePaneScrollLink() {
+            if let pane = self.paneContainer?.currentPane?.node, pane.topEdgeHandOff == nil {
+                pane.topEdgeHandOff = { [weak self] handOff in
+                    return self?.paneTopEdgeHandOff(handOff) ?? false
+                }
+            }
             let paneEngine = self.paneContainer?.currentPane?.node.scrollEngine
             if paneEngine !== self.paneScrollLink?.trailer {
                 self.paneScrollLink?.invalidate()
                 self.paneScrollLink = paneEngine.map { ScrollFlightLink(leader: self.pageScroller.engine, trailer: $0) }
             }
             self.paneScrollLink?.boundary = self.pinnedOffset()
+        }
+
+        /// The page offset a tab's pull started from (the pin), while the finger moves the page from the tab's top.
+        private var paneTopEdgePullBase: CGFloat?
+
+        /// A pinned tab off the scroll chain (Gifts) at its top (`PeerInfoPaneTopEdgeHandOff`): its pull moves the page
+        /// with the finger, its release and a fling into its top carry on from the page, released as a drag let go there
+        /// would be (`pageRelease`, so it snaps as any release does). Before, such a tab stretched and bounced, and the page
+        /// came back only by a drag on its header (the user's report, 2026-12-05).
+        private func paneTopEdgeHandOff(_ handOff: PeerInfoPaneTopEdgeHandOff) -> Bool {
+            switch handOff {
+            case let .pull(distance):
+                if self.paneTopEdgePullBase == nil {
+                    guard distance > 0.0, self.pageCanTakePaneMotion(), let pinnedOffset = self.pinnedOffset() else {
+                        return false
+                    }
+                    self.paneTopEdgePullBase = pinnedOffset
+                }
+                guard let base = self.paneTopEdgePullBase else {
+                    return false
+                }
+                self.pageScroller.setOffset(max(0.0, base - distance))
+                if distance <= 0.0 {
+                    self.paneTopEdgePullBase = nil
+                }
+                return true
+            case let .release(velocity):
+                guard self.paneTopEdgePullBase != nil else {
+                    return false
+                }
+                self.paneTopEdgePullBase = nil
+                self.releasePage(at: self.pageScroller.offset, velocity: -velocity)
+                return true
+            case let .fling(velocity):
+                guard self.paneTopEdgePullBase == nil, self.pageCanTakePaneMotion(), let pinnedOffset = self.pinnedOffset() else {
+                    return false
+                }
+                self.releasePage(at: pinnedOffset, velocity: -velocity)
+                return true
+            }
+        }
+
+        /// The page at rest on the pin, free to scroll.
+        private func pageCanTakePaneMotion() -> Bool {
+            guard !self.isEditing, !self.pageCoreIsSearching, self.pageScroller.isScrollEnabled, !self.pageScroller.isDragging, !self.pageScroller.isMoving, let pinnedOffset = self.pinnedOffset() else {
+                return false
+            }
+            return abs(self.pageScroller.offset - pinnedOffset) < 1.0
+        }
+
+        /// The page released from `offset` at `velocity` (offset-signed, points per second) by its release rule.
+        private func releasePage(at offset: CGFloat, velocity: CGFloat) {
+            // UIKit's normal deceleration (0.998 per ms) travels v × 0.998 / 0.002 ms, v in points per millisecond; the top
+            // stops it.
+            let projectedRest = max(0.0, offset + velocity / 1000.0 * 499.0)
+            let release = self.core.pageRelease(ScrollReleaseState(offset: offset, velocity: velocity, projectedRest: projectedRest, dragVelocity: velocity))
+            switch release {
+            case .automatic:
+                if abs(velocity) > 1.0 {
+                    self.pageScroller.play(.deceleration(velocity: velocity))
+                }
+            case let .motion(motion):
+                self.pageScroller.play(motion)
+            case .stop, .hostOwned:
+                break
+            }
         }
 
         /// `arrivalVelocity`: the ended flight's speed at the pin's stopping edge (points per second), the exact one a tab
