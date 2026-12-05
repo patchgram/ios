@@ -1803,7 +1803,7 @@ public final class ChatEmptyNode: ASDisplayNode {
                     let context = self.context
                     var replaceImpl: ((ViewController) -> Void)?
                     var dismissImpl: (() -> Void)?
-                    let controller = PremiumLimitsListScreen(context: context, subject: .business, source: .other, order: [.business], buttonText: strings.Chat_EmptyStateIntroFooterPremiumActionButton, isPremium: false, forceDark: false)
+                    let controller = makePremiumLimitsListScreen(context: context, subject: .business, source: .other, order: [.business], buttonText: strings.Chat_EmptyStateIntroFooterPremiumActionButton, isPremium: false, forceDark: false)
                     controller.action = {
                         if isPremium {
                             dismissImpl?()

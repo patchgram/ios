@@ -4384,7 +4384,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         
         switch mappedSubject {
         case .stories, .business, .doubleLimits:
-            let controller = PremiumLimitsListScreen(context: context, subject: mappedSubject, source: .other, order: [mappedSubject.perk], buttonText: buttonText, isPremium: false, forceDark: forceDark)
+            let controller = makePremiumLimitsListScreen(context: context, subject: mappedSubject, source: .other, order: [mappedSubject.perk], buttonText: buttonText, isPremium: false, forceDark: forceDark)
             controller.action = action
             if let dismissed {
                 controller.disposed = dismissed

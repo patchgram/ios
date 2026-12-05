@@ -547,7 +547,7 @@ private final class PremiumGiftScreenContentComponent: CombinedComponent {
                         
                         let buttonText = strings.Common_OK
                         var dismissImpl: (() -> Void)?
-                        let controller = PremiumLimitsListScreen(context: accountContext, subject: demoSubject, source: .gift(state?.price), order: state?.configuration.perks, buttonText: buttonText, isPremium: false)
+                        let controller = makePremiumLimitsListScreen(context: accountContext, subject: demoSubject, source: .gift(state?.price), order: state?.configuration.perks, buttonText: buttonText, isPremium: false)
                         controller.action = { [weak state] in
                             dismissImpl?()
                             if let state, let _ = state.price, !state.isCompleted && !PatchgramRuntime.disableTelegramPurchases {

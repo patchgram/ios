@@ -13,6 +13,7 @@ import MultilineTextComponent
 import BundleIconComponent
 import ButtonComponent
 import GlassBarButtonComponent
+import PatchgramDesignCore
 
 private let premiumLimitsGradientColors: [UIColor] = [
     UIColor(rgb: 0x0077ff),
@@ -1226,7 +1227,7 @@ private struct PremiumLimitsFooterComponent: CombinedComponent {
     }
 }
 
-public class PremiumLimitsListScreen: ViewControllerComponentContainer {
+public class PremiumLimitsListScreen: ViewControllerComponentContainer, PremiumLimitsListScreenController {
     public var action: () -> Void = {}
     public var disposed: () -> Void = {}
     private var isDismissing = false
@@ -1269,5 +1270,20 @@ public class PremiumLimitsListScreen: ViewControllerComponentContainer {
 
     private func completeDismiss(completion: (() -> Void)?) {
         super.dismiss(animated: false, completion: completion)
+    }
+}
+
+/// What callers set on the "What's included" sheet, whichever design draws it.
+public protocol PremiumLimitsListScreenController: ViewController {
+    var action: () -> Void { get set }
+    var disposed: () -> Void { get set }
+}
+
+/// The "What's included" sheet: Telegram 12.0's under Old Design (`Legacy12/`), 13.5's otherwise.
+public func makePremiumLimitsListScreen(context: AccountContext, subject: PremiumDemoScreen.Subject, source: PremiumDemoScreen.Source, order: [PremiumPerk]?, buttonText: String, isPremium: Bool, forceDark: Bool = false) -> PremiumLimitsListScreenController {
+    if PatchgramDesign.isLegacyDesignEnabled {
+        return PatchgramLegacyPremiumLimitsListScreen(context: context, subject: subject, source: source, order: order, buttonText: buttonText, isPremium: isPremium, forceDark: forceDark)
+    } else {
+        return PremiumLimitsListScreen(context: context, subject: subject, source: source, order: order, buttonText: buttonText, isPremium: isPremium, forceDark: forceDark)
     }
 }

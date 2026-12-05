@@ -601,6 +601,16 @@ delivering it, so it only observes and costs one `Bool` read per event when off.
 keyboard window's in-process overlays too. The system keyboard's keys are touched in another process, so they show
 nothing, and an indicator in the main window stays under the keyboard.
 
+## Old Design: Premium "What's included"
+
+Upstream 13.x rewrote the Premium demo pager (`PremiumLimitsListScreen`) and its list pages (limits, stories,
+Business) on `ResizableSheetComponent`. Under Old Design the pager is Telegram 12.0's, ported whole into
+`submodules/PremiumUI/Sources/Legacy12/` with its types renamed (`PatchgramLegacyPremiumLimitsListScreen`,
+`LegacyLimitsPageComponent`, …). Callers build it through `makePremiumLimitsListScreen(...)`, which picks the design
+and returns a `PremiumLimitsListScreenController` (`action`, `disposed`); never call either class directly. Perks and
+limits added after 12.0 (copy protection, AI tools, rich text, the message length limit) are added to the 12.0 pages
+as 13.5 draws them, so a new perk needs adding in both places.
+
 ## Patchgram gift manager
 
 Your own profile's Gifts tab carries **two** header icons: the bulk gift manager
