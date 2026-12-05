@@ -26,6 +26,14 @@ final class PhysicsPanGestureRecognizer: UIPanGestureRecognizer {
     /// A touch went down and its lift has not been reported yet.
     private var touchIsDown = false
 
+    /// Fingers currently on the recognizer. The engine's touch-down and touch-up describe the FIRST finger landing and
+    /// the LAST one lifting: a second finger joining a drag, or one of two lifting while the other keeps dragging, is
+    /// neither. Reporting each finger made a two-finger drag look like a fresh tap to the engine (`noteTouchDown`
+    /// clears `sawDrag`), so the next lift of either finger resumed the edge bounce in the middle of the drag, and the
+    /// bounce's driver and the still-moving drag wrote the offset in turn: a two-finger scroll at an edge jerked back
+    /// and forth.
+    private var activeTouchCount = 0
+
     /// When this returns `true`, the recognizer recognizes immediately on touch-down (no ~10px
     /// hysteresis) — the scroll view/engine sets it while content is MOVING, so a finger landing on
     /// moving content grabs the scroll at once (UIScrollView's no-deadzone behaviour). The forced
@@ -47,6 +55,7 @@ final class PhysicsPanGestureRecognizer: UIPanGestureRecognizer {
     override func reset() {
         super.reset()
         isIndirectScroll = true                // next gesture is indirect until a touch proves otherwise
+        activeTouchCount = 0
         // A pan that failed (another recognizer won the touch: a row's swipe, a pager, swipe to reply) receives no
         // `touchesEnded`, so the engine would never hear the finger lift and content it caught overscrolled at
         // touch-down would stay off its edge. The reset is the failed pan's last notice of the touch: report the lift.
@@ -58,7 +67,9 @@ final class PhysicsPanGestureRecognizer: UIPanGestureRecognizer {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesBegan(touches, with: event)
         isIndirectScroll = false               // a real touch landed → this is a direct (finger) gesture
-        noteTouchDown(timestamp: event.timestamp)
+        guard noteTouchesBegan(count: touches.count, timestamp: event.timestamp) else {
+            return                             // a finger joining one already down: not a new touch-down
+        }
         // Grab moving content the instant the finger lands (no hysteresis). Evaluated AFTER onTouchDown
         // so onTouchDown must not have already stopped the motion — the engine no longer catches there.
         if shouldBeginImmediately?() == true { state = .began }
@@ -66,12 +77,30 @@ final class PhysicsPanGestureRecognizer: UIPanGestureRecognizer {
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesEnded(touches, with: event)
-        noteTouchUp()
+        noteTouchesLifted(count: touches.count)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesCancelled(touches, with: event)
-        noteTouchUp()
+        noteTouchesLifted(count: touches.count)
+    }
+
+    /// `count` fingers landed. Reports the touch-down only for the first of them; returns whether it did.
+    @discardableResult
+    func noteTouchesBegan(count: Int, timestamp: TimeInterval) -> Bool {
+        let wasDown = activeTouchCount > 0
+        activeTouchCount += count
+        guard !wasDown else { return false }
+        noteTouchDown(timestamp: timestamp)
+        return true
+    }
+
+    /// `count` fingers lifted. Reports the touch-up only once the last one has.
+    func noteTouchesLifted(count: Int) {
+        activeTouchCount = max(0, activeTouchCount - count)
+        if activeTouchCount == 0, touchIsDown {
+            noteTouchUp()
+        }
     }
 
     /// Touch delivery, separate from the touch handlers so tests can drive it (they cannot make a `UITouch`).

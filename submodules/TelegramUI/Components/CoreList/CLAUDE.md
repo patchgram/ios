@@ -951,6 +951,10 @@ clock); `TestScrollEngine` has no render server.
     that call `noteTouchDown` alone skip this order; drive both.
   - **A pan that FAILS reports the lift from `reset()`**: `PhysicsPanGestureRecognizer` reports it once (`PhysicsPanTouchUpTests`), or content caught
     overscrolled stays off its edge.
+  - **Touch-down and touch-up are the FIRST finger landing and the LAST one lifting**, never each finger
+    (`PhysicsPanGestureRecognizer.activeTouchCount`). Per finger, a second finger joining a drag cleared `sawDrag`
+    (`noteTouchDown`), so either finger lifting resumed the edge bounce in the middle of the drag and the bounce and the
+    drag wrote the offset in turn: a two-finger scroll at the chat's edge jerked back and forth. `PhysicsPanTouchUpTests`.
   - **`delaysTouchesEnded` must stay `false`** (the recognizer default is `true`; match
     `UIScrollView.panGestureRecognizer`; asserted in `PhysicsScrollEngineTests`), or `UIControl`s in rows
     (inline bot keyboards) never see touch-up.
