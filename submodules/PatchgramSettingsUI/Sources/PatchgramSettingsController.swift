@@ -7574,6 +7574,7 @@ private final class PatchgramSettingsPageArguments {
     let openProfiles: () -> Void
     let updateMenuLanguageAutomatic: (Bool) -> Void
     let updateLowercaseInterface: (Bool) -> Void
+    var updateShowTouches: (Bool) -> Void = { _ in }
     let presentLanguagePicker: (PatchgramMenuLanguage) -> Void
     let presentProxyModePicker: (PatchgramProxyMode) -> Void
     let updateWsProxyPreferCloudflare: (Bool) -> Void
@@ -7624,6 +7625,7 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
     case languageAutomatic(Bool)
     case language(PatchgramMenuLanguage)
     case lowercaseInterface(Bool)
+    case showTouches(Bool)
     case languageFooter
     case proxyHeader
     case proxyMode(PatchgramProxyMode)
@@ -7641,7 +7643,7 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
         switch self {
         case .profiles, .profilesFooter:
             return PatchgramSettingsPageSection.profiles.rawValue
-        case .languageAutomatic, .language, .lowercaseInterface, .languageFooter:
+        case .languageAutomatic, .language, .lowercaseInterface, .showTouches, .languageFooter:
             return PatchgramSettingsPageSection.language.rawValue
         case .proxyHeader, .proxyMode, .wsProxyPreferCloudflare, .wsProxyFooter:
             return PatchgramSettingsPageSection.proxy.rawValue
@@ -7690,6 +7692,8 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             return 14
         case .openOriginalDebug:
             return 13
+        case .showTouches:
+            return 17
         }
     }
 
@@ -7699,6 +7703,8 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             return 2
         case .lowercaseInterface:
             return 3
+        case .showTouches:
+            return 4
         default:
             return self.stableId >= 4 ? self.stableId + 1 : self.stableId
         }
@@ -7727,6 +7733,10 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
         case let .lowercaseInterface(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: patchgramLocalized("Lowercase mode"), value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateLowercaseInterface(value)
+            })
+        case let .showTouches(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: patchgramLocalized("Show touches"), value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.updateShowTouches(value)
             })
         case .languageFooter:
             return ItemListTextItem(presentationData: presentationData, text: .plain(patchgramLocalized("Patchgram menus follow the language of the app: Russian, or anything based on it, gets the Russian menu. Turn this off to choose the menu language yourself.")), sectionId: self.section)
@@ -7877,6 +7887,16 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
         pushControllerImpl?(patchgramCrashLogsController(context: context))
     }
 
+    // Kept on this device only: deliberately not a settings-profile field, so it never reaches the backend.
+    arguments.updateShowTouches = { value in
+        PatchgramTouchIndicators.isEnabled = value
+        let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { settings in
+            var settings = settings
+            settings.showTouches = value
+            return settings
+        }).start()
+    }
+
     arguments.refreshBadges = {
         context.resetPatchgramVerificationBadgeCache()
     }
@@ -7904,6 +7924,7 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
         }
         entries.append(.languageFooter)
         entries.append(.lowercaseInterface(settings.lowercaseInterface))
+        entries.append(.showTouches(settings.showTouches))
         entries.append(.proxyHeader)
         entries.append(.proxyMode(settings.proxyMode))
         if settings.proxyMode == .webSocket {
@@ -8377,6 +8398,7 @@ extension PatchgramSettingsPageEntry: PatchgramDeepLinkEntry {
         case .languageAutomatic: return "languageAutomatic"
         case .language: return "language"
         case .lowercaseInterface: return "lowercaseInterface"
+        case .showTouches: return "showTouches"
         case .languageFooter: return "languageFooter"
         case .proxyHeader: return "proxyHeader"
         case .proxyMode: return "proxyMode"

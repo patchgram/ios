@@ -60,6 +60,12 @@ public struct PatchgramSettings: Codable, Equatable {
     /// Start every line of the interface with a small letter. Message text is untouched — it is
     /// what somebody wrote, not something the app says.
     public var lowercaseInterface: Bool = false
+    /// Settings ▸ Show touches: draw a circle under every finger (with a short trail while it
+    /// moves), so a screen recording shows what was pressed. Off by default.
+    ///
+    /// Deliberately absent from `PatchgramSettingsProfile.fields`: it is a recording aid for this
+    /// device, never saved to the backend or carried in a shared configuration.
+    public var showTouches: Bool = false
     /// The ceiling on what Extended essentials keeps, in megabytes. Zero is no ceiling, which is the
     /// default — the saved material only grows by being sent something, so a fresh install has no
     /// reason to start trimming.
@@ -858,6 +864,7 @@ public struct PatchgramSettings: Codable, Equatable {
         self.otherProfileHideIdOnCapture = try container.decodeIfPresent(Bool.self, forKey: "otherProfileHideIdOnCapture") ?? false
         self.otherProfileHideUsernamesOnCapture = try container.decodeIfPresent(Bool.self, forKey: "otherProfileHideUsernamesOnCapture") ?? false
         self.lowercaseInterface = try container.decodeIfPresent(Bool.self, forKey: "lowercaseInterface") ?? false
+        self.showTouches = try container.decodeIfPresent(Bool.self, forKey: "showTouches") ?? false
         // Patchgram: the key was `spyCache…` before the Extended Essentials rename. Reading the old
         // spelling as a fallback is what keeps an upgrading install's settings; a new install has
         // neither key and takes the default.
@@ -1225,6 +1232,7 @@ public struct PatchgramSettings: Codable, Equatable {
         try container.encode(self.otherProfileHideIdOnCapture, forKey: "otherProfileHideIdOnCapture")
         try container.encode(self.otherProfileHideUsernamesOnCapture, forKey: "otherProfileHideUsernamesOnCapture")
         try container.encode(self.lowercaseInterface, forKey: "lowercaseInterface")
+        try container.encode(self.showTouches, forKey: "showTouches")
         try container.encode(self.extendedCacheLimitMegabytes, forKey: "extendedCacheLimitMegabytes")
         try container.encode(self.extendedCacheAutoRemovePrivateHours, forKey: "extendedCacheAutoRemovePrivateHours")
         try container.encode(self.extendedCacheAutoRemoveGroupHours, forKey: "extendedCacheAutoRemoveGroupHours")
@@ -1519,6 +1527,7 @@ public struct PatchgramSettings: Codable, Equatable {
             && lhs.otherProfileHideIdOnCapture == rhs.otherProfileHideIdOnCapture
             && lhs.otherProfileHideUsernamesOnCapture == rhs.otherProfileHideUsernamesOnCapture
             && lhs.lowercaseInterface == rhs.lowercaseInterface
+            && lhs.showTouches == rhs.showTouches
             && lhs.extendedCacheLimitMegabytes == rhs.extendedCacheLimitMegabytes
             && lhs.extendedCacheAutoRemovePrivateHours == rhs.extendedCacheAutoRemovePrivateHours
             && lhs.extendedCacheAutoRemoveGroupHours == rhs.extendedCacheAutoRemoveGroupHours

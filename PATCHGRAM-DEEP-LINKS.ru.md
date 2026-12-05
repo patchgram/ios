@@ -388,3 +388,4 @@
 | `pg://settings/profiles` | Профили | — |
 | `pg://settings/proxy` | Прокси | — |
 | `pg://settings/reset-badge-cache-and-refresh` | Сбросить кэш бейджей и обновить | — |
+| `pg://settings/show-touches` | Показывать касания | — |

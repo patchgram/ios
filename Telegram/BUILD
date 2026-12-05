@@ -406,6 +406,7 @@ swift_library(
     ],
     deps = [
         "//submodules/TelegramUI:TelegramUI",
+        "//submodules/Display:Display",
         "//third-party/boringssl:crypto",
     ],
 )

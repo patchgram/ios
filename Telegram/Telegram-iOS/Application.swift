@@ -1,8 +1,11 @@
 import UIKit
+import Display
 
 @objc(Application) class Application: UIApplication {
     override func sendEvent(_ event: UIEvent) {
         super.sendEvent(event)
+        // After delivery, so "Show touches" only observes: it never takes or delays a touch.
+        PatchgramTouchIndicators.handle(event)
     }
 }
 

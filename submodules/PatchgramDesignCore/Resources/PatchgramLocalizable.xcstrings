@@ -9047,6 +9047,16 @@
         }
       }
     },
+    "Show touches": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать касания"
+          }
+        }
+      }
+    },
     "Size": {
       "localizations": {
         "ru": {

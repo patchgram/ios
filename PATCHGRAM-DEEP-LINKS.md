@@ -388,3 +388,4 @@
 | `pg://settings/profiles` | Profiles | — |
 | `pg://settings/proxy` | Proxy | — |
 | `pg://settings/reset-badge-cache-and-refresh` | Reset badge cache and refresh | — |
+| `pg://settings/show-touches` | Show touches | — |

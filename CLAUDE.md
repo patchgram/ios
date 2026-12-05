@@ -590,6 +590,17 @@ and X, "Download from other sites" (`linkDownloadOtherSites`, off by default) an
 - A TikTok photo post (pictures plus its sound) goes out as one rich message: a slideshow, the sound as an audio
   block, then the description and buttons; past 20 pictures it falls back to albums.
 
+## Patchgram show touches
+
+Patchgram → Settings → "Show touches" (`PatchgramSettings.showTouches`, off by default, `pg://settings/show-touches`)
+draws a circle under every finger with a short fading trail, for screen recordings of bug reports. It is stored on
+the device only: **not a profile field**, so it never reaches the backend. `Display/Source/PatchgramTouchIndicators.swift`
+draws it; the app's `UIApplication.sendEvent` override (`Telegram-iOS/Application.swift`) hands it every event after
+delivering it, so it only observes and costs one `Bool` read per event when off. Indicators are plain `CALayer`s in a
+`zPosition`-topmost container of the touch's own window (layers are invisible to hit testing), which covers the
+keyboard window's in-process overlays too. The system keyboard's keys are touched in another process, so they show
+nothing, and an indicator in the main window stays under the keyboard.
+
 ## Patchgram gift manager
 
 Your own profile's Gifts tab carries **two** header icons: the bulk gift manager

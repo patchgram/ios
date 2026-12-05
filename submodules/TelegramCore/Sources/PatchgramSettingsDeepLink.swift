@@ -246,6 +246,7 @@ public struct PatchgramSettingsDeepLink: Equatable {
         "settings/profiles": .init(page: "settings", entry: "profiles", requiresPremium: false),
         "settings/match-app-language": .init(page: "settings", entry: "languageAutomatic", requiresPremium: false),
         "settings/lowercase-mode": .init(page: "settings", entry: "lowercaseInterface", requiresPremium: false),
+        "settings/show-touches": .init(page: "settings", entry: "showTouches", requiresPremium: false),
         "settings/language": .init(page: "settings", entry: "language", requiresPremium: false),
         "settings/proxy": .init(page: "settings", entry: "proxyMode", requiresPremium: false),
         "settings/prefer-cloudflare-domains": .init(page: "settings", entry: "wsProxyPreferCloudflare", requiresPremium: false),

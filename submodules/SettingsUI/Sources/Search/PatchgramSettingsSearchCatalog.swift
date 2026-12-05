@@ -294,4 +294,5 @@ let patchgramSettingsSearchEntries: [PatchgramSettingsSearchEntry] = [
     PatchgramSettingsSearchEntry(path: "settings/profiles", title: "Profiles", parents: ["Settings"], icon: "PatchgramMenuSettings"),
     PatchgramSettingsSearchEntry(path: "settings/proxy", title: "Proxy", parents: ["Settings"], icon: "PatchgramMenuSettings"),
     PatchgramSettingsSearchEntry(path: "settings/reset-badge-cache-and-refresh", title: "Reset badge cache and refresh", parents: ["Settings"], icon: "PatchgramMenuSettings"),
+    PatchgramSettingsSearchEntry(path: "settings/show-touches", title: "Show touches", parents: ["Settings"], icon: "PatchgramMenuSettings"),
 ]

@@ -827,6 +827,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             PatchgramRuntime.otherProfileHideUsernamesOnCapture = settings.otherProfileHideUsernamesOnCapture
             PatchgramRuntime.lowercaseInterface = settings.lowercaseInterface
             patchgramSetLowercaseInterface(settings.lowercaseInterface)
+            PatchgramTouchIndicators.isEnabled = settings.showTouches
             PatchgramRuntime.extendedCacheLimitMegabytes = settings.extendedCacheLimitMegabytes
             PatchgramRuntime.extendedCacheAutoRemovePrivateHours = settings.extendedCacheAutoRemovePrivateHours
             PatchgramRuntime.extendedCacheAutoRemoveGroupHours = settings.extendedCacheAutoRemoveGroupHours
