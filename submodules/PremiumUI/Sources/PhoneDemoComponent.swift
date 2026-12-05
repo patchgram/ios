@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import AVFoundation
 import SceneKit
 import Display
 import AsyncDisplayKit
@@ -118,6 +119,15 @@ private final class PhoneView: UIView {
     let shimmerStarView: UIImageView
     
     fileprivate var videoNode: UniversalVideoNode?
+    private var scaledVideoView: PhoneDemoScaledVideoView?
+    /// The phone's on-screen scale (PhoneDemoComponent scales the whole phone to the page width).
+    var displayScale: CGFloat = 1.0 {
+        didSet {
+            if self.displayScale != oldValue {
+                self.setNeedsLayout()
+            }
+        }
+    }
     
     var playbackStatus: Signal<MediaPlayerStatus?, NoError> {
         return self.playbackStatusPromise.get()
@@ -210,10 +220,22 @@ private final class PhoneView: UIView {
     
     private var position: PhoneDemoComponent.Position = .top
     
-    func setup(context: AccountContext, videoFile: TelegramMediaFile?, position: PhoneDemoComponent.Position) {
+    func setup(context: AccountContext, videoFile: TelegramMediaFile?, position: PhoneDemoComponent.Position, videoRendering: PhoneDemoComponent.VideoRendering) {
         self.position = position
         
-        guard self.videoNode == nil, let file = videoFile else {
+        guard self.videoNode == nil, self.scaledVideoView == nil, let file = videoFile else {
+            return
+        }
+        
+        if case .decodedAtDisplaySize = videoRendering {
+            self.contentContainerView.backgroundColor = .clear
+            let scaledVideoView = PhoneDemoScaledVideoView(context: context, file: file)
+            scaledVideoView.readyUpdated = { [weak self] in
+                self?.updatePlaybackStatus()
+            }
+            self.scaledVideoView = scaledVideoView
+            self.contentContainerView.insertSubview(scaledVideoView, at: 0)
+            self.setNeedsLayout()
             return
         }
         
@@ -271,7 +293,9 @@ private final class PhoneView: UIView {
     
     private func updatePlaybackStatus() {
         var isDisplayingProgress = false
-        if let playbackStatus = self.playbackStatusValue {
+        if let scaledVideoView = self.scaledVideoView {
+            isDisplayingProgress = !scaledVideoView.isReady
+        } else if let playbackStatus = self.playbackStatusValue {
             if case .buffering = playbackStatus.status {
                 isDisplayingProgress = true
             } else if playbackStatus.status == .playing {
@@ -294,6 +318,9 @@ private final class PhoneView: UIView {
     
     private var isPlaying = false
     func play() {
+        if let scaledVideoView = self.scaledVideoView {
+            scaledVideoView.play()
+        }
         if let videoNode = self.videoNode, !self.isPlaying {
             self.isPlaying = true
             videoNode.play()
@@ -301,6 +328,9 @@ private final class PhoneView: UIView {
     }
     
     func reset() {
+        if let scaledVideoView = self.scaledVideoView {
+            scaledVideoView.stop()
+        }
         if let videoNode = self.videoNode {
             self.isPlaying = false
             videoNode.pause()
@@ -326,6 +356,11 @@ private final class PhoneView: UIView {
             if let videoNode = self.videoNode {
                 videoNode.view.frame = CGRect(origin: CGPoint(x: 0.0, y: self.position == .top ? 0.0 : self.contentContainerView.frame.height - videoSize.height), size: videoSize)
                 videoNode.updateLayout(size: videoSize, transition: .immediate)
+            }
+            if let scaledVideoView = self.scaledVideoView {
+                scaledVideoView.frame = CGRect(origin: CGPoint(x: 0.0, y: self.position == .top ? 0.0 : self.contentContainerView.frame.height - videoSize.height), size: videoSize)
+                let pixelScale = self.displayScale * UIScreen.main.scale
+                scaledVideoView.updateDisplayPixelSize(CGSize(width: videoSize.width * pixelScale, height: videoSize.height * pixelScale))
             }
             
             self.backShimmerView.frame = phoneBounds.insetBy(dx: -12.0, dy: -12.0)
@@ -380,24 +415,36 @@ public final class PhoneDemoComponent: Component {
         case island
     }
     
+    /// How the video is decoded. `.standard` plays it through the app's media player at the file's own size, as
+    /// the Premium demos (made for this frame) do. `.decodedAtDisplaySize` has the system decoder hand over frames
+    /// at the size the phone shows them, at the file's own frame rate: for full-resolution screen recordings,
+    /// whose full-size frames (5.6 MB each at 1284x2778) the player would otherwise queue a dozen of.
+    public enum VideoRendering: Equatable {
+        case standard
+        case decodedAtDisplaySize
+    }
+    
     let context: AccountContext
     let position: Position
     let model: Model
     let videoFile: TelegramMediaFile?
     let decoration: BackgroundDecoration
+    let videoRendering: VideoRendering
     
     public init(
         context: AccountContext,
         position: PhoneDemoComponent.Position,
         model: Model = .notch,
         videoFile: TelegramMediaFile?,
-        decoration: BackgroundDecoration = .none
+        decoration: BackgroundDecoration = .none,
+        videoRendering: VideoRendering = .standard
     ) {
         self.context = context
         self.position = position
         self.model = model
         self.videoFile = videoFile
         self.decoration = decoration
+        self.videoRendering = videoRendering
     }
     
     public static func ==(lhs: PhoneDemoComponent, rhs: PhoneDemoComponent) -> Bool {
@@ -414,6 +461,9 @@ public final class PhoneDemoComponent: Component {
             return false
         }
         if lhs.decoration != rhs.decoration {
+            return false
+        }
+        if lhs.videoRendering != rhs.videoRendering {
             return false
         }
         return true
@@ -567,12 +617,13 @@ public final class PhoneDemoComponent: Component {
                     }
             }
         
-            self.phoneView.setup(context: component.context, videoFile: component.videoFile, position: component.position)
+            self.phoneView.setup(context: component.context, videoFile: component.videoFile, position: component.position, videoRendering: component.videoRendering)
         
             var mappedPosition = environment[DemoPageEnvironment.self].position
             mappedPosition *= abs(mappedPosition)
             
             let scale: CGFloat = availableSize.width / 390.0
+            self.phoneView.displayScale = scale
             
             let phoneX = mappedPosition * 50.0 * scale
             let phoneY: CGFloat
@@ -740,5 +791,296 @@ private final class VideoDecoration: UniversalVideoDecoration {
     }
     
     public func tap() {
+    }
+}
+
+/// Plays a looping, muted video for `PhoneDemoComponent.VideoRendering.decodedAtDisplaySize`. AVAssetReader decodes it
+/// with VideoToolbox straight to the size the phone shows it (the file's aspect kept), and an
+/// AVSampleBufferDisplayLayer presents the frames on its own timebase at the file's frame rate. Only the small frames
+/// are queued: the app's player would queue a dozen full-size ones (5.6 MB each for a 1284x2778 screen recording)
+/// and keep FFmpeg's per-picture tables for the full size besides.
+private final class PhoneDemoScaledVideoView: UIView {
+    override static var layerClass: AnyClass {
+        return AVSampleBufferDisplayLayer.self
+    }
+    
+    private var displayLayer: AVSampleBufferDisplayLayer {
+        return self.layer as! AVSampleBufferDisplayLayer
+    }
+    
+    private let fetchDisposable = MetaDisposable()
+    private let dataDisposable = MetaDisposable()
+    private let localPath: String
+    private var hasLocalFile = false
+    private var pixelSize: CGSize?
+    private var wantsPlayback = false
+    private var session: PhoneDemoScaledVideoSession?
+    
+    private(set) var isReady = false
+    var readyUpdated: (() -> Void)?
+    
+    init(context: AccountContext, file: TelegramMediaFile) {
+        // A plain copy: the media cache may keep the file encrypted, and AVFoundation reads only a plain file.
+        self.localPath = NSTemporaryDirectory() + "phone-demo-\(file.fileId.id)-\(UUID().uuidString).mp4"
+        
+        super.init(frame: CGRect())
+        
+        self.isUserInteractionEnabled = false
+        self.displayLayer.videoGravity = .resize
+        
+        let reference = FileMediaReference.standalone(media: file).resourceReference(file.resource)
+        self.fetchDisposable.set(context.engine.resources.fetch(reference: reference, userLocation: .other, userContentType: .video).startStrict())
+        
+        let localPath = self.localPath
+        self.dataDisposable.set((context.engine.resources.data(resource: EngineMediaResource(file.resource))
+        |> filter { $0.isComplete }
+        |> take(1)
+        |> mapToSignal { data -> Signal<Bool, NoError> in
+            // Exported inside its own signal, so the result is delivered before the completion. Delivering
+            // `take(1)`'s value and completion onto a concurrent queue let the completion overtake the value while
+            // the export ran, and the value was dropped.
+            return Signal { subscriber in
+                Queue.concurrentDefaultQueue().async {
+                    subscriber.putNext(data.export(to: localPath))
+                    subscriber.putCompletion()
+                }
+                return EmptyDisposable
+            }
+        }
+        |> deliverOnMainQueue).startStrict(next: { [weak self] exported in
+            guard let self, exported else {
+                return
+            }
+            self.hasLocalFile = true
+            self.startIfPossible()
+        }))
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    deinit {
+        self.fetchDisposable.dispose()
+        self.dataDisposable.dispose()
+        self.session?.invalidate()
+        let localPath = self.localPath
+        DispatchQueue.global(qos: .utility).async {
+            let _ = try? FileManager.default.removeItem(atPath: localPath)
+        }
+    }
+    
+    /// The frame's size in screen pixels. The first one decides the decoding size.
+    func updateDisplayPixelSize(_ size: CGSize) {
+        guard size.width >= 2.0, size.height >= 2.0, self.pixelSize == nil else {
+            return
+        }
+        self.pixelSize = size
+        self.startIfPossible()
+    }
+    
+    func play() {
+        self.wantsPlayback = true
+        self.startIfPossible()
+    }
+    
+    /// Stops and forgets the position: the next `play()` starts from the beginning, as the standard player's
+    /// pause-and-seek-to-zero does.
+    func stop() {
+        self.wantsPlayback = false
+        self.session?.invalidate()
+        self.session = nil
+        self.displayLayer.flush()
+    }
+    
+    private func startIfPossible() {
+        guard self.wantsPlayback, self.session == nil, self.hasLocalFile, let pixelSize = self.pixelSize else {
+            return
+        }
+        let session = PhoneDemoScaledVideoSession(path: self.localPath, displayPixelSize: pixelSize, layer: self.displayLayer)
+        session.firstFrameEnqueued = { [weak self] in
+            guard let self, !self.isReady else {
+                return
+            }
+            self.isReady = true
+            self.readyUpdated?()
+        }
+        self.session = session
+        session.start()
+    }
+}
+
+private final class PhoneDemoScaledVideoSession {
+    private let queue = DispatchQueue(label: "PhoneDemoScaledVideoSession", qos: .userInitiated)
+    private let layer: AVSampleBufferDisplayLayer
+    private let asset: AVURLAsset
+    private let displayPixelSize: CGSize
+    private let timebase: CMTimebase?
+    
+    // Confined to `queue`.
+    private var track: AVAssetTrack?
+    private var outputSettings: [String: Any] = [:]
+    private var reader: AVAssetReader?
+    private var output: AVAssetReaderTrackOutput?
+    private var frameDuration = CMTime(value: 1, timescale: 60)
+    private var firstPresentationTime: CMTime?
+    private var lastEndTime: CMTime = .zero
+    private var loopOffset: CMTime = .zero
+    private var didStartTimebase = false
+    private var isInvalidated = false
+    
+    /// Called on the main queue.
+    var firstFrameEnqueued: (() -> Void)?
+    
+    init(path: String, displayPixelSize: CGSize, layer: AVSampleBufferDisplayLayer) {
+        self.layer = layer
+        self.asset = AVURLAsset(url: URL(fileURLWithPath: path))
+        self.displayPixelSize = displayPixelSize
+        
+        var timebase: CMTimebase?
+        CMTimebaseCreateWithSourceClock(allocator: kCFAllocatorDefault, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &timebase)
+        self.timebase = timebase
+        if let timebase {
+            CMTimebaseSetRate(timebase, rate: 0.0)
+            layer.controlTimebase = timebase
+        }
+    }
+    
+    func start() {
+        self.queue.async { [weak self] in
+            guard let self, !self.isInvalidated else {
+                return
+            }
+            guard let track = self.asset.tracks(withMediaType: .video).first else {
+                return
+            }
+            self.track = track
+            if track.minFrameDuration.isValid && track.minFrameDuration.seconds > 0.0 {
+                self.frameDuration = track.minFrameDuration
+            }
+            
+            // Kept to the file's aspect (the layer stretches it to the frame as the standard player does), never
+            // larger than the file, rounded to even sizes for 4:2:0.
+            let naturalSize = track.naturalSize
+            guard naturalSize.width > 0.0, naturalSize.height > 0.0 else {
+                return
+            }
+            let scale = min(1.0, max(self.displayPixelSize.width / naturalSize.width, self.displayPixelSize.height / naturalSize.height))
+            let width = max(2, Int(ceil(naturalSize.width * scale / 2.0)) * 2)
+            let height = max(2, Int(ceil(naturalSize.height * scale / 2.0)) * 2)
+            self.outputSettings = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                kCVPixelBufferWidthKey as String: width,
+                kCVPixelBufferHeightKey as String: height,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()
+            ]
+            guard self.makeReader() else {
+                return
+            }
+            self.layer.requestMediaDataWhenReady(on: self.queue, using: { [weak self] in
+                self?.fill()
+            })
+        }
+    }
+    
+    func invalidate() {
+        self.queue.async { [weak self] in
+            guard let self else {
+                return
+            }
+            self.isInvalidated = true
+            self.layer.stopRequestingMediaData()
+            self.reader?.cancelReading()
+            self.reader = nil
+            self.output = nil
+        }
+        if let timebase = self.timebase {
+            CMTimebaseSetRate(timebase, rate: 0.0)
+        }
+    }
+    
+    private func makeReader() -> Bool {
+        guard let track = self.track, let reader = try? AVAssetReader(asset: self.asset) else {
+            return false
+        }
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: self.outputSettings)
+        output.alwaysCopiesSampleData = false
+        // Looping rewinds the same reader instead of building a new decoder every pass.
+        output.supportsRandomAccess = true
+        guard reader.canAdd(output) else {
+            return false
+        }
+        reader.add(output)
+        guard reader.startReading() else {
+            return false
+        }
+        self.reader = reader
+        self.output = output
+        return true
+    }
+    
+    private func fill() {
+        while !self.isInvalidated && self.layer.isReadyForMoreMediaData {
+            guard let sampleBuffer = self.nextSampleBuffer() else {
+                self.layer.stopRequestingMediaData()
+                return
+            }
+            self.layer.enqueue(sampleBuffer)
+            if !self.didStartTimebase, let timebase = self.timebase {
+                self.didStartTimebase = true
+                CMTimebaseSetTime(timebase, time: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+                CMTimebaseSetRate(timebase, rate: 1.0)
+                DispatchQueue.main.async { [weak self] in
+                    self?.firstFrameEnqueued?()
+                }
+            }
+        }
+    }
+    
+    private func nextSampleBuffer() -> CMSampleBuffer? {
+        for _ in 0 ..< 2 {
+            guard let reader = self.reader, let output = self.output else {
+                return nil
+            }
+            if let sampleBuffer = output.copyNextSampleBuffer() {
+                let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                var duration = CMSampleBufferGetDuration(sampleBuffer)
+                if !duration.isValid || duration.seconds <= 0.0 {
+                    duration = self.frameDuration
+                }
+                if self.firstPresentationTime == nil {
+                    self.firstPresentationTime = presentationTime
+                }
+                let endTime = CMTimeAdd(presentationTime, duration)
+                if CMTimeCompare(endTime, self.lastEndTime) > 0 {
+                    self.lastEndTime = endTime
+                }
+                if self.loopOffset == .zero {
+                    return sampleBuffer
+                }
+                var timing = CMSampleTimingInfo(duration: duration, presentationTimeStamp: CMTimeAdd(presentationTime, self.loopOffset), decodeTimeStamp: .invalid)
+                var retimedSampleBuffer: CMSampleBuffer?
+                CMSampleBufferCreateCopyWithNewTiming(allocator: kCFAllocatorDefault, sampleBuffer: sampleBuffer, sampleTimingEntryCount: 1, sampleTimingArray: &timing, sampleBufferOut: &retimedSampleBuffer)
+                return retimedSampleBuffer
+            }
+            
+            // The end of the file: start the next pass right after the last frame.
+            guard let firstPresentationTime = self.firstPresentationTime, let track = self.track else {
+                return nil
+            }
+            self.loopOffset = CMTimeAdd(self.loopOffset, CMTimeSubtract(self.lastEndTime, firstPresentationTime))
+            self.lastEndTime = .zero
+            switch reader.status {
+            case .reading:
+                output.reset(forReadingTimeRanges: [NSValue(timeRange: track.timeRange)])
+            case .completed:
+                guard self.makeReader() else {
+                    return nil
+                }
+            default:
+                return nil
+            }
+        }
+        return nil
     }
 }

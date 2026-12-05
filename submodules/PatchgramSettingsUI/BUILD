@@ -18,6 +18,7 @@ swift_library(
         "//submodules/UrlHandling:UrlHandling",
         "//submodules/AvatarNode:AvatarNode",
         "//submodules/TelegramUI/Components/PatchgramStickerExport",
+        "//submodules/TelegramUI/Components/PatchgramUsageExampleScreen",
         "//submodules/PatchgramCrashNative:PatchgramCrashNative",
         "//submodules/PatchgramMediaOrigin:PatchgramMediaOrigin",
         "//submodules/ImageCompression:ImageCompression",

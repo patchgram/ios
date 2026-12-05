@@ -36,6 +36,7 @@ import LocalAuth
 import PatchgramGiftGuardUI
 import SettingsUI
 import QuickReactionSetupController
+import PatchgramUsageExampleScreen
 
 // Cache only the final row-sized icons, keyed by appearance rather than theme identity.
 // A theme refresh must not retain another set of full-resolution tinted SVG rasters.
@@ -4137,7 +4138,7 @@ private final class PatchgramAppearanceArguments {
     var openStickersAndEmojis: () -> Void = {}
     var openChatsAndChannels: () -> Void = {}
     var openMultipanel: () -> Void = {}
-    var openTipsPost: (String) -> Void = { _ in }
+    var openUsageExample: (PatchgramUsageExamples.Link) -> Void = { _ in }
     var updateVoiceSoundcheck: (Bool) -> Void = { _ in }
     let openNewDesign: () -> Void
     let updateFoldersAtBottom: (Bool) -> Void
@@ -4691,7 +4692,7 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
                     return settings
                 }).startStandalone()
             }, exampleAction: {
-                arguments.openTipsPost(PatchgramUsageExamples.shared.link(.chatLinks))
+                arguments.openUsageExample(.chatLinks)
             }, exampleAccessibilityLabel: patchgramLocalized("Show example usage"))
         case let .chatAvatarOnlineIndicator(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon(systemName: "person.crop.circle.badge", theme: presentationData.theme), title: patchgramLocalized("Online Indicator on Avatars"), value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
@@ -5544,8 +5545,8 @@ private func patchgramAppearanceController(context: AccountContext, recordingSet
         }
         voiceSoundcheckActivePromise.set(voiceSoundcheck.isActive)
     }
-    arguments.openTipsPost = { url in
-        patchgramOpenTipsPost(context: context, url: url, navigationController: getAppearanceNavigationControllerImpl?())
+    arguments.openUsageExample = { link in
+        patchgramOpenUsageExample(context: context, link: link, navigationController: getAppearanceNavigationControllerImpl?())
     }
 
     let search: PatchgramSettingsSectionSearch? = (recordingSettings || chatsAndChannelsSettings) ? nil : PatchgramSettingsSectionSearch()
@@ -5876,7 +5877,7 @@ private final class PatchgramMiscArguments {
     let updateWhisperMessages: (Bool) -> Void
     let openWhisperBot: () -> Void
     let openCalcmulaBot: () -> Void
-    let openTipsPost: (String) -> Void
+    let openUsageExample: (PatchgramUsageExamples.Link) -> Void
     let updateUploadBoost: (Bool) -> Void
     let updateDownloadBoost: (Int32) -> Void
     let presentDownloadBoostPicker: (Int32) -> Void
@@ -5908,7 +5909,7 @@ private final class PatchgramMiscArguments {
         updateCalcmulaSuggestions: @escaping (Bool) -> Void,
         updateWhisperMessages: @escaping (Bool) -> Void,
         openWhisperBot: @escaping () -> Void,
-        openCalcmulaBot: @escaping () -> Void, openTipsPost: @escaping (String) -> Void,
+        openCalcmulaBot: @escaping () -> Void, openUsageExample: @escaping (PatchgramUsageExamples.Link) -> Void,
         updateUploadBoost: @escaping (Bool) -> Void,
         updateDownloadBoost: @escaping (Int32) -> Void,
         presentDownloadBoostPicker: @escaping (Int32) -> Void,
@@ -5940,7 +5941,7 @@ private final class PatchgramMiscArguments {
         self.updateWhisperMessages = updateWhisperMessages
         self.openWhisperBot = openWhisperBot
         self.openCalcmulaBot = openCalcmulaBot
-        self.openTipsPost = openTipsPost
+        self.openUsageExample = openUsageExample
         self.updateUploadBoost = updateUploadBoost
         self.updateDownloadBoost = updateDownloadBoost
         self.presentDownloadBoostPicker = presentDownloadBoostPicker
@@ -6445,7 +6446,7 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
             // padded 512 box — at the shared 0.92 it would tower over its neighbours, so it is
             // scaled down to sit at about the same optical size.
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramCalc", theme: presentationData.theme, contentScale: 0.72), title: patchgramLocalized("Calculation suggestions"), value: value, sectionId: self.section, style: .blocks, updated: arguments.updateCalcmulaSuggestions, exampleAction: {
-                arguments.openTipsPost(PatchgramUsageExamples.shared.link(.calcmula))
+                arguments.openUsageExample(.calcmula)
             }, exampleAccessibilityLabel: patchgramLocalized("Show example usage"))
         case .calcmulaInfo:
             let text = patchgramFooterTextWithLink(patchgramLocalized("powered by @calcmulabot"), linkText: "@calcmulabot", presentationData: presentationData)
@@ -6456,7 +6457,7 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
             return ItemListSectionHeaderItem(presentationData: presentationData, text: patchgramLocalized("WHISPER"), sectionId: self.section)
         case let .whisperMessages(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramBot", theme: presentationData.theme), title: patchgramLocalized("Whisper messages"), value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: arguments.updateWhisperMessages, exampleAction: {
-                arguments.openTipsPost(PatchgramUsageExamples.shared.link(.whisper))
+                arguments.openUsageExample(.whisper)
             }, exampleAccessibilityLabel: patchgramLocalized("Show example usage"))
         case .whisperInfo:
             let text = patchgramFooterTextWithLink(patchgramLocalized("powered by @sottovoxbot"), linkText: "@sottovoxbot", presentationData: presentationData)
@@ -6661,8 +6662,8 @@ private func patchgramMiscController(context: AccountContext, page: PatchgramMis
         openCalcmulaBot: {
             context.sharedContext.openExternalUrl(context: context, urlContext: .generic, url: "https://t.me/calcmulabot", forceExternal: false, presentationData: context.sharedContext.currentPresentationData.with { $0 }, navigationController: getNavigationControllerImpl?(), dismissInput: {})
         },
-        openTipsPost: { url in
-            patchgramOpenTipsPost(context: context, url: url, navigationController: getNavigationControllerImpl?())
+        openUsageExample: { link in
+            patchgramOpenUsageExample(context: context, link: link, navigationController: getNavigationControllerImpl?())
         },
         updateUploadBoost: { value in
             PatchgramRuntime.uploadBoost = value
@@ -7582,6 +7583,7 @@ private final class PatchgramSettingsPageArguments {
     let presentDebugTypePicker: (Bool) -> Void
     var openCrashLogs: () -> Void = {}
     var refreshBadges: () -> Void = {}
+    var openUsageExampleTest: () -> Void = {}
     let openOriginalDebug: () -> Void
 
     init(openProfiles: @escaping () -> Void, updateMenuLanguageAutomatic: @escaping (Bool) -> Void, updateLowercaseInterface: @escaping (Bool) -> Void, presentLanguagePicker: @escaping (PatchgramMenuLanguage) -> Void, presentProxyModePicker: @escaping (PatchgramProxyMode) -> Void, updateWsProxyPreferCloudflare: @escaping (Bool) -> Void, updateDebugClicks: @escaping (Int) -> Void, presentDebugTypePicker: @escaping (Bool) -> Void, openOriginalDebug: @escaping () -> Void) {
@@ -7617,6 +7619,7 @@ private enum PatchgramSettingsPageSection: Int32 {
     case debugClicks
     case debugType
     case badges
+    case usageExampleTest
 }
 
 private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
@@ -7638,6 +7641,7 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
     case openOriginalDebug
     case crashLogs
     case refreshBadges
+    case usageExampleTest
 
     var section: ItemListSectionId {
         switch self {
@@ -7651,6 +7655,8 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             return PatchgramSettingsPageSection.debugClicks.rawValue
         case .refreshBadges:
             return PatchgramSettingsPageSection.badges.rawValue
+        case .usageExampleTest:
+            return PatchgramSettingsPageSection.usageExampleTest.rawValue
         case .debugType, .openOriginalDebug, .crashLogs:
             return PatchgramSettingsPageSection.debugType.rawValue
         }
@@ -7692,6 +7698,8 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             return 14
         case .openOriginalDebug:
             return 13
+        case .usageExampleTest:
+            return 16
         case .showTouches:
             return 17
         }
@@ -7777,6 +7785,8 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             }, tag: PatchgramSettingsPageEntryTag.debugType)
         case .refreshBadges:
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: patchgramLocalized("Reset badge cache and refresh"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: arguments.refreshBadges)
+        case .usageExampleTest:
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: patchgramLocalized("Show Usage Example (Test)"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: arguments.openUsageExampleTest)
         case .crashLogs:
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: patchgramLocalized("Crash Logs"), label: "", sectionId: self.section, style: .blocks, action: arguments.openCrashLogs)
         case .openOriginalDebug:
@@ -7901,6 +7911,12 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
         context.resetPatchgramVerificationBadgeCache()
     }
 
+    var getNavigationControllerImpl: (() -> NavigationController?)?
+    // Test entry for the native "Show example usage" sheet, on the Chat Links example.
+    arguments.openUsageExampleTest = {
+        patchgramOpenUsageExample(context: context, link: .chatLinks, navigationController: getNavigationControllerImpl?())
+    }
+
     // Search inside this section. Premium-only rows never enter `entries` for an account without
     // them, so an empty query and a matching one are equally unable to surface a paid switch.
     let search = PatchgramSettingsSectionSearch()
@@ -7938,6 +7954,7 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
         entries.append(.openOriginalDebug)
         entries.append(.crashLogs)
         entries.append(.refreshBadges)
+        entries.append(.usageExampleTest)
 
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(patchgramLocalized("Settings")), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: patchgramLocalized("Back")))
         let preparedEntries = patchgramPrepareDeepLinkEntries(search.filterEntries(patchgramLocalizedEntries(entries, language: settings.effectiveMenuLanguage(baseLanguageCode: presentationData.strings.baseLanguageCode)), query: searchState.query, presentationData: ItemListPresentationData(presentationData), arguments: arguments), focus: deepLinkFocus)
@@ -7958,6 +7975,9 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
     }
     presentInGlobalOverlayImpl = { [weak controller] c in
         controller?.presentInGlobalOverlay(c, with: nil)
+    }
+    getNavigationControllerImpl = { [weak controller] in
+        return controller?.navigationController as? NavigationController
     }
     findProxyModeNode = { [weak controller] in
         return controller?.itemNode(forTag: PatchgramSettingsPageEntryTag.proxyMode) as? ItemListDisclosureItemNode
@@ -8411,8 +8431,50 @@ extension PatchgramSettingsPageEntry: PatchgramDeepLinkEntry {
         case .openOriginalDebug: return "openOriginalDebug"
         case .crashLogs: return "crashLogs"
         case .refreshBadges: return "refreshBadges"
+        case .usageExampleTest: return "usageExampleTest"
         }
     }
+}
+
+/// The name and description a usage example sheet shows. The description is the client's own, translated; only
+/// the video comes from the tips post. Nil for a link that is not a feature's example.
+private func patchgramUsageExampleContent(_ link: PatchgramUsageExamples.Link) -> (title: String, text: String)? {
+    switch link {
+    case .calcmula:
+        return (patchgramLocalized("Calculation suggestions"), patchgramLocalized("End a math expression with “=” in the message field, and its result appears above it. Tap the result to send the expression with its answer."))
+    case .whisper:
+        return (patchgramLocalized("Whisper messages"), patchgramLocalized("Start a message with “w @username” and your text to send a whisper that only this person can open. No need to type the bot's name."))
+    case .captionTemplate:
+        return (patchgramLocalized("Add Caption for Sticker"), patchgramLocalized("Hold a sticker in the sticker panel and choose “Add caption” to send it with a text of your own."))
+    case .chatLinks:
+        return (patchgramLocalized("Chat Links"), patchgramLocalized("Show a chat of another signed-in account in this account's list, pin it and add it to folders. Messages you send there go from the account the chat belongs to."))
+    case .featuresChannel:
+        return nil
+    }
+}
+
+/// Opens a feature's "Show example usage": a sheet with the example post's video and the feature's description,
+/// with a link to the post itself.
+func patchgramOpenUsageExample(context: AccountContext, link: PatchgramUsageExamples.Link, navigationController: NavigationController?) {
+    let postUrl = PatchgramUsageExamples.shared.link(link)
+    guard let content = patchgramUsageExampleContent(link) else {
+        patchgramOpenTipsPost(context: context, url: postUrl, navigationController: navigationController)
+        return
+    }
+    let screen = PatchgramUsageExampleScreen(
+        context: context,
+        title: content.title,
+        text: content.text,
+        postUrl: postUrl,
+        strings: PatchgramUsageExampleScreenStrings(
+            understood: patchgramLocalized("Got It"),
+            openPost: patchgramLocalized("Open Post in Channel")
+        ),
+        openPost: { [weak navigationController] in
+            patchgramOpenTipsPost(context: context, url: postUrl, navigationController: navigationController)
+        }
+    )
+    navigationController?.pushViewController(screen)
 }
 
 /// Opens a usage example, a post in the tips channel, over the settings page it was asked from, so a swipe back

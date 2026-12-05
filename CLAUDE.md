@@ -611,6 +611,28 @@ and returns a `PremiumLimitsListScreenController` (`action`, `disposed`); never 
 limits added after 12.0 (copy protection, AI tools, rich text, the message length limit) are added to the 12.0 pages
 as 13.5 draws them, so a new perk needs adding in both places.
 
+## Patchgram usage examples
+
+A setting's "Show example usage" icon opens `PatchgramUsageExampleScreen`
+(`submodules/TelegramUI/Components/PatchgramUsageExampleScreen`): the example post's video in a phone frame, with the
+feature's name and description. The description is the client's own (`patchgramUsageExampleContent` in
+`PatchgramSettingsController.swift`, translated in `PatchgramLocalizable.xcstrings`); only the video comes from the
+post (`PatchgramUsageExamples`, served by the backend), so a video can change without a build. A new example needs a
+`PatchgramUsageExamples.Link` and an entry in `patchgramUsageExampleContent`. Patchgram → Settings keeps a test row
+for it. The video plays through `PhoneDemoComponent` with `videoRendering: .decodedAtDisplaySize`:
+
+- **The posts are full-resolution screen recordings** (the first was HEVC 1284x2778, 60 fps, with no server
+  qualities), and the app's player decodes at the file's size: it held 13 frames of 5.6 MB and FFmpeg's per-picture
+  tables, about 95 MB, plus an 18 MB placeholder thumbnail drawn at `hintDimensions / 2` x screen scale. The sheet's
+  mode reads the file with `AVAssetReader`, has VideoToolbox decode straight to the pixel size the phone shows it
+  (aspect kept, never above the file's size) and presents the frames on an `AVSampleBufferDisplayLayer` timebase at
+  the file's frame rate; measured, the process then keeps one 2 MB frame. The decoder runs in the system's media
+  service, so Allocations shows one short IOSurface mapping per frame: that is not a leak.
+- The Premium demos keep `.standard`: their videos are made for the frame (2:3) and need the app's player.
+- Delivering `take(1)`'s value and completion onto a concurrent queue (`deliverOn(Queue.concurrentDefaultQueue())`)
+  lets the completion overtake the value, which is then dropped; the file export therefore runs inside its own
+  signal.
+
 ## Patchgram gift manager
 
 Your own profile's Gifts tab carries **two** header icons: the bulk gift manager

@@ -8931,6 +8931,76 @@
         }
       }
     },
+    "Show Usage Example (Test)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать пример использования (тест)"
+          }
+        }
+      }
+    },
+    "End a math expression with “=” in the message field, and its result appears above it. Tap the result to send the expression with its answer.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закончите выражение знаком «=» в поле ввода, и над ним появится результат. Нажмите на него, чтобы отправить выражение вместе с ответом."
+          }
+        }
+      }
+    },
+    "Start a message with “w @username” and your text to send a whisper that only this person can open. No need to type the bot's name.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начните сообщение с «w @username» и напишите текст, чтобы отправить шёпот, который откроет только этот человек. Имя бота набирать не нужно."
+          }
+        }
+      }
+    },
+    "Hold a sticker in the sticker panel and choose “Add caption” to send it with a text of your own.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удерживайте стикер в панели стикеров и выберите «Добавить подпись», чтобы отправить его со своим текстом."
+          }
+        }
+      }
+    },
+    "Show a chat of another signed-in account in this account's list, pin it and add it to folders. Messages you send there go from the account the chat belongs to.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чат другого аккаунта можно показать в списке этого, закрепить и добавить в папки. Сообщения в нём отправляются от аккаунта, которому принадлежит чат."
+          }
+        }
+      }
+    },
+    "Got It": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Понятно"
+          }
+        }
+      }
+    },
+    "Open Post in Channel": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть пост в канале"
+          }
+        }
+      }
+    },
     "Show gifts that Telegram removed from the store but which can still be bought. The gift list is fetched from the Patchgram server.": {
       "localizations": {
         "en": {

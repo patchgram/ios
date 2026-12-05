@@ -318,7 +318,7 @@ func patchgramStickersAndEmojisController(context: AccountContext, deepLinkEntry
     pushController = { [weak controller] c in controller?.push(c) }
     findRecordingNode = { [weak controller] in controller?.itemNode(forTag: PatchgramKeyboardEntryTag.recording) as? ItemListDisclosureItemNode }
     openCaptionExample = { [weak controller] in
-        patchgramOpenTipsPost(context: context, url: PatchgramUsageExamples.shared.link(.captionTemplate), navigationController: controller?.navigationController as? NavigationController)
+        patchgramOpenUsageExample(context: context, link: .captionTemplate, navigationController: controller?.navigationController as? NavigationController)
     }
     return controller
 }
