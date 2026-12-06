@@ -491,7 +491,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     context: context,
                                     position: .bottom,
                                     videoFile: videos["more_upload"],
-                                    decoration: .dataRain
+                                    decoration: .dataRain,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_UploadSize,
                                 text: strings.Premium_UploadSizeInfo,
@@ -509,7 +510,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     context: context,
                                     position: .top,
                                     videoFile: videos["faster_download"],
-                                    decoration: .fasterStars
+                                    decoration: .fasterStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_FasterSpeed,
                                 text: strings.Premium_FasterSpeedInfo,
@@ -527,7 +529,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     context: context,
                                     position: .top,
                                     videoFile: videos["voice_to_text"],
-                                    decoration: .badgeStars
+                                    decoration: .badgeStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_VoiceToText,
                                 text: strings.Premium_VoiceToTextInfo,
@@ -545,7 +548,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     context: context,
                                     position: .bottom,
                                     videoFile: videos["no_ads"],
-                                    decoration: .swirlStars
+                                    decoration: .swirlStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_NoAds,
                                 text: isStandalone ? strings.Premium_NoAdsStandaloneInfo : strings.Premium_NoAdsInfo,
@@ -563,7 +567,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     context: context,
                                     position: .top,
                                     videoFile: videos["infinite_reactions"],
-                                    decoration: .swirlStars
+                                    decoration: .swirlStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_InfiniteReactions,
                                 text: strings.Premium_InfiniteReactionsInfo,
@@ -602,7 +607,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     context: context,
                                     position: .top,
                                     videoFile: videos["emoji_status"],
-                                    decoration: .badgeStars
+                                    decoration: .badgeStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_EmojiStatus,
                                 text: strings.Premium_EmojiStatusInfo,
@@ -620,7 +626,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     context: context,
                                     position: .top,
                                     videoFile: videos["advanced_chat_management"],
-                                    decoration: .swirlStars
+                                    decoration: .swirlStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_ChatManagement,
                                 text: strings.Premium_ChatManagementInfo,
@@ -638,7 +645,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     context: context,
                                     position: .top,
                                     videoFile: videos["profile_badge"],
-                                    decoration: .badgeStars
+                                    decoration: .badgeStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_Badge,
                                 text: strings.Premium_BadgeInfo,
@@ -656,7 +664,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     context: context,
                                     position: .top,
                                     videoFile: videos["animated_userpics"],
-                                    decoration: .swirlStars
+                                    decoration: .swirlStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_Avatar,
                                 text: strings.Premium_AvatarInfo,
@@ -690,7 +699,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     context: context,
                                     position: .bottom,
                                     videoFile: videos["animated_emoji"],
-                                    decoration: .emoji
+                                    decoration: .emoji,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_AnimatedEmoji,
                                 text: isStandalone ? strings.Premium_AnimatedEmojiStandaloneInfo : strings.Premium_AnimatedEmojiInfo,
@@ -709,7 +719,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["translations"],
-                                    decoration: .hello
+                                    decoration: .hello,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_Translation,
                                 text: isStandalone ? strings.Premium_TranslationStandaloneInfo : strings.Premium_TranslationInfo,
@@ -727,7 +738,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     context: context,
                                     position: .top,
                                     videoFile: videos["peer_colors"],
-                                    decoration: .badgeStars
+                                    decoration: .badgeStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_Colors,
                                 text: strings.Premium_ColorsInfo,
@@ -746,7 +758,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["wallpapers"],
-                                    decoration: .swirlStars
+                                    decoration: .swirlStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_Wallpapers,
                                 text: strings.Premium_WallpapersInfo,
@@ -765,7 +778,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["saved_tags"],
-                                    decoration: .tag
+                                    decoration: .tag,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_MessageTags,
                                 text: strings.Premium_MessageTagsInfo,
@@ -784,7 +798,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["last_seen"],
-                                    decoration: .badgeStars
+                                    decoration: .badgeStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_LastSeen,
                                 text: strings.Premium_LastSeenInfo,
@@ -803,7 +818,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["message_privacy"],
-                                    decoration: .swirlStars
+                                    decoration: .swirlStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_MessagePrivacy,
                                 text: strings.Premium_MessagePrivacyInfo,
@@ -822,7 +838,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["effects"],
-                                    decoration: .swirlStars
+                                    decoration: .swirlStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_MessageEffects,
                                 text: strings.Premium_MessageEffectsInfo,
@@ -842,7 +859,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["todo"],
-                                    decoration: .todo
+                                    decoration: .todo,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_Todo,
                                 text: strings.Premium_TodoInfo,
@@ -863,7 +881,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["pm_noforwards"],
-                                    decoration: .badgeStars
+                                    decoration: .badgeStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_CopyProtection,
                                 text: strings.Premium_CopyProtectionInfo,
@@ -883,7 +902,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["ai_compose"],
-                                    decoration: .badgeStars
+                                    decoration: .badgeStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_AiTools,
                                 text: strings.Premium_AiToolsInfo,
@@ -903,7 +923,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["rich_formatting"],
-                                    decoration: .badgeStars
+                                    decoration: .badgeStars,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Premium_RichText,
                                 text: strings.Premium_RichTextInfo,
@@ -956,7 +977,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["business_location"],
-                                    decoration: .business
+                                    decoration: .business,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Business_Location,
                                 text: strings.Business_LocationInfo,
@@ -976,7 +998,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["business_hours"],
-                                    decoration: .business
+                                    decoration: .business,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Business_OpeningHours,
                                 text: strings.Business_OpeningHoursInfo,
@@ -996,7 +1019,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["quick_replies"],
-                                    decoration: .business
+                                    decoration: .business,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Business_QuickReplies,
                                 text: strings.Business_QuickRepliesInfo,
@@ -1016,7 +1040,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["greeting_message"],
-                                    decoration: .business
+                                    decoration: .business,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Business_GreetingMessages,
                                 text: strings.Business_GreetingMessagesInfo,
@@ -1036,7 +1061,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["away_message"],
-                                    decoration: .business
+                                    decoration: .business,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Business_AwayMessages,
                                 text: strings.Business_AwayMessagesInfo,
@@ -1056,7 +1082,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["business_bots"],
-                                    decoration: .business
+                                    decoration: .business,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Business_ChatbotsItem,
                                 text: strings.Business_ChatbotsInfo,
@@ -1076,7 +1103,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["business_intro"],
-                                    decoration: .business
+                                    decoration: .business,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Business_Intro,
                                 text: strings.Business_IntroInfo,
@@ -1096,7 +1124,8 @@ public class PatchgramLegacyPremiumLimitsListScreen: ViewController, PremiumLimi
                                     position: .top,
                                     model: .island,
                                     videoFile: videos["business_links"],
-                                    decoration: .business
+                                    decoration: .business,
+                                    videoRendering: .decodedAtDisplaySize
                                 )),
                                 title: strings.Business_Links,
                                 text: strings.Business_LinksInfo,

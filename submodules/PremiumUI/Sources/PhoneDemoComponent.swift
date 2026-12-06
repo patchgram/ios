@@ -415,10 +415,11 @@ public final class PhoneDemoComponent: Component {
         case island
     }
     
-    /// How the video is decoded. `.standard` plays it through the app's media player at the file's own size, as
-    /// the Premium demos (made for this frame) do. `.decodedAtDisplaySize` has the system decoder hand over frames
-    /// at the size the phone shows them, at the file's own frame rate: for full-resolution screen recordings,
-    /// whose full-size frames (5.6 MB each at 1284x2778) the player would otherwise queue a dozen of.
+    /// How the video is decoded. `.standard` plays it through the app's media player at the file's own size.
+    /// `.decodedAtDisplaySize` has the system decoder hand over frames at the size the phone shows them, at the
+    /// file's own frame rate: for full-resolution screen recordings, whose full-size frames (5.6 MB each at
+    /// 1284x2778) the player would otherwise queue a dozen of, and for Premium "What's Included", whose pager
+    /// keeps several pages' players alive at once.
     public enum VideoRendering: Equatable {
         case standard
         case decodedAtDisplaySize

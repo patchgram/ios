@@ -630,7 +630,11 @@ the part it fills (aspect 119:177, 952x1416, 60 fps, stored upright): `docs/patc
   (aspect kept, never above the file's size) and presents the frames on an `AVSampleBufferDisplayLayer` timebase at
   the file's frame rate; measured, the process then keeps one 2 MB frame. The decoder runs in the system's media
   service, so Allocations shows one short IOSurface mapping per frame: that is not a leak.
-- The Premium demos keep `.standard`: their videos are made for the frame (2:3) and need the app's player.
+- Premium "What's Included" plays its demos the same way: every page of `PremiumLimitsListScreen` and of Old
+  Design's `PatchgramLegacyPremiumLimitsListScreen` passes `.decodedAtDisplaySize`, so a page added to either must
+  pass it too (measured on an iPhone 13 Pro Max, opening it and paging through five pages: the live memory those
+  steps added fell from about 134 MB to about 50 MB, among it two 17.67 MiB buffers and twelve 1.19 MB decoded
+  frames that are gone). The other `PhoneDemoComponent`s (`PremiumDemoScreen`, `GiftDemoScreen`) keep `.standard`.
 - Delivering `take(1)`'s value and completion onto a concurrent queue (`deliverOn(Queue.concurrentDefaultQueue())`)
   lets the completion overtake the value, which is then dropped; the file export therefore runs inside its own
   signal.
