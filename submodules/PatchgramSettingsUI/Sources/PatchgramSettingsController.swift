@@ -7583,7 +7583,6 @@ private final class PatchgramSettingsPageArguments {
     let presentDebugTypePicker: (Bool) -> Void
     var openCrashLogs: () -> Void = {}
     var refreshBadges: () -> Void = {}
-    var openUsageExampleTest: () -> Void = {}
     let openOriginalDebug: () -> Void
 
     init(openProfiles: @escaping () -> Void, updateMenuLanguageAutomatic: @escaping (Bool) -> Void, updateLowercaseInterface: @escaping (Bool) -> Void, presentLanguagePicker: @escaping (PatchgramMenuLanguage) -> Void, presentProxyModePicker: @escaping (PatchgramProxyMode) -> Void, updateWsProxyPreferCloudflare: @escaping (Bool) -> Void, updateDebugClicks: @escaping (Int) -> Void, presentDebugTypePicker: @escaping (Bool) -> Void, openOriginalDebug: @escaping () -> Void) {
@@ -7619,7 +7618,6 @@ private enum PatchgramSettingsPageSection: Int32 {
     case debugClicks
     case debugType
     case badges
-    case usageExampleTest
 }
 
 private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
@@ -7641,7 +7639,6 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
     case openOriginalDebug
     case crashLogs
     case refreshBadges
-    case usageExampleTest
 
     var section: ItemListSectionId {
         switch self {
@@ -7655,8 +7652,6 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             return PatchgramSettingsPageSection.debugClicks.rawValue
         case .refreshBadges:
             return PatchgramSettingsPageSection.badges.rawValue
-        case .usageExampleTest:
-            return PatchgramSettingsPageSection.usageExampleTest.rawValue
         case .debugType, .openOriginalDebug, .crashLogs:
             return PatchgramSettingsPageSection.debugType.rawValue
         }
@@ -7698,8 +7693,6 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             return 14
         case .openOriginalDebug:
             return 13
-        case .usageExampleTest:
-            return 16
         case .showTouches:
             return 17
         }
@@ -7785,8 +7778,6 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             }, tag: PatchgramSettingsPageEntryTag.debugType)
         case .refreshBadges:
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: patchgramLocalized("Reset badge cache and refresh"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: arguments.refreshBadges)
-        case .usageExampleTest:
-            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: patchgramLocalized("Show Usage Example (Test)"), kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: arguments.openUsageExampleTest)
         case .crashLogs:
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: patchgramLocalized("Crash Logs"), label: "", sectionId: self.section, style: .blocks, action: arguments.openCrashLogs)
         case .openOriginalDebug:
@@ -7911,12 +7902,6 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
         context.resetPatchgramVerificationBadgeCache()
     }
 
-    var getNavigationControllerImpl: (() -> NavigationController?)?
-    // Test entry for the native "Show example usage" sheet, on the Chat Links example.
-    arguments.openUsageExampleTest = {
-        patchgramOpenUsageExample(context: context, link: .chatLinks, navigationController: getNavigationControllerImpl?())
-    }
-
     // Search inside this section. Premium-only rows never enter `entries` for an account without
     // them, so an empty query and a matching one are equally unable to surface a paid switch.
     let search = PatchgramSettingsSectionSearch()
@@ -7954,7 +7939,6 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
         entries.append(.openOriginalDebug)
         entries.append(.crashLogs)
         entries.append(.refreshBadges)
-        entries.append(.usageExampleTest)
 
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(patchgramLocalized("Settings")), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: patchgramLocalized("Back")))
         let preparedEntries = patchgramPrepareDeepLinkEntries(search.filterEntries(patchgramLocalizedEntries(entries, language: settings.effectiveMenuLanguage(baseLanguageCode: presentationData.strings.baseLanguageCode)), query: searchState.query, presentationData: ItemListPresentationData(presentationData), arguments: arguments), focus: deepLinkFocus)
@@ -7975,9 +7959,6 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
     }
     presentInGlobalOverlayImpl = { [weak controller] c in
         controller?.presentInGlobalOverlay(c, with: nil)
-    }
-    getNavigationControllerImpl = { [weak controller] in
-        return controller?.navigationController as? NavigationController
     }
     findProxyModeNode = { [weak controller] in
         return controller?.itemNode(forTag: PatchgramSettingsPageEntryTag.proxyMode) as? ItemListDisclosureItemNode
@@ -8431,7 +8412,6 @@ extension PatchgramSettingsPageEntry: PatchgramDeepLinkEntry {
         case .openOriginalDebug: return "openOriginalDebug"
         case .crashLogs: return "crashLogs"
         case .refreshBadges: return "refreshBadges"
-        case .usageExampleTest: return "usageExampleTest"
         }
     }
 }

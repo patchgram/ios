@@ -620,7 +620,7 @@ feature's name and description. The description is the client's own (`patchgramU
 post (`PatchgramUsageExamples`, served by the backend), so a video can change without a build. A new example needs a
 `PatchgramUsageExamples.Link` and an entry in `patchgramUsageExampleContent`, which also picks the part of the phone the
 sheet shows (`PhoneArea`: the top, or the bottom for features used from the message field and its panels: calculation
-suggestions, whispers, sticker captions). Patchgram → Settings keeps a test row for it. A post's video must be cut for
+suggestions, whispers, sticker captions). A post's video must be cut for
 the part it fills (aspect 119:177, 952x1416, 60 fps, stored upright): `docs/patchgram-usage-example-videos.md`. The video plays through `PhoneDemoComponent` with `videoRendering: .decodedAtDisplaySize`:
 
 - **The posts are full-resolution screen recordings** (the first was HEVC 1284x2778, 60 fps, with no server

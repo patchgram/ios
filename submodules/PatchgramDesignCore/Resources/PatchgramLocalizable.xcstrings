@@ -8931,16 +8931,6 @@
         }
       }
     },
-    "Show Usage Example (Test)": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показать пример использования (тест)"
-          }
-        }
-      }
-    },
     "End a math expression with “=” in the message field, and its result appears above it. Tap the result to send the expression with its answer.": {
       "localizations": {
         "ru": {
