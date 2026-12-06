@@ -70,15 +70,17 @@ private final class UsageExampleSheetContent: CombinedComponent {
     let title: String
     let text: String
     let postUrl: String
+    let phoneArea: PatchgramUsageExampleScreen.PhoneArea
     let strings: PatchgramUsageExampleScreenStrings
     let openPost: () -> Void
     let dismiss: () -> Void
 
-    init(context: AccountContext, title: String, text: String, postUrl: String, strings: PatchgramUsageExampleScreenStrings, openPost: @escaping () -> Void, dismiss: @escaping () -> Void) {
+    init(context: AccountContext, title: String, text: String, postUrl: String, phoneArea: PatchgramUsageExampleScreen.PhoneArea, strings: PatchgramUsageExampleScreenStrings, openPost: @escaping () -> Void, dismiss: @escaping () -> Void) {
         self.context = context
         self.title = title
         self.text = text
         self.postUrl = postUrl
+        self.phoneArea = phoneArea
         self.strings = strings
         self.openPost = openPost
         self.dismiss = dismiss
@@ -88,7 +90,7 @@ private final class UsageExampleSheetContent: CombinedComponent {
         if lhs.context !== rhs.context {
             return false
         }
-        if lhs.title != rhs.title || lhs.text != rhs.text || lhs.postUrl != rhs.postUrl || lhs.strings != rhs.strings {
+        if lhs.title != rhs.title || lhs.text != rhs.text || lhs.postUrl != rhs.postUrl || lhs.phoneArea != rhs.phoneArea || lhs.strings != rhs.strings {
             return false
         }
         return true
@@ -185,7 +187,7 @@ private final class UsageExampleSheetContent: CombinedComponent {
             let demo = demo.update(
                 component: PhoneDemoComponent(
                     context: component.context,
-                    position: .top,
+                    position: component.phoneArea == .bottom ? .bottom : .top,
                     model: .island,
                     videoFile: state.videoFile,
                     decoration: .none,
@@ -353,14 +355,16 @@ private final class UsageExampleSheetComponent: CombinedComponent {
     let title: String
     let text: String
     let postUrl: String
+    let phoneArea: PatchgramUsageExampleScreen.PhoneArea
     let strings: PatchgramUsageExampleScreenStrings
     let openPost: () -> Void
 
-    init(context: AccountContext, title: String, text: String, postUrl: String, strings: PatchgramUsageExampleScreenStrings, openPost: @escaping () -> Void) {
+    init(context: AccountContext, title: String, text: String, postUrl: String, phoneArea: PatchgramUsageExampleScreen.PhoneArea, strings: PatchgramUsageExampleScreenStrings, openPost: @escaping () -> Void) {
         self.context = context
         self.title = title
         self.text = text
         self.postUrl = postUrl
+        self.phoneArea = phoneArea
         self.strings = strings
         self.openPost = openPost
     }
@@ -369,7 +373,7 @@ private final class UsageExampleSheetComponent: CombinedComponent {
         if lhs.context !== rhs.context {
             return false
         }
-        if lhs.title != rhs.title || lhs.text != rhs.text || lhs.postUrl != rhs.postUrl || lhs.strings != rhs.strings {
+        if lhs.title != rhs.title || lhs.text != rhs.text || lhs.postUrl != rhs.postUrl || lhs.phoneArea != rhs.phoneArea || lhs.strings != rhs.strings {
             return false
         }
         return true
@@ -400,6 +404,7 @@ private final class UsageExampleSheetComponent: CombinedComponent {
                         title: context.component.title,
                         text: context.component.text,
                         postUrl: context.component.postUrl,
+                        phoneArea: context.component.phoneArea,
                         strings: context.component.strings,
                         openPost: context.component.openPost,
                         dismiss: {
@@ -437,8 +442,16 @@ private final class UsageExampleSheetComponent: CombinedComponent {
 }
 
 public final class PatchgramUsageExampleScreen: ViewControllerComponentContainer {
-    public init(context: AccountContext, title: String, text: String, postUrl: String, strings: PatchgramUsageExampleScreenStrings, openPost: @escaping () -> Void) {
-        super.init(context: context, component: UsageExampleSheetComponent(context: context, title: title, text: text, postUrl: postUrl, strings: strings, openPost: openPost), navigationBarAppearance: .none, theme: .default)
+    /// Which part of the phone the sheet shows, and so which part of the screen the post's video must record: the
+    /// top (status bar, chat header) or the bottom (message field, keyboard, panels). Video requirements for both:
+    /// docs/patchgram-usage-example-videos.md.
+    public enum PhoneArea: Equatable {
+        case top
+        case bottom
+    }
+
+    public init(context: AccountContext, title: String, text: String, postUrl: String, phoneArea: PhoneArea = .top, strings: PatchgramUsageExampleScreenStrings, openPost: @escaping () -> Void) {
+        super.init(context: context, component: UsageExampleSheetComponent(context: context, title: title, text: text, postUrl: postUrl, phoneArea: phoneArea, strings: strings, openPost: openPost), navigationBarAppearance: .none, theme: .default)
 
         self.supportedOrientations = ViewControllerSupportedOrientations(regularSize: .all, compactSize: .portrait)
         self.navigationPresentation = .flatModal

@@ -618,8 +618,10 @@ A setting's "Show example usage" icon opens `PatchgramUsageExampleScreen`
 feature's name and description. The description is the client's own (`patchgramUsageExampleContent` in
 `PatchgramSettingsController.swift`, translated in `PatchgramLocalizable.xcstrings`); only the video comes from the
 post (`PatchgramUsageExamples`, served by the backend), so a video can change without a build. A new example needs a
-`PatchgramUsageExamples.Link` and an entry in `patchgramUsageExampleContent`. Patchgram → Settings keeps a test row
-for it. The video plays through `PhoneDemoComponent` with `videoRendering: .decodedAtDisplaySize`:
+`PatchgramUsageExamples.Link` and an entry in `patchgramUsageExampleContent`, which also picks the part of the phone the
+sheet shows (`PhoneArea`: the top, or the bottom for features used from the message field and its panels: calculation
+suggestions, whispers, sticker captions). Patchgram → Settings keeps a test row for it. A post's video must be cut for
+the part it fills (aspect 119:177, 952x1416, 60 fps, stored upright): `docs/patchgram-usage-example-videos.md`. The video plays through `PhoneDemoComponent` with `videoRendering: .decodedAtDisplaySize`:
 
 - **The posts are full-resolution screen recordings** (the first was HEVC 1284x2778, 60 fps, with no server
   qualities), and the app's player decodes at the file's size: it held 13 frames of 5.6 MB and FFmpeg's per-picture

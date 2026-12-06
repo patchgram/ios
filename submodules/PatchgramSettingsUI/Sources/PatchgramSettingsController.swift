@@ -8438,16 +8438,19 @@ extension PatchgramSettingsPageEntry: PatchgramDeepLinkEntry {
 
 /// The name and description a usage example sheet shows. The description is the client's own, translated; only
 /// the video comes from the tips post. Nil for a link that is not a feature's example.
-private func patchgramUsageExampleContent(_ link: PatchgramUsageExamples.Link) -> (title: String, text: String)? {
+/// A feature's example: its name, its description, and the part of the phone its video shows. Features used from
+/// the message field and the panels under it show the bottom of the screen; the video must be recorded to match
+/// (docs/patchgram-usage-example-videos.md).
+private func patchgramUsageExampleContent(_ link: PatchgramUsageExamples.Link) -> (title: String, text: String, phoneArea: PatchgramUsageExampleScreen.PhoneArea)? {
     switch link {
     case .calcmula:
-        return (patchgramLocalized("Calculation suggestions"), patchgramLocalized("End a math expression with “=” in the message field, and its result appears above it. Tap the result to send the expression with its answer."))
+        return (patchgramLocalized("Calculation suggestions"), patchgramLocalized("End a math expression with “=” in the message field, and its result appears above it. Tap the result to send the expression with its answer."), .bottom)
     case .whisper:
-        return (patchgramLocalized("Whisper messages"), patchgramLocalized("Start a message with “w @username” and your text to send a whisper that only this person can open. No need to type the bot's name."))
+        return (patchgramLocalized("Whisper messages"), patchgramLocalized("Start a message with “w @username” and your text to send a whisper that only this person can open. No need to type the bot's name."), .bottom)
     case .captionTemplate:
-        return (patchgramLocalized("Add Caption for Sticker"), patchgramLocalized("Hold a sticker in the sticker panel and choose “Add caption” to send it with a text of your own."))
+        return (patchgramLocalized("Add Caption for Sticker"), patchgramLocalized("Hold a sticker in the sticker panel and choose “Add caption” to send it with a text of your own."), .bottom)
     case .chatLinks:
-        return (patchgramLocalized("Chat Links"), patchgramLocalized("Show a chat of another signed-in account in this account's list, pin it and add it to folders. Messages you send there go from the account the chat belongs to."))
+        return (patchgramLocalized("Chat Links"), patchgramLocalized("Show a chat of another signed-in account in this account's list, pin it and add it to folders. Messages you send there go from the account the chat belongs to."), .top)
     case .featuresChannel:
         return nil
     }
@@ -8466,6 +8469,7 @@ func patchgramOpenUsageExample(context: AccountContext, link: PatchgramUsageExam
         title: content.title,
         text: content.text,
         postUrl: postUrl,
+        phoneArea: content.phoneArea,
         strings: PatchgramUsageExampleScreenStrings(
             understood: patchgramLocalized("Got It"),
             openPost: patchgramLocalized("Open Post in Channel")
