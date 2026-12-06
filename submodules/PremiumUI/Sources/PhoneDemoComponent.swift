@@ -924,6 +924,7 @@ private final class PhoneDemoScaledVideoSession {
     private var reader: AVAssetReader?
     private var output: AVAssetReaderTrackOutput?
     private var frameDuration = CMTime(value: 1, timescale: 60)
+    private var trackEndTime: CMTime = .positiveInfinity
     private var firstPresentationTime: CMTime?
     private var lastEndTime: CMTime = .zero
     private var loopOffset: CMTime = .zero
@@ -956,6 +957,9 @@ private final class PhoneDemoScaledVideoSession {
                 return
             }
             self.track = track
+            if track.timeRange.isValid && track.timeRange.duration.isNumeric {
+                self.trackEndTime = track.timeRange.end
+            }
             if track.minFrameDuration.isValid && track.minFrameDuration.seconds > 0.0 {
                 self.frameDuration = track.minFrameDuration
             }
@@ -1047,8 +1051,15 @@ private final class PhoneDemoScaledVideoSession {
             guard let reader = self.reader, let output = self.output else {
                 return nil
             }
-            if let sampleBuffer = output.copyNextSampleBuffer() {
+            while let sampleBuffer = output.copyNextSampleBuffer() {
                 let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                // A file whose edit list runs past its last frame (ffmpeg's B-frame edit lists round the duration up,
+                // e.g. 18.134 s over frames ending at 18.1333 s) gets one more frame from a fresh reader, black, at
+                // the very end of the track's time range. It is outside the track, and shown it flashed black on
+                // the first loop (a rewound reader does not produce it). Measured on all four usage example videos.
+                if CMTimeCompare(presentationTime, self.trackEndTime) >= 0 {
+                    continue
+                }
                 var duration = CMSampleBufferGetDuration(sampleBuffer)
                 if !duration.isValid || duration.seconds <= 0.0 {
                     duration = self.frameDuration
