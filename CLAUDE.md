@@ -634,6 +634,11 @@ the part it fills (aspect 119:177, 952x1416, 60 fps, stored upright): `docs/patc
 - Delivering `take(1)`'s value and completion onto a concurrent queue (`deliverOn(Queue.concurrentDefaultQueue())`)
   lets the completion overtake the value, which is then dropped; the file export therefore runs inside its own
   signal.
+- **A stopped session must stop the layer's media request before it returns** (`PhoneDemoScaledVideoSession.invalidate`).
+  Its caller drops the session at once; a request left running keeps calling its block while the layer can take
+  frames, the block (holding the session weakly) enqueues nothing, and a thread spins at 100% for as long as the layer
+  lives. Paging through What's Included left four of them (400% CPU, thermal state Serious); stopped synchronously, the
+  idle window costs about 30% of a core in a debug build (looped video and the SceneKit decoration).
 
 ## Patchgram gift manager
 

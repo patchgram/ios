@@ -983,13 +983,17 @@ private final class PhoneDemoScaledVideoSession {
         }
     }
     
+    /// Callers drop the session right after this, so it must not depend on the session outliving the call. The request
+    /// is stopped here, before returning: a request left running calls its block again as soon as it returns while the
+    /// layer can take more frames, and with the session gone the block (which holds it weakly) enqueues nothing, so
+    /// the layer keeps calling it and a thread spins at 100% for as long as the layer lives, one per stopped session
+    /// (measured: four after paging through Premium "What's Included", and the phone heated up). Stopping it here also
+    /// keeps a late stop from cancelling the request of the session that replaces this one on the same layer. The
+    /// reader is cancelled on the queue, which holds the session strongly until then.
     func invalidate() {
-        self.queue.async { [weak self] in
-            guard let self else {
-                return
-            }
+        self.layer.stopRequestingMediaData()
+        self.queue.async { [self] in
             self.isInvalidated = true
-            self.layer.stopRequestingMediaData()
             self.reader?.cancelReading()
             self.reader = nil
             self.output = nil
