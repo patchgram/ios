@@ -1077,11 +1077,14 @@ pan that moves views itself, a `DisplayLinkAnimator`. Ported from Swiftgram's fi
 
 ## Per-module `-O` and pixel loops
 
-Almost every submodule builds `-Onone` under `--configuration=debug_*`. Exactly **two** override it with
-`copts = ["-O"]`: `submodules/GradientBackground` and `submodules/AnimatedStickerNode`. Nothing about a
-call site reveals which side of that line it is on. (Third-party C/C++ that runs inside a chat layout pass is
-`-O2` in every configuration too: `third-party/quickjs-ng` and twidget's LiteHTML (`OPTIMIZE` in
-`third-party/twidget/BUILD`); `-O0` doubles a message widget's boot.)
+Almost every submodule builds `-Onone` under `--configuration=debug_*`. Exactly **one** Swift module overrides it
+with `copts = ["-O"]`: `submodules/GradientBackground` (`submodules/AnimatedStickerNode` has the same select, but
+its `"-O"` is commented out). Nothing about a call site reveals which side of that line it is on. (C/C++ on a hot
+path is `-O2` in every configuration: `third-party/quickjs-ng` and twidget's LiteHTML (`OPTIMIZE` in
+`third-party/twidget/BUILD`), where `-O0` doubles a message widget's boot, and the animation cache's DCT codec
+`AnimationCache/ImageDCT`, which decodes every frame of every sticker, emoji and gift the cache draws: at `-O0` the
+Buy a Gift grid's idle animations kept a core busy, 110-135% CPU, and dropped frames; at `-O2` about 25%, measured
+on an iPhone 13 Pro Max.)
 
 This matters whenever per-pixel work is written in Swift. Measured over 1.41 Mpx, the wallpaper
 soft-light blend runs **3.4 ms at `-O` and 1083 ms at `-Onone`** — the same source, a factor of ~300,
