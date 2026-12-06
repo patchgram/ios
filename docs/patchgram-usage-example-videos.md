@@ -13,7 +13,7 @@ lower 68.7 % (354/515) of the screen's height:
 
 | View | Used by | What the box shows |
 |---|---|---|
-| **Top** | Chat Links | The screen from its top edge down: status bar, Dynamic Island, the navigation bar, the upper part of a list or chat. |
+| **Top** | Chat Links | The screen from its top edge down: status bar, the navigation bar, the upper part of a list or chat. |
 | **Bottom** | Calculation suggestions, Whisper messages, Add Caption for Sticker | The screen up from its bottom edge: the lower part of a chat, the message field, the keyboard or sticker panel, the home indicator. |
 
 The view of each example is set in `patchgramUsageExampleContent` (`PatchgramSettingsController.swift`). A new example
@@ -41,8 +41,11 @@ These parts of the box are covered by the mockup. Pixel values are in the 952x14
 
 - **Rounded screen corners:** a radius of about 47 pt (about 190 px). In the top view these are the two top corners of
   the box, and in the bottom view the two bottom ones.
-- **Dynamic Island** (top view only): x 324-628, y 20-112 px. The real status bar is around it, so a recording keeps
-  it in the right place by itself.
+- **Dynamic Island** (top view only): x 324-628, y 20-112 px. The mockup draws its own island there
+  (`PhoneDemoComponent`, `.island`), so paint the recording's island out and keep the clock and the status icons
+  beside it: left in, the recorded island shows as a second, slightly larger pill around the mockup's. Fill each
+  column of the island's box with a blend from the pixel just above it to the pixel just below it, which keeps the
+  status bar's background whether it is flat or blurred behind a menu.
 - Keep the action itself (the field being typed in, the menu, the result) at least 200 px away from those corners.
   In the bottom view the keyboard takes about half of the box, so keep what happens above it in the upper half.
 
@@ -76,6 +79,38 @@ These parts of the box are covered by the mockup. Pixel values are in the 952x14
 
    It should report `width=952`, `height=1416`, `pix_fmt=yuv420p`, `avg_frame_rate=60/1`, and no `rotation`. There
    should be no audio stream (`ffprobe -show_streams` lists only one stream).
+
+## Making a take look right
+
+What the published videos (December 2026) do, and what a new one should keep:
+
+- **Every tap is a press.** Hold the finger down for about 0.3 s before lifting, so the app shows its own press
+  feedback: the message field's glass swells, menu rows, list rows and stickers in the panel highlight. A
+  tap with no time between down and up (synthesized input sends one) skips all of it and the screen reacts as if
+  nothing touched it. A long press is held as long as the app needs (a sticker's menu: about 1.8 s). One exception
+  in the app itself: an inline bot's result rows highlight only under Old Design
+  (`VerticalListContextResultsChatInputPanelItem.setHighlighted`), so there the touch indicator is the only cue.
+- **Show where the finger is.** Touch indicators (showtime's tap ring, or Show Touches) mark every tap at the moment
+  of contact; on a long press the ring stays while the finger does.
+- **Typed text has no keyboard and no caret.** The keyboard covers the bottom view and pulls attention from the
+  feature; type into the field without it. Characters come at a steady pace (12-14 per second) and each fades in
+  over about 0.3 s instead of popping up.
+- **Pace.** Slow enough to follow every step, no idle stretches: cut out pauses while the screen does not change (a
+  cut there is invisible) rather than speeding the action up. Leave the result on screen for 2-3 s; it is the point
+  of the video.
+- **Mark the result** when it is one row among many: Chat Links draws a rounded system-blue frame with a light tint
+  around the moved chat, fading in after the switch and out before the row goes.
+- **Follow the action.** When a menu or the account switcher opens outside the box, pan the crop smoothly to it and
+  back (smoothstep, about 0.5 s each way), only after a long press has been released, so its touch indicator stays
+  in view.
+- **Loop without a seam.** Start inside the chat, not from the chat list. End by removing what the take added, so
+  the last frame shows the first frame's screen: delete the sent messages (the reply too: Select, Delete, Delete for
+  me) or remove the link, but never show the menus that do it. Cut from a frame just before the long-press to the
+  first frame after the deletion menu has faded, when the rows start to collapse. The Undo toast is above the bottom
+  view's box. When the app removes a row with no animation (Remove Link), animate its collapse in the cut instead.
+- **Keep the background still.** The animated wallpaper moves on every send and an animated sticker in the chat
+  plays when the chat opens, so the first and the last frame would differ. Before recording, in Settings -> Power
+  Saving turn off Interface Effects and Sticker Animations, and open the chat a second before the take starts.
 
 ## Posting
 
