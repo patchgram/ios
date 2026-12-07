@@ -188,7 +188,7 @@ private final class UsageExampleSheetContent: CombinedComponent {
                 component: PhoneDemoComponent(
                     context: component.context,
                     position: component.phoneArea == .bottom ? .bottom : .top,
-                    model: .island,
+                    model: .iPhone18ProMax,
                     videoFile: state.videoFile,
                     decoration: .none,
                     videoRendering: .decodedAtDisplaySize

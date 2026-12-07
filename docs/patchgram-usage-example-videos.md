@@ -7,9 +7,12 @@ says how to make a video that fits without being stretched, blurred, or cut off.
 
 ## The two views
 
-The phone mockup is 262x539 pt with a 238x515 pt screen. Its screen has the same proportions as a Face ID iPhone's:
-238:515 is 0.4621, and 1284x2778 is 0.4622. The sheet shows a 238x354 pt box of that screen, which is the upper or the
-lower 68.7 % (354/515) of the screen's height:
+The phone is a photo mockup of the iPhone 18 Pro Max in Silver (`PhoneDemoComponent`, `.iPhone18ProMax`; the asset is
+`PremiumUI/Resources/PhoneDemoMockupIPhone18ProMaxSilver.png`), 265x541 pt with a 238x517 pt screen. Of the iPhone 18
+mockups its screen is the closest to a Face ID recording's proportions: 238:517 is 0.4603, 1284x2778 is 0.4622 (the
+Pro's is 0.4600). The sheet shows a 238x354 pt box of that screen, always its full width, which is the upper or the
+lower 354 pt (68.5 %) of the screen's height. The box is what the videos were cut for, so a video made for the earlier
+drawn frame (a 238x515 pt screen, the same box) fits the mockup as it is:
 
 | View | Used by | What the box shows |
 |---|---|---|
@@ -39,11 +42,11 @@ outside the box is ever seen.
 
 These parts of the box are covered by the mockup. Pixel values are in the 952x1416 frame.
 
-- **Rounded screen corners:** a radius of about 47 pt (about 190 px). In the top view these are the two top corners of
-  the box, and in the bottom view the two bottom ones.
-- **Dynamic Island** (top view only): x 324-628, y 20-112 px. The mockup draws its own island there
-  (`PhoneDemoComponent`, `.island`), so paint the recording's island out and keep the clock and the status icons
-  beside it: left in, the recorded island shows as a second, slightly larger pill around the mockup's. Fill each
+- **Rounded screen corners:** a continuous curve that leaves the straight edges about 36 pt (about 142 px) from the
+  corner. In the top view these are the two top corners of the box, and in the bottom view the two bottom ones.
+- **Dynamic Island** (top view only): paint out x 324-628, y 20-112 px. The mockup's own island is smaller and sits
+  inside that box (x 375-576, y 31-108 px), so paint the recording's island out and keep the clock and the status
+  icons beside it: left in, the recorded island shows as a larger pill around the mockup's. Fill each
   column of the island's box with a blend from the pixel just above it to the pixel just below it, which keeps the
   status bar's background whether it is flat or blurred behind a menu.
 - Keep the action itself (the field being typed in, the menu, the result) at least 200 px away from those corners.
@@ -54,19 +57,19 @@ These parts of the box are covered by the mockup. Pixel values are in the 952x14
 1. Record the screen on a Face ID iPhone (any of them: their screens are 19.5:9, and the mockup's is too). An iPhone
    SE or an iPad has a different shape. Use the app in its normal state: light or dark theme, no debug overlays, Show
    Touches off unless taps need showing.
-2. Cut it with ffmpeg (`brew install ffmpeg`). The crop takes the upper or lower 354/515 of the recording at its full width, then scales it
+2. Cut it with ffmpeg (`brew install ffmpeg`). The crop takes the upper or lower 177/119 of the recording's width (the box's shape) at its full width, then scales it
    to 952x1416:
 
    Top view:
 
    ```bash
-   ffmpeg -i recording.mov -an -vf "crop=iw:trunc(ih*354/515/2)*2:0:0,scale=952:1416:flags=lanczos,fps=60,format=yuv420p" -c:v libx264 -profile:v high -preset slow -crf 18 -movflags +faststart example-top.mp4
+   ffmpeg -i recording.mov -an -vf "crop=iw:trunc(iw*177/119/2)*2:0:0,scale=952:1416:flags=lanczos,fps=60,format=yuv420p" -c:v libx264 -profile:v high -preset slow -crf 18 -movflags +faststart example-top.mp4
    ```
 
    Bottom view:
 
    ```bash
-   ffmpeg -i recording.mov -an -vf "crop=iw:trunc(ih*354/515/2)*2:0:ih-oh,scale=952:1416:flags=lanczos,fps=60,format=yuv420p" -c:v libx264 -profile:v high -preset slow -crf 18 -movflags +faststart example-bottom.mp4
+   ffmpeg -i recording.mov -an -vf "crop=iw:trunc(iw*177/119/2)*2:0:ih-oh,scale=952:1416:flags=lanczos,fps=60,format=yuv420p" -c:v libx264 -profile:v high -preset slow -crf 18 -movflags +faststart example-bottom.mp4
    ```
 
    Add `-ss <start> -to <end>` before `-i` to trim. If the file comes out over 8 MB, raise `-crf` to 20-22. For HEVC

@@ -618,7 +618,8 @@ as 13.5 draws them, so a new perk needs adding in both places.
 ## Patchgram usage examples
 
 A setting's "Show example usage" icon opens `PatchgramUsageExampleScreen`
-(`submodules/TelegramUI/Components/PatchgramUsageExampleScreen`): the example post's video in a phone frame, with the
+(`submodules/TelegramUI/Components/PatchgramUsageExampleScreen`): the example post's video in an iPhone 18 Pro Max
+mockup (`PhoneDemoComponent`'s `.iPhone18ProMax`), with the
 feature's name and description. The description is the client's own (`patchgramUsageExampleContent` in
 `PatchgramSettingsController.swift`, translated in `PatchgramLocalizable.xcstrings`); only the video comes from the
 post (`PatchgramUsageExamples`, served by the backend), so a video can change without a build. A new example needs a

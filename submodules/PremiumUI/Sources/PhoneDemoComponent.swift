@@ -15,6 +15,39 @@ import AppBundle
 import ShimmerEffect
 
 private let phoneSize = CGSize(width: 262.0, height: 539.0)
+/// The height of the video box: the part of the screen the demo video fills (the rest is cut off by the page).
+private let phoneVideoHeight: CGFloat = 354.0
+
+/// The iPhone 18 Pro Max (Silver) photo mockup, resized so that its screen is exactly 952 px wide: 4x the 238 pt the
+/// drawn frames' screens have, so every demo video keeps its width and its 238x354 pt box. The screen is a
+/// transparent cutout at (54, 48), 952x2068 px; its aspect (0.4603) is the closest of the iPhone 18 mockups to the
+/// videos' 238:515 (0.4621), so the box covers 354 of its 517 pt instead of 354 of 515 and no video needs recutting.
+/// The bezel and the island are opaque and drawn over the video.
+private let phoneMockup18ProMaxScale: CGFloat = 4.0
+private let phoneMockup18ProMaxScreenFrame = CGRect(x: 54.0 / phoneMockup18ProMaxScale, y: 48.0 / phoneMockup18ProMaxScale, width: 952.0 / phoneMockup18ProMaxScale, height: 2068.0 / phoneMockup18ProMaxScale)
+private var phoneMockup18ProMaxImage: UIImage? = {
+    guard let path = getAppBundle().path(forResource: "PhoneDemoMockupIPhone18ProMaxSilver", ofType: "png"), let image = UIImage(contentsOfFile: path)?.cgImage else {
+        return nil
+    }
+    return UIImage(cgImage: image, scale: phoneMockup18ProMaxScale, orientation: .up)
+}()
+
+private extension PhoneDemoComponent.Model {
+    /// The phone's size and its screen's frame inside it, in points.
+    var phoneGeometry: (size: CGSize, screenFrame: CGRect) {
+        switch self {
+        case .notch, .island:
+            return (phoneSize, CGRect(origin: CGPoint(x: 12.0, y: 12.0), size: CGSize(width: phoneSize.width - 24.0, height: phoneSize.height - 24.0)))
+        case .iPhone18ProMax:
+            if let image = phoneMockup18ProMaxImage {
+                return (image.size, phoneMockup18ProMaxScreenFrame)
+            } else {
+                return PhoneDemoComponent.Model.island.phoneGeometry
+            }
+        }
+    }
+}
+
 private var phoneBorderImage = {
     return generateImage(phoneSize, rotatedContext: { size, context in
         context.clear(CGRect(origin: .zero, size: size))
@@ -157,7 +190,17 @@ private final class PhoneView: UIView {
                 case .island:
                     self.borderView.image = phoneBorderImage14
                     self.shimmerBorderView.image = phoneBorderMaskImage14
+                case .iPhone18ProMax:
+                    if let image = phoneMockup18ProMaxImage {
+                        self.borderView.image = image
+                        // The loading shimmer runs over the mockup's opaque frame (its alpha is the mask).
+                        self.shimmerBorderView.image = image
+                    } else {
+                        self.borderView.image = phoneBorderImage14
+                        self.shimmerBorderView.image = phoneBorderMaskImage14
+                    }
                 }
+                self.setNeedsLayout()
             }
         }
     }
@@ -349,10 +392,10 @@ private final class PhoneView: UIView {
             let phoneBounds = CGRect(origin: .zero, size: phoneImage.size)
             self.borderView.frame = phoneBounds
             
-            self.contentContainerView.frame = CGRect(origin: CGPoint(x: 12.0, y: 12.0), size: CGSize(width: phoneImage.size.width - 24.0, height: phoneImage.size.height - 24.0))
+            self.contentContainerView.frame = self.model.phoneGeometry.screenFrame
             self.overlayView.frame = self.contentContainerView.bounds
-            
-            let videoSize = CGSize(width: self.contentContainerView.frame.width, height: 354.0)
+
+            let videoSize = CGSize(width: self.contentContainerView.frame.width, height: phoneVideoHeight)
             if let videoNode = self.videoNode {
                 videoNode.view.frame = CGRect(origin: CGPoint(x: 0.0, y: self.position == .top ? 0.0 : self.contentContainerView.frame.height - videoSize.height), size: videoSize)
                 videoNode.updateLayout(size: videoSize, transition: .immediate)
@@ -413,6 +456,8 @@ public final class PhoneDemoComponent: Component {
     public enum Model {
         case notch
         case island
+        /// A photo mockup of the iPhone 18 Pro Max (Silver), used by Patchgram's usage example sheet.
+        case iPhone18ProMax
     }
     
     /// How the video is decoded. `.standard` plays it through the app's media player at the file's own size.
@@ -534,7 +579,8 @@ public final class PhoneDemoComponent: Component {
             
             self.containerView.frame = CGRect(origin: .zero, size: availableSize)
             self.decorationContainerView.frame = CGRect(origin: CGPoint(x: -availableSize.width * 0.5, y: 0.0), size: CGSize(width: availableSize.width * 2.0, height: availableSize.height))
-            self.phoneView.bounds = CGRect(origin: .zero, size: phoneSize)
+            let phoneGeometry = component.model.phoneGeometry
+            self.phoneView.bounds = CGRect(origin: .zero, size: phoneGeometry.size)
             self.phoneView.model = component.model
             
             switch component.decoration {
@@ -630,9 +676,12 @@ public final class PhoneDemoComponent: Component {
             let phoneY: CGFloat
             switch component.position {
                 case .top:
-                    phoneY = availableSize.height + (-phoneSize.height / 2.0 + 24.0 + 149.0 + abs(mappedPosition) * 24.0) * scale
+                    // The video box's lower edge on the page's lower edge (for the drawn frames this is the old
+                    // `-height / 2 + 24 + 149`, since 12 + 354 = 539 - 173).
+                    phoneY = availableSize.height + (phoneGeometry.size.height / 2.0 - (phoneGeometry.screenFrame.minY + phoneVideoHeight) + abs(mappedPosition) * 24.0) * scale
                 case .bottom:
-                    phoneY = (-149.0 + phoneSize.height / 2.0 - 24.0 - abs(mappedPosition) * 24.0) * scale
+                    // The video box's upper edge on the page's upper edge.
+                    phoneY = (phoneGeometry.size.height / 2.0 - (phoneGeometry.screenFrame.maxY - phoneVideoHeight) - abs(mappedPosition) * 24.0) * scale
             }
             
             let isVisible = environment[DemoPageEnvironment.self].isDisplaying
