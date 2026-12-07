@@ -163,7 +163,10 @@ then
 
 			if [ "$RAW_ARCH" = "arm64" ] || [ "$RAW_ARCH" = "sim_arm64" ] || [ "$RAW_ARCH" = "macos_arm64" ]
 			then
-			    AS="$GAS_PREPROCESSOR_PATH -arch aarch64 -- $CC"
+			    # clang's integrated assembler reads FFmpeg's GNU-syntax AArch64 sources as they are.
+			    # gas-preprocessor.pl rewrites them into the old Apple syntax, which clang rejects for
+			    # some forms (FFmpeg 9.1's hevcpred_neon.S: `dup v6.16b, v1.b[10]` -> `dup.16b v6, v1.b[10]`).
+			    AS="$CC"
 			else
 			    AS="$GAS_PREPROCESSOR_PATH -- $CC"
 			fi

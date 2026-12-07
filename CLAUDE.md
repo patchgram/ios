@@ -279,7 +279,8 @@ children's bounds, so such a text must not sit in one. The technique and where C
 
 FFmpeg is built from source by the `libffmpeg_build` genrule in `submodules/ffmpeg/BUILD`. Dropping in
 a new `Sources/FFMpeg/ffmpeg-<ver>/` tree needs exactly two edits, both in that file (7.1.1 → 8.1.2,
-done 2026-08-01, was a two-line change):
+done 2026-08-01, and 8.1.2 → 9.1, done 2026-12-07, were each a one-line change), plus carrying the
+tree's local patch forward (`submodules/ffmpeg/CLAUDE.md`, "Local patches"):
 
 1. **`FFMPEG_VERSION`** — the only place the version is pinned. `build-ffmpeg-bazel.sh` takes it as
    `$5` and derives `$SOURCE_DIR/ffmpeg-$FF_VERSION`.
@@ -291,15 +292,18 @@ done 2026-08-01, was a two-line change):
 Two non-obvious things when surveying for breakage:
 
 - **App consumers are guarded lower-bound only** (`#if LIBAVFORMAT_VERSION_MAJOR >= 59`, and its
-  `< 59` complement), so removed APIs sit in dead branches and majors can climb freely — 8.1.2 is
-  lavc/lavf 62, lavu 60, swr 6. That is why `avcodec_close`, `swr_alloc_set_opts` and
+  `< 59` complement), so removed APIs sit in dead branches and majors can climb freely — 9.1 is
+  lavc/lavf 63, lavu 61, swr 7. That is why `avcodec_close`, `swr_alloc_set_opts` and
   `av_get_default_channel_layout` still appear in `FFMpegBinding/Sources/*.m` and
-  `tgcalls/group/{AudioStreamingPart*,VideoStreamingPart}.*` despite being gone from FFmpeg 8.
+  `tgcalls/group/{AudioStreamingPart*,VideoStreamingPart}.*` despite being gone since FFmpeg 8.
 - **Don't validate configure component names by grepping `configure`** — it derives them at runtime
   from `libavformat/allformats.c` and `libavcodec/{allcodecs,parsers,bitstream_filters}.c` /
   `hwaccels.h` (`extern const FFOutputFormat ff_<name>_muxer;`). Always control-diff the result
   against the outgoing version, because several names in the flags (`libopus` demuxer/parser, `mp3`
-  parser, `libvpx_vp9` encoder) have always been inert and otherwise read as a fresh regression.
+  parser) have always been inert and otherwise read as a fresh regression. Configure matches only
+  `extern const` declarations: the `libvpx_vp9` encoder was `extern FFCodec` up to 8.1.2, so it was
+  never built and `FFMpegVideoWriter` (video sticker export) found no VP9 encoder; 9.1 declares it
+  `const`, which builds it for the first time.
 
 The `pkg-config` shim in `Sources/FFMpeg/` strips version qualifiers and always answers `--exists`,
 so `require_pkg_config "dav1d >= 1.0.0"` cannot fail on version — only the wrapper's compile against
