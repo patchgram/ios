@@ -307,7 +307,15 @@ Plan 3's final review (fix pass, 2026-11-16):
     pan keeps the drag and moves the page by offset writes.
   - Unpinned by a motion, the content above the tabs comes back in 0.12 s instead of the look switch's 0.3 s
     (`applyPinnedContentAlpha`): a fast pull scrolled it in dark.
-  Only Gifts sets it; the other off-chain tabs could do the same from their scroll views.
+  Gifts and Members set it; the other off-chain tabs could do the same from their scroll views.
+- **Members does it on a `ListView`** (the user's request, 2026-12-07), whose scroll view delegate is the list itself:
+  the pull is read in a target added to `scroller.panGestureRecognizer` (it runs after the scroll view's own handler,
+  so the list has moved and the hold is written outside the list's scroll callback), the release in
+  `shouldStopScrolling` (true while pulling: the list stops on its top), and the fling in
+  `visibleContentOffsetChanged`. The list's top is `visibleContentOffset()` 0, not the scroller's offset 0 (the scroller
+  runs on an unbounded content size until the last row loads), so the hold moves the scroller by that offset. Stopping
+  a deceleration by an offset write may skip `scrollViewDidEndDecelerating`, which would leave the list's display link
+  holding the maximum frame rate, so the pane ends it itself (`finishStoppedDeceleration`).
 - **Virtualized tabs at any depth** (Groups, Saved, Polls): such a list knows its top only while its first row is
   loaded, so deep in it the chain moves the tab alone and goes on into the page once its top is declared, in the same
   drag or flight (CoreList guide, "The chain at any depth"). Groups and the chats apply the pane container's lock by

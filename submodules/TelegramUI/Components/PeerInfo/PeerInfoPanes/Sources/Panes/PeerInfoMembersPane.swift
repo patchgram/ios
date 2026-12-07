@@ -308,7 +308,7 @@ public final class PeerInfoMembersPaneNode: ASDisplayNode, PeerInfoPaneNode, Pee
     /// The theme the rows were last given, so a change of it under an animated transition reaches them as one.
     private var appliedRowsTheme: PresentationTheme?
     private let listMaskView: UIImageView
-    private let listNode: ListView
+    private let listNode: ListViewImpl
     private var currentEntries: [PeerMembersListEntry] = []
     private var enclosingPeer: EnginePeer?
     private var currentState: PeerInfoMembersState?
@@ -396,14 +396,34 @@ public final class PeerInfoMembersPaneNode: ASDisplayNode, PeerInfoPaneNode, Pee
             }
         }
         
-        self.listNode.visibleContentOffsetChanged = { [weak self] _, transition in
+        self.listNode.visibleContentOffsetChanged = { [weak self] offset, transition in
             guard let self else {
                 return
             }
             if !self.ignoreListBackgroundUpdates {
                 self.updateListBackground(transition: transition)
             }
+            self.handOffFlingAtTopIfNeeded(offset: offset)
         }
+        self.listNode.beganInteractiveDragging = { [weak self] _ in
+            guard let self else {
+                return
+            }
+            self.handsOffFlingAtTop = false
+            self.lastDecelerationSample = nil
+            self.pullAnchorTranslation = nil
+            self.isPullingPage = false
+            self.pullRefused = false
+        }
+        self.listNode.shouldStopScrolling = { [weak self] velocity in
+            return self?.listWillEndDragging(velocity: velocity) ?? false
+        }
+        self.listNode.endedInteractiveDragging = { [weak self] _ in
+            self?.listDidEndDragging()
+        }
+        // After the scroll view's own handler (added first): the list has moved for this step of the pan, so the pull reads
+        // where it got to and holds it at its top outside the list's scroll callback.
+        self.listNode.scroller.panGestureRecognizer.addTarget(self, action: #selector(self.listPanGesture(_:)))
         self.listNode.displayedItemRangeChanged = { [weak self] _, _ in
             guard let self else {
                 return
@@ -462,7 +482,11 @@ public final class PeerInfoMembersPaneNode: ASDisplayNode, PeerInfoPaneNode, Pee
         let listSideInset: CGFloat = PatchgramDesign.isLegacyDesignEnabled ? 0.0 : 16.0
         self.listNode.transaction(deleteIndices: [], insertIndicesAndItems: [], updateIndicesAndItems: [], options: [.Synchronous, .LowLatency], scrollToItem: scrollToItem, updateSizeAndInsets: ListViewUpdateSizeAndInsets(size: size, insets: UIEdgeInsets(top: topInset, left: sideInset + listSideInset, bottom: bottomInset, right: sideInset + listSideInset), duration: duration, curve: curve), stationaryItemRange: nil, updateOpaqueState: nil, completion: { _ in })
         
-        self.listNode.scrollEnabled = !isScrollingLockedAtTop
+        // While a pull moves the page, the lock waits for the release (`applyDeferredScrollingLock`): turning the list's
+        // scrolling off under the finger would cancel the drag.
+        if !self.isPullingPage {
+            self.listNode.scrollEnabled = !isScrollingLockedAtTop
+        }
         
         self.ignoreListBackgroundUpdates = false
         self.updateListBackground(transition: transition)
@@ -561,6 +585,185 @@ public final class PeerInfoMembersPaneNode: ASDisplayNode, PeerInfoPaneNode, Pee
         })
     }
     
+    /// Profile v2's page (`PeerInfoPaneNode.topEdgeHandOff`), as the Gifts tab does it: with the tabs pinned, a drag pulled
+    /// down past the list's top moves the page instead of stretching the list, its release carries on in the page, and a
+    /// fling that runs into the top hands its speed on, so the profile comes back in one gesture.
+    public var topEdgeHandOff: ((PeerInfoPaneTopEdgeHandOff) -> Bool)?
+    /// Below this speed toward the top (points per second) a fling stops at the top as before.
+    private static let topEdgeFlingMinimumVelocity: CGFloat = 150.0
+    /// The pan's translation where the finger reached the top, while it is down past it.
+    private var pullAnchorTranslation: CGFloat?
+    /// The page took the pull: the list holds at its top until the finger comes back above the anchor.
+    private var isPullingPage = false
+    /// The page refused this drag's pull (editing, searching, moving): the list stretches as before.
+    private var pullRefused = false
+    /// Our own writes of the offset re-enter the list's scroll callbacks.
+    private var isWritingPullOffset = false
+    /// The released fling is headed for the top.
+    private var handsOffFlingAtTop = false
+    /// The deceleration's previous frame, for its speed where it crosses the top.
+    private var lastDecelerationSample: (offset: CGFloat, time: CFTimeInterval)?
+
+    /// The list's `scrollViewWillEndDragging`. `velocity`: points per millisecond, offset-signed (negative: toward the
+    /// top). True: the list stops where it is (on its top, where the pull holds it).
+    private func listWillEndDragging(velocity: CGFloat) -> Bool {
+        self.handsOffFlingAtTop = false
+        self.lastDecelerationSample = nil
+        self.pullAnchorTranslation = nil
+        if self.isPullingPage {
+            // The finger's own speed, in the window: the list moved with the page, so UIKit's velocity (in the scroll view)
+            // undercounts it.
+            let fingerVelocity = self.listNode.scroller.panGestureRecognizer.velocity(in: nil).y
+            // Still pulling during the call: the page's motion relayouts the tabs, and the lock must wait for the pan's end.
+            let _ = self.topEdgeHandOff?(.release(velocity: fingerVelocity))
+            self.isPullingPage = false
+            // The page's layouts may have asked for the lock while the pull held it off.
+            DispatchQueue.main.async { [weak self] in
+                self?.applyDeferredScrollingLock()
+            }
+            return true
+        }
+        if self.topEdgeHandOff != nil, velocity < 0.0, case let .known(offset) = self.listNode.visibleContentOffset(), offset > 0.5 {
+            // Headed for the top: if the deceleration crosses it, it hands on there.
+            self.handsOffFlingAtTop = true
+        }
+        return false
+    }
+
+    /// The list's `scrollViewDidEndDragging`: a drag ended without a release (cancelled), the page settles from where the
+    /// pull left it.
+    private func listDidEndDragging() {
+        if self.isPullingPage {
+            self.isPullingPage = false
+            self.pullAnchorTranslation = nil
+            let _ = self.topEdgeHandOff?(.release(velocity: 0.0))
+            self.applyDeferredScrollingLock()
+        }
+    }
+
+    private func applyDeferredScrollingLock() {
+        guard !self.isPullingPage, let params = self.currentParams, params.isScrollingLockedAtTop else {
+            return
+        }
+        self.writeTopOffset()
+        self.listNode.scrollEnabled = false
+    }
+
+    @objc private func listPanGesture(_ recognizer: UIPanGestureRecognizer) {
+        switch recognizer.state {
+        case .began, .changed:
+            guard let handOff = self.topEdgeHandOff, self.listNode.scroller.isTracking else {
+                return
+            }
+            self.pullIfNeeded(recognizer: recognizer, handOff: handOff)
+        default:
+            break
+        }
+    }
+
+    /// The finger down past the top moves the page by as much (no rubber band); back above where it reached the top, the
+    /// list scrolls again.
+    private func pullIfNeeded(recognizer: UIPanGestureRecognizer, handOff: (PeerInfoPaneTopEdgeHandOff) -> Bool) {
+        if self.pullRefused {
+            return
+        }
+        guard case let .known(offset) = self.listNode.visibleContentOffset() else {
+            return
+        }
+        // In the window's coordinates: the list moves down with the page it pulls, which the finger's travel in its own
+        // coordinates would subtract (the page would follow at half the finger's speed).
+        let translation = recognizer.translation(in: nil).y
+        if self.pullAnchorTranslation == nil {
+            guard offset < 0.0 else {
+                return
+            }
+            // Where the finger was as the top was reached: the stretch so far is about the finger's travel past it.
+            self.pullAnchorTranslation = translation + offset
+        }
+        guard let anchor = self.pullAnchorTranslation else {
+            return
+        }
+        let distance = max(0.0, translation - anchor)
+        // Set before the call: the page's layout inside it locks the tabs below the pin, and the lock must not turn the
+        // list's scrolling off under the finger (that cancels the drag).
+        self.isPullingPage = self.isPullingPage || distance > 0.0
+        if handOff(.pull(distance: distance)) {
+            self.isPullingPage = distance > 0.0
+            if distance > 0.0 || offset < 0.0 {
+                self.writeTopOffset()
+            }
+            if distance <= 0.0 {
+                self.pullAnchorTranslation = nil
+            }
+        } else {
+            self.pullRefused = true
+            self.isPullingPage = false
+            self.pullAnchorTranslation = nil
+        }
+    }
+
+    /// From `visibleContentOffsetChanged`: a released fling crossing the list's top stops the list there and hands its
+    /// speed to the page.
+    private func handOffFlingAtTopIfNeeded(offset: ListViewVisibleContentOffset) {
+        if self.isWritingPullOffset {
+            return
+        }
+        guard let handOff = self.topEdgeHandOff, self.handsOffFlingAtTop, !self.listNode.scroller.isTracking, self.listNode.scroller.isDecelerating, case let .known(offset) = offset else {
+            self.lastDecelerationSample = nil
+            return
+        }
+        let previous = self.lastDecelerationSample
+        if let previous, previous.offset == offset {
+            // The list reports its offset more than once per frame.
+            return
+        }
+        let time = CACurrentMediaTime()
+        self.lastDecelerationSample = (offset, time)
+        guard offset < 0.0, let previous, previous.offset >= 0.0 else {
+            return
+        }
+        self.handsOffFlingAtTop = false
+        self.lastDecelerationSample = nil
+        let elapsed = time - previous.time
+        // The speed over the frame that crossed the top: the list stops on it (no bounce) and the page goes on.
+        let speed = elapsed > 0.001 ? (previous.offset - offset) / CGFloat(elapsed) : 0.0
+        // Out of the list's scroll callback (this runs inside it), before the frame is drawn.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else {
+                return
+            }
+            // Setting the offset stops the deceleration.
+            self.writeTopOffset()
+            if speed >= PeerInfoMembersPaneNode.topEdgeFlingMinimumVelocity {
+                // The page's motion relayouts the tabs, which locks the list at its top.
+                let _ = handOff(.fling(velocity: speed))
+            }
+            DispatchQueue.main.async { [weak self] in
+                self?.finishStoppedDeceleration()
+            }
+        }
+    }
+
+    /// A deceleration stopped by an offset write may end without `scrollViewDidEndDecelerating`, which leaves the list
+    /// believing it still decelerates (and its display link holding the maximum frame rate).
+    private func finishStoppedDeceleration() {
+        let scroller = self.listNode.scroller
+        if self.listNode.isDeceleratingAfterTracking, !scroller.isDecelerating, !scroller.isTracking {
+            scroller.delegate?.scrollViewDidEndDecelerating?(scroller)
+        }
+    }
+
+    /// Moves the list so that its first row sits on its top, through the list's own scroll view so the rows follow.
+    private func writeTopOffset() {
+        guard case let .known(offset) = self.listNode.visibleContentOffset(), offset != 0.0 else {
+            return
+        }
+        let scroller = self.listNode.scroller
+        self.isWritingPullOffset = true
+        scroller.contentOffset = CGPoint(x: scroller.contentOffset.x, y: scroller.contentOffset.y - offset)
+        self.isWritingPullOffset = false
+    }
+
     public func updateIslandBackgroundSource(_ source: PortalSourceView?, transition: ContainedViewLayoutTransition) {
         self.islandView.update(source: source, transition: transition)
     }
