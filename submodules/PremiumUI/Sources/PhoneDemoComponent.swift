@@ -22,9 +22,15 @@ private let phoneVideoHeight: CGFloat = 354.0
 /// drawn frames' screens have, so every demo video keeps its width and its 238x354 pt box. The screen is a
 /// transparent cutout at (54, 48), 952x2068 px; its aspect (0.4603) is the closest of the iPhone 18 mockups to the
 /// videos' 238:515 (0.4621), so the box covers 354 of its 517 pt instead of 354 of 515 and no video needs recutting.
-/// The bezel and the island are opaque and drawn over the video.
+/// The bezel and the island are opaque and drawn over the video, but the screen's rectangle is not: its corners reach
+/// past the bezel's rounded outer edge into the transparent area around the phone, so the screen's content is
+/// clipped to a continuous rounded rect (`phoneMockup18ProMaxScreenCorner`) that lies under the bezel everywhere.
 private let phoneMockup18ProMaxScale: CGFloat = 4.0
 private let phoneMockup18ProMaxScreenFrame = CGRect(x: 54.0 / phoneMockup18ProMaxScale, y: 48.0 / phoneMockup18ProMaxScale, width: 952.0 / phoneMockup18ProMaxScale, height: 2068.0 / phoneMockup18ProMaxScale)
+/// The screen clip: radius 31 pt (continuous) on the screen's rect grown by 2 pt, cut to the screen's rect. Checked pixel
+/// by pixel against the asset: with a 2 pt outset any radius from 22 to 41 pt leaves no pixel outside the bezel and no
+/// gap at the screen's edge, so 31 keeps a margin on both sides.
+private let phoneMockup18ProMaxScreenCorner: (outset: CGFloat, radius: CGFloat) = (2.0, 31.0)
 private var phoneMockup18ProMaxImage: UIImage? = {
     guard let path = getAppBundle().path(forResource: "PhoneDemoMockupIPhone18ProMaxSilver", ofType: "png"), let image = UIImage(contentsOfFile: path)?.cgImage else {
         return nil
@@ -140,6 +146,8 @@ private final class PhoneView: UIView {
     
     let overlayView: UIView
     let borderView: UIImageView
+    /// Clips the screen's content to the mockup's screen shape (photo mockups only).
+    private var screenMaskView: UIView?
     
     let backShimmerView: UIView
     let backShimmerEffectView: ShimmerEffectForegroundView
@@ -199,6 +207,17 @@ private final class PhoneView: UIView {
                         self.borderView.image = phoneBorderImage14
                         self.shimmerBorderView.image = phoneBorderMaskImage14
                     }
+                }
+                if case .iPhone18ProMax = self.model, phoneMockup18ProMaxImage != nil {
+                    let screenMaskView = UIView()
+                    screenMaskView.backgroundColor = .black
+                    screenMaskView.layer.cornerRadius = phoneMockup18ProMaxScreenCorner.radius
+                    screenMaskView.layer.cornerCurve = .continuous
+                    self.screenMaskView = screenMaskView
+                    self.contentContainerView.mask = screenMaskView
+                } else if self.screenMaskView != nil {
+                    self.screenMaskView = nil
+                    self.contentContainerView.mask = nil
                 }
                 self.setNeedsLayout()
             }
@@ -394,6 +413,9 @@ private final class PhoneView: UIView {
             
             self.contentContainerView.frame = self.model.phoneGeometry.screenFrame
             self.overlayView.frame = self.contentContainerView.bounds
+            if let screenMaskView = self.screenMaskView {
+                screenMaskView.frame = self.contentContainerView.bounds.insetBy(dx: -phoneMockup18ProMaxScreenCorner.outset, dy: -phoneMockup18ProMaxScreenCorner.outset)
+            }
 
             let videoSize = CGSize(width: self.contentContainerView.frame.width, height: phoneVideoHeight)
             if let videoNode = self.videoNode {
