@@ -135,6 +135,7 @@ swift_library(
         "//submodules/LiveLocationTimerNode:LiveLocationTimerNode",
         "//submodules/TemporaryCachedPeerDataManager:TemporaryCachedPeerDataManager",
         "//submodules/ShareController:ShareController",
+        "//submodules/PatchgramLegacyShareController:PatchgramLegacyShareController",
         "//submodules/RadialStatusNode:RadialStatusNode",
         "//submodules/PeerOnlineMarkerNode:PeerOnlineMarkerNode",
         "//submodules/PeerPresenceStatusManager:PeerPresenceStatusManager",

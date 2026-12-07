@@ -39,7 +39,8 @@ public enum ShareLoadingState {
     case done
 }
 
-protocol ShareLoadingContainer: ASDisplayNode {
+/// A content node that shows sending progress (also adopted by the Old Design share sheet).
+public protocol ShareLoadingContainer: ASDisplayNode {
     var state: ShareLoadingState { get set }
 }
 

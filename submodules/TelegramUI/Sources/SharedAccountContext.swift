@@ -113,6 +113,7 @@ import AffiliateProgramSetupScreen
 import GalleryUI
 import ShareController
 import ShareScreen
+import PatchgramLegacyShareController
 import AccountFreezeInfoScreen
 import JoinSubjectScreen
 import OldChannelsController
@@ -5898,6 +5899,21 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     
     public func makeShareScreen(context: AccountContext, params: ShareControllerParams) -> ViewController {
+        if PatchgramDesign.isLegacyDesignEnabled {
+            // Old Design keeps Telegram 12.0's share sheet; upstream 13.5 replaced it with `ShareScreen`.
+            let controller = PatchgramLegacyShareController(context: context, subject: params.subject, presetText: params.presetText, preferredAction: params.preferredAction, showInChat: params.showInChat, fromForeignApp: params.fromForeignApp, segmentedValues: params.segmentedValues, externalShare: params.externalShare, immediatePeerId: params.immediatePeerId, updatedPresentationData: params.updatedPresentationData, forceTheme: params.forceTheme, forcedActionTitle: params.forcedActionTitle, shareAsLink: params.shareAsLink, collectibleItemInfo: params.collectibleItemInfo)
+            controller.actionCompleted = params.actionCompleted
+            controller.dismissed = params.dismissed
+            controller.completed = params.completed
+            controller.enqueued = params.enqueued
+            controller.shareStory = PatchgramRuntime.showRepostToStory ? params.shareStory : nil
+            controller.debugAction = params.debugAction
+            controller.onMediaTimestampLinkCopied = params.onMediaTimestampLinkCopied
+            controller.externalShareStarted = params.externalShareStarted
+            controller.parentNavigationController = params.parentNavigationController
+            controller.canSendInHighQuality = params.canSendInHighQuality
+            return controller
+        }
         func mapSubject(_ subject: ShareControllerSubject) -> (ShareScreenSubject, ShareControllerSubject.MediaParameters?) {
             switch subject {
             case let .url(url): return (.url(url), nil)

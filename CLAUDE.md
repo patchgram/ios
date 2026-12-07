@@ -493,8 +493,8 @@ shot's copy (the "Hide in Shot" ranges are added after, so they stay) and sets
 thumbnail; a message whose paid media is not bought is left as it is. With "Disable spoilers" on in Messages
 the shot already shows those spoilers uncovered; rich messages keep theirs. Names hide through `patchgramShotHidesAuthorNames` (the header carries the
 avatar too); userpics are simply not added by the render node, and its crop closes the gap. Views
-sit in the status corner and so show only with the time. Share goes through `makeShareScreen`,
-the only share sheet since upstream 13.5 deleted the old `ShareController`.
+sit in the status corner and so show only with the time. Share goes through `makeShareScreen`
+(upstream 13.5's `ShareScreen`, or the 12.0 sheet under Old Design, below).
 
 A shot leaves the app it was taken in, so it renders more than the chat does:
 `PresentationTheme.patchgramForceMessageAuthorInfo` puts the sender's avatar and name on every
@@ -604,6 +604,16 @@ delivering it, so it only observes and costs one `Bool` read per event when off.
 `zPosition`-topmost container of the touch's own window (layers are invisible to hit testing), which covers the
 keyboard window's in-process overlays too. The system keyboard's keys are touched in another process, so they show
 nothing, and an indicator in the main window stays under the keyboard.
+
+## Old Design: share sheet
+
+Upstream 13.5 deleted the old `ShareController` for `ShareScreen`. Under Old Design `makeShareScreen` returns Telegram
+12.0's sheet instead, ported into `submodules/PatchgramLegacyShareController` as `PatchgramLegacyShareController`
+(the fork's own additions kept: the NFT purchase-date price, Repost to Story following `showRepostToStory`, the
+collectible username's capture protection, `externalShareStarted`). It reuses `ShareController`'s loading nodes and
+`ShareControllerAppEnvironment`, and its account context has no `engine`, so its files are listed in
+`Postbox/AllowedImporters.txt` and `AllowedPostboxAccess.txt`. A `ShareControllerParams` field added later must be
+passed to both sheets there. The share extension keeps `ShareScreen`.
 
 ## Old Design: Premium "What's included"
 

@@ -452,7 +452,7 @@ public func presentExternalShare(context: AccountContext, text: String, parentCo
 }
 
 public final class ShareControllerAppEnvironment: ShareControllerEnvironment {
-    let sharedContext: SharedAccountContext
+    public let sharedContext: SharedAccountContext
 
     public private(set) var presentationData: PresentationData
     public var updatedPresentationData: Signal<PresentationData, NoError> {

@@ -11,6 +11,7 @@ package_group(
         "//Telegram/NotificationService",
         "//submodules/AccountContext",
         "//submodules/AvatarNode",
+        "//submodules/PatchgramLegacyShareController",
         "//submodules/PatchgramPeerInfoUI",
         "//submodules/ChatListUI",
         "//submodules/ChatPresentationInterfaceState",
