@@ -717,7 +717,7 @@ public final class DatePickerNode: ASDisplayNode {
         
         var dateComponents: DateComponents
         if let date = self.date {
-            dateComponents = calendar.dateComponents([.hour, .minute, .day, .month, .year], from: date)
+            dateComponents = calendar.dateComponents([.hour, .minute, .second, .day, .month, .year], from: date)
             dateComponents.year = monthComponents.year
             dateComponents.month = monthComponents.month
             dateComponents.day = day

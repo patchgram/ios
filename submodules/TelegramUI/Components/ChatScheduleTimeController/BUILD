@@ -40,6 +40,7 @@ swift_library(
         "//submodules/TelegramUI/Components/GlassBarButtonComponent",
         "//submodules/TelegramUI/Components/PlainButtonComponent",
         "//submodules/Components/LottieAnimationComponent",
+        "//submodules/PatchgramDesignCore",
     ],
     visibility = [
         "//visibility:public",

@@ -605,7 +605,7 @@ delivering it, so it only observes and costs one `Bool` read per event when off.
 keyboard window's in-process overlays too. The system keyboard's keys are touched in another process, so they show
 nothing, and an indicator in the main window stays under the keyboard.
 
-## Old Design: share sheet
+## Old Design: share sheet and schedule sheet
 
 Upstream 13.5 deleted the old `ShareController` for `ShareScreen`. Under Old Design `makeShareScreen` returns Telegram
 12.0's sheet instead, ported into `submodules/PatchgramLegacyShareController` as `PatchgramLegacyShareController`
@@ -614,6 +614,13 @@ collectible username's capture protection, `externalShareStarted`). It reuses `S
 `ShareControllerAppEnvironment`, and its account context has no `engine`, so its files are listed in
 `Postbox/AllowedImporters.txt` and `AllowedPostboxAccess.txt`. A `ShareControllerParams` field added later must be
 passed to both sheets there. The share extension keeps `ShareScreen`.
+
+`ChatScheduleTimeScreen` keeps one layout (calendar, Time, Repeat) in both designs; Old Design swaps its chrome for
+12.0's (`usesOldDesign`): a text Cancel and a plain mute icon on the title's line, flat buttons, and Time and Repeat
+popups drawn as the 12.0 context menu (blurred `contextMenu.backgroundColor` plate with the shadow image, a 0.42 s
+spring in from the source edge and a 0.2 s scale out, edge-to-edge rows). The Time popup picks hours, minutes and
+seconds in both designs (`UIPickerView`: `UIDatePicker` has no seconds wheel), and `DatePickerNode` keeps the seconds
+when another day is picked.
 
 ## Old Design: Premium "What's included"
 

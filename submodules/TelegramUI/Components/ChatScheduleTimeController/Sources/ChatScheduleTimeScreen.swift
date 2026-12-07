@@ -19,6 +19,7 @@ import GlassBarButtonComponent
 import DatePickerNode
 import UndoUI
 import TooltipUI
+import PatchgramDesignCore
 
 private let calendar = Calendar(identifier: .gregorian)
 
@@ -119,6 +120,9 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
         private var repeatPeriod: Int32?
         
         private let dateFormatter: DateFormatter
+        
+        /// Old Design draws the 12.0 sheet chrome: a text Cancel button, a plain mute icon and flat buttons.
+        private let usesOldDesign = PatchgramDesign.isLegacyDesignEnabled
         
         override init(frame: CGRect) {
             self.dateFormatter = DateFormatter()
@@ -263,7 +267,9 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
             let sideInset: CGFloat = 39.0
             
             var contentHeight: CGFloat = 0.0
-            contentHeight += 30.0
+            // Old Design's header is the 12.0 one: Cancel and the title on one 20pt line at y 16, not 44pt glass buttons.
+            let headerOffset: CGFloat = self.usesOldDesign ? -11.0 : 0.0
+            contentHeight += 30.0 + headerOffset
                         
             let title: String
             switch component.mode {
@@ -281,12 +287,12 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
             let titleSize = self.title.update(
                 transition: transition,
                 component: AnyComponent(
-                    Text(text: title, font: Font.semibold(17.0), color: environment.theme.actionSheet.primaryTextColor)
+                    Text(text: title, font: self.usesOldDesign ? Font.bold(17.0) : Font.semibold(17.0), color: environment.theme.actionSheet.primaryTextColor)
                 ),
                 environment: {},
                 containerSize: availableSize
             )
-            let titleFrame = CGRect(origin: CGPoint(x: floorToScreenPixels((availableSize.width - titleSize.width) / 2.0), y: 27.0), size: titleSize)
+            let titleFrame = CGRect(origin: CGPoint(x: floorToScreenPixels((availableSize.width - titleSize.width) / 2.0), y: 27.0 + headerOffset), size: titleSize)
             if let titleView = self.title.view {
                 if titleView.superview == nil {
                     self.addSubview(titleView)
@@ -397,7 +403,7 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                 var timeinfo = tm()
                 localtime_r(&t, &timeinfo);
                 
-                let timeString = stringForShortTimestamp(hours: Int32(timeinfo.tm_hour), minutes: Int32(timeinfo.tm_min), dateTimeFormat: environment.dateTimeFormat)
+                let timeString = stringForShortTimestamp(hours: Int32(timeinfo.tm_hour), minutes: Int32(timeinfo.tm_min), seconds: Int32(timeinfo.tm_sec), dateTimeFormat: environment.dateTimeFormat)
                 let timeValueSize = self.timeValue.update(
                     transition: transition,
                     component: AnyComponent(
@@ -535,7 +541,8 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                 contentHeight += 70.0
             }
             
-            let time = stringForMessageTimestamp(timestamp: Int32(date.timeIntervalSince1970), dateTimeFormat: environment.dateTimeFormat, withSeconds: false)
+            // A time picked to the second says so on the button; a whole minute reads as before.
+            let time = stringForMessageTimestamp(timestamp: Int32(date.timeIntervalSince1970), dateTimeFormat: environment.dateTimeFormat, withSeconds: Int(date.timeIntervalSince1970) % 60 != 0)
             let buttonTitle: String
             switch component.mode {
             case .scheduledMessages:
@@ -562,7 +569,12 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                 buttonTitle = strings.Conversation_CalendarSearch_Done
             }
                 
-            let buttonInsets = ContainerViewLayout.concentricInsets(bottomInset: environment.safeInsets.bottom, innerDiameter: 52.0, sideInset: 30.0)
+            let buttonInsets: UIEdgeInsets
+            if self.usesOldDesign {
+                buttonInsets = UIEdgeInsets(top: 0.0, left: 16.0, bottom: environment.safeInsets.bottom + 16.0, right: 16.0)
+            } else {
+                buttonInsets = ContainerViewLayout.concentricInsets(bottomInset: environment.safeInsets.bottom, innerDiameter: 52.0, sideInset: 30.0)
+            }
             let buttonSize = self.button.update(
                 transition: transition,
                 component: AnyComponent(ButtonComponent(
@@ -716,8 +728,11 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                         MenuComponent(
                             theme: environment.theme,
                             strings: strings,
+                            usesOldDesign: self.usesOldDesign,
                             sourceFrame: timeValueFrame,
                             component: AnyComponent(TimeMenuComponent(
+                                theme: environment.theme,
+                                dateTimeFormat: environment.dateTimeFormat,
                                 value: self.date ?? Date(),
                                 valueUpdated: { [weak self] value in
                                     guard let self else {
@@ -773,10 +788,12 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                         MenuComponent(
                             theme: environment.theme,
                             strings: strings,
+                            usesOldDesign: self.usesOldDesign,
                             sourceFrame: repeatValueFrame,
                             component: AnyComponent(RepeatMenuComponent(
                                 theme: environment.theme,
                                 strings: strings,
+                                usesOldDesign: self.usesOldDesign,
                                 value: self.repeatPeriod,
                                 valueUpdated: { [weak self] value in
                                     guard let self, let component = self.component, let environment = self.environment else {
@@ -852,32 +869,61 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
             component.externalState.repeatValueFrame = repeatValueFrame
             
             let barButtonSize = CGSize(width: 44.0, height: 44.0)
-            let cancelSize = self.cancel.update(
-                transition: transition,
-                component: AnyComponent(
-                    GlassBarButtonComponent(
-                        size: barButtonSize,
-                        backgroundColor: nil,
-                        isDark: environment.theme.overallDarkAppearance,
-                        state: .glass,
-                        component: AnyComponentWithIdentity(id: "close", component: AnyComponent(
-                            BundleIconComponent(
-                                name: "Navigation/Close",
-                                tintColor: environment.theme.chat.inputPanel.panelControlColor
-                            )
-                        )),
-                        action: { [weak self] _ in
-                            guard let self, let component = self.component else {
-                                return
+            let cancelSize: CGSize
+            if self.usesOldDesign {
+                cancelSize = self.cancel.update(
+                    transition: transition,
+                    component: AnyComponent(
+                        PlainButtonComponent(
+                            content: AnyComponent(
+                                Text(text: strings.Common_Cancel, font: Font.regular(17.0), color: environment.theme.actionSheet.controlAccentColor)
+                            ),
+                            action: { [weak self] in
+                                guard let self, let component = self.component else {
+                                    return
+                                }
+                                component.dismiss()
+                            },
+                            accessibility: ComponentAccessibility(label: strings.Common_Cancel)
+                        )
+                    ),
+                    environment: {},
+                    containerSize: CGSize(width: availableSize.width / 3.0, height: 44.0)
+                )
+            } else {
+                cancelSize = self.cancel.update(
+                    transition: transition,
+                    component: AnyComponent(
+                        GlassBarButtonComponent(
+                            size: barButtonSize,
+                            backgroundColor: nil,
+                            isDark: environment.theme.overallDarkAppearance,
+                            state: .glass,
+                            component: AnyComponentWithIdentity(id: "close", component: AnyComponent(
+                                BundleIconComponent(
+                                    name: "Navigation/Close",
+                                    tintColor: environment.theme.chat.inputPanel.panelControlColor
+                                )
+                            )),
+                            action: { [weak self] _ in
+                                guard let self, let component = self.component else {
+                                    return
+                                }
+                                component.dismiss()
                             }
-                            component.dismiss()
-                        }
-                    )
-                ),
-                environment: {},
-                containerSize: barButtonSize
-            )
-            let cancelFrame = CGRect(origin: CGPoint(x: 16.0, y: 16.0), size: cancelSize)
+                        )
+                    ),
+                    environment: {},
+                    containerSize: barButtonSize
+                )
+            }
+            let cancelFrame: CGRect
+            if self.usesOldDesign, let titleView = self.title.view {
+                // 12.0: the Cancel label shares the title's line.
+                cancelFrame = CGRect(origin: CGPoint(x: 16.0, y: floorToScreenPixels(titleView.frame.midY - cancelSize.height / 2.0)), size: cancelSize)
+            } else {
+                cancelFrame = CGRect(origin: CGPoint(x: 16.0, y: 16.0), size: cancelSize)
+            }
             if let cancelView = self.cancel.view {
                 if cancelView.superview == nil {
                     self.addSubview(cancelView)
@@ -887,41 +933,67 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
             
             switch component.mode {
             case .scheduledMessages, .reminders:
-                let silentSize = self.silent.update(
-                    transition: transition,
-                    component: AnyComponent(
-                        GlassBarButtonComponent(
-                            size: barButtonSize,
-                            backgroundColor: nil,
-                            isDark: environment.theme.overallDarkAppearance,
-                            state: .glass,
-                            component: AnyComponentWithIdentity(id: "silent", component: AnyComponent(
-                                LottieAnimationComponent(
-                                    animation: LottieAnimationComponent.AnimationItem(
-                                        name: self.isSilentPosting ? "NavigationMuteOn" : "NavigationMuteOff",
-                                        mode: !transition.animation.isImmediate ? .animating(loop: false) : .still(position: .end),
-                                        range: nil,
-                                        waitForCompletion: false
-                                    ),
-                                    colors: ["__allcolors__": environment.theme.chat.inputPanel.panelControlColor],
-                                    size: CGSize(width: 30.0, height: 30.0)
-                                )
-                            )),
-                            action: { [weak self] _ in
-                                guard let self else {
-                                    return
-                                }
-                                self.isSilentPosting = !self.isSilentPosting
-                                self.state?.updated(transition: .easeInOut(duration: 0.2))
-                                
-                                self.presentSilentPostingTooltip()
-                            },
-                            accessibility: ComponentAccessibility(label: strings.Conversation_SendMessage_SendSilently, value: self.isSilentPosting ? strings.VoiceOver_Common_On : strings.VoiceOver_Common_Off)
-                        )
-                    ),
-                    environment: {},
-                    containerSize: barButtonSize
+                let silentIcon = AnyComponent(
+                    LottieAnimationComponent(
+                        animation: LottieAnimationComponent.AnimationItem(
+                            name: self.isSilentPosting ? "NavigationMuteOn" : "NavigationMuteOff",
+                            mode: !transition.animation.isImmediate ? .animating(loop: false) : .still(position: .end),
+                            range: nil,
+                            waitForCompletion: false
+                        ),
+                        colors: ["__allcolors__": self.usesOldDesign ? environment.theme.actionSheet.controlAccentColor : environment.theme.chat.inputPanel.panelControlColor],
+                        size: CGSize(width: 30.0, height: 30.0)
+                    )
                 )
+                let silentSize: CGSize
+                if self.usesOldDesign {
+                    silentSize = self.silent.update(
+                        transition: transition,
+                        component: AnyComponent(
+                            PlainButtonComponent(
+                                content: silentIcon,
+                                minSize: barButtonSize,
+                                action: { [weak self] in
+                                    guard let self else {
+                                        return
+                                    }
+                                    self.isSilentPosting = !self.isSilentPosting
+                                    self.state?.updated(transition: .easeInOut(duration: 0.2))
+                                    
+                                    self.presentSilentPostingTooltip()
+                                },
+                                accessibility: ComponentAccessibility(label: strings.Conversation_SendMessage_SendSilently, value: self.isSilentPosting ? strings.VoiceOver_Common_On : strings.VoiceOver_Common_Off)
+                            )
+                        ),
+                        environment: {},
+                        containerSize: barButtonSize
+                    )
+                } else {
+                    silentSize = self.silent.update(
+                        transition: transition,
+                        component: AnyComponent(
+                            GlassBarButtonComponent(
+                                size: barButtonSize,
+                                backgroundColor: nil,
+                                isDark: environment.theme.overallDarkAppearance,
+                                state: .glass,
+                                component: AnyComponentWithIdentity(id: "silent", component: silentIcon),
+                                action: { [weak self] _ in
+                                    guard let self else {
+                                        return
+                                    }
+                                    self.isSilentPosting = !self.isSilentPosting
+                                    self.state?.updated(transition: .easeInOut(duration: 0.2))
+                                    
+                                    self.presentSilentPostingTooltip()
+                                },
+                                accessibility: ComponentAccessibility(label: strings.Conversation_SendMessage_SendSilently, value: self.isSilentPosting ? strings.VoiceOver_Common_On : strings.VoiceOver_Common_Off)
+                            )
+                        ),
+                        environment: {},
+                        containerSize: barButtonSize
+                    )
+                }
                 // A tall sheet rises beside the status corner (iPhone Duo, folded portrait: 84x170 at the top right): the
                 // button keeps clear of it. The sheet is bottom-anchored and centred, its top `contentHeight` (and the glass
                 // inset) up. In landscape the sheet keeps to the band beside the strip, where its environment has no side
@@ -930,7 +1002,11 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                 if environment.safeInsets.left > 0.0 || environment.safeInsets.right > 0.0 || environment.navigationBarTrailingButtonsInset > 0.0 {
                     sheetCornerRightInset = sheetHeaderCornerInsets(containerWidth: component.screenSize.width, sheetMinX: floorToScreenPixels((component.screenSize.width - availableSize.width) / 2.0), sheetWidth: availableSize.width, sheetMinY: component.screenSize.height - contentHeight - 6.0, reservedCorners: environment.reservedCorners).right
                 }
-                let silentFrame = CGRect(origin: CGPoint(x: availableSize.width - 16.0 - sheetCornerRightInset - silentSize.width, y: 16.0), size: silentSize)
+                var silentFrame = CGRect(origin: CGPoint(x: availableSize.width - 16.0 - sheetCornerRightInset - silentSize.width, y: 16.0), size: silentSize)
+                if self.usesOldDesign, let titleView = self.title.view {
+                    silentFrame.origin.x += 6.0
+                    silentFrame.origin.y = floorToScreenPixels(titleView.frame.midY - silentSize.height / 2.0)
+                }
                 if sheetCornerRightInset > 0.0, let titleView = self.title.view {
                     // The title stays between Cancel and the moved button (a long localized title would reach it).
                     let titleMinX = (self.cancel.view?.frame.maxX ?? 60.0) + 8.0
@@ -1329,6 +1405,8 @@ private final class ButtonContentComponent: Component {
 private final class MenuComponent: Component {
     let theme: PresentationTheme
     let strings: PresentationStrings
+    /// Old Design: the 12.0 context menu's blurred plate (radius 14, shadow) and its spring in, scale out.
+    let usesOldDesign: Bool
     let sourceFrame: CGRect
     let component: AnyComponent<Empty>
     let dismiss: () -> Void
@@ -1336,12 +1414,14 @@ private final class MenuComponent: Component {
     init(
         theme: PresentationTheme,
         strings: PresentationStrings,
+        usesOldDesign: Bool,
         sourceFrame: CGRect,
         component: AnyComponent<Empty>,
         dismiss: @escaping () -> Void
     ) {
         self.theme = theme
         self.strings = strings
+        self.usesOldDesign = usesOldDesign
         self.sourceFrame = sourceFrame
         self.component = component
         self.dismiss = dismiss
@@ -1352,6 +1432,9 @@ private final class MenuComponent: Component {
             return false
         }
         if lhs.strings !== rhs.strings {
+            return false
+        }
+        if lhs.usesOldDesign != rhs.usesOldDesign {
             return false
         }
         if lhs.sourceFrame != rhs.sourceFrame {
@@ -1368,6 +1451,12 @@ private final class MenuComponent: Component {
         private let containerView: GlassBackgroundContainerView
         private let backgroundView: GlassBackgroundView
         private var componentView: ComponentView<Empty>?
+        
+        // Old Design: the 12.0 context menu, a blurred `contextMenu.backgroundColor` plate with its shadow image.
+        private var legacyContainerView: UIView?
+        private var legacyShadowView: UIImageView?
+        private var legacyBackgroundView: BlurredBackgroundView?
+        private var legacyClippingView: UIView?
         
         private var component: MenuComponent?
         
@@ -1395,8 +1484,28 @@ private final class MenuComponent: Component {
             }
         }
         
+        /// Where the 12.0 menu grows from: the edge nearest the source, centred on it horizontally.
+        private func legacyAnimationOffset(container: UIView, sourceFrame: CGRect) -> CGPoint {
+            let frame = container.frame
+            let direction: CGFloat = sourceFrame.midY > frame.midY ? 1.0 : -1.0
+            return CGPoint(x: sourceFrame.midX - frame.midX, y: direction * frame.height / 2.0)
+        }
+        
         func animateIn() {
             guard let component = self.component else {
+                return
+            }
+            if let container = self.legacyContainerView {
+                // `ContextControllerExtractedPresentationNode.animateIn` (12.0): a fast fade and a 0.42s spring from the
+                // source edge, scale 0.01 to 1.
+                let duration: Double = 0.42
+                let springDamping: CGFloat = 104.0
+                let offset = self.legacyAnimationOffset(container: container, sourceFrame: component.sourceFrame)
+                container.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.05)
+                container.layer.animateSpring(from: 0.01 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: duration, delay: 0.0, initialVelocity: 0.0, damping: springDamping, additive: false)
+                container.layer.animateSpring(from: NSValue(cgPoint: offset), to: NSValue(cgPoint: CGPoint()), keyPath: "position", duration: duration, delay: 0.0, initialVelocity: 0.0, damping: springDamping, additive: true)
+                
+                UIAccessibility.post(notification: .screenChanged, argument: self.componentView?.view)
                 return
             }
             let transition = ComponentTransition.spring(duration: 0.3)
@@ -1417,6 +1526,21 @@ private final class MenuComponent: Component {
             self.accessibilityElementsHidden = true
             UIAccessibility.post(notification: .layoutChanged, argument: nil)
             
+            if let container = self.legacyContainerView {
+                // `ContextControllerExtractedPresentationNode.animateOut` (12.0): 0.2s ease-in-out back into the source edge.
+                let duration: Double = 0.2
+                let timingFunction = CAMediaTimingFunctionName.easeInEaseOut.rawValue
+                let offset = self.legacyAnimationOffset(container: container, sourceFrame: component.sourceFrame)
+                self.buttonView.isUserInteractionEnabled = false
+                container.isUserInteractionEnabled = false
+                container.layer.animateAlpha(from: 1.0, to: 0.0, duration: duration, removeOnCompletion: false)
+                container.layer.animate(from: 1.0 as NSNumber, to: 0.01 as NSNumber, keyPath: "transform.scale", timingFunction: timingFunction, duration: duration, delay: 0.0, removeOnCompletion: false, completion: { _ in
+                    completion?()
+                })
+                container.layer.animate(from: NSValue(cgPoint: CGPoint()), to: NSValue(cgPoint: offset), keyPath: "position", timingFunction: timingFunction, duration: duration, delay: 0.0, removeOnCompletion: false, additive: true)
+                return
+            }
+            
             let transition = ComponentTransition.spring(duration: 0.3)
             transition.setPosition(view: self.backgroundView, position: component.sourceFrame.center)
             transition.setScale(view: self.backgroundView, scale: 0.2)
@@ -1426,7 +1550,8 @@ private final class MenuComponent: Component {
         }
                 
         public override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-            if !self.backgroundView.frame.contains(point) && self.buttonView.frame.contains(point) {
+            let menuFrame = self.legacyContainerView?.frame ?? self.backgroundView.frame
+            if !menuFrame.contains(point) && self.buttonView.frame.contains(point) {
                 return self.buttonView
             }
             return super.hitTest(point, with: event)
@@ -1452,6 +1577,63 @@ private final class MenuComponent: Component {
                 containerSize: availableSize
             )
             let backgroundFrame = CGRect(origin: CGPoint(x: component.sourceFrame.maxX - componentSize.width, y: component.sourceFrame.minY - componentSize.height - 20.0), size: componentSize)
+            
+            if component.usesOldDesign {
+                let container: UIView
+                let shadowView: UIImageView
+                let blurView: BlurredBackgroundView
+                let clippingView: UIView
+                if let current = self.legacyContainerView, let currentShadow = self.legacyShadowView, let currentBlur = self.legacyBackgroundView, let currentClipping = self.legacyClippingView {
+                    container = current
+                    shadowView = currentShadow
+                    blurView = currentBlur
+                    clippingView = currentClipping
+                } else {
+                    // The glass pieces are never shown here.
+                    self.containerView.isHidden = true
+                    
+                    container = UIView()
+                    shadowView = UIImageView(image: UIImage(bundleImageName: "Components/Context Menu/Shadow")?.stretchableImage(withLeftCapWidth: 60, topCapHeight: 48))
+                    blurView = BlurredBackgroundView(color: nil, enableBlur: true)
+                    clippingView = UIView()
+                    clippingView.clipsToBounds = true
+                    clippingView.layer.cornerRadius = 14.0
+                    if #available(iOS 13.0, *) {
+                        clippingView.layer.cornerCurve = .continuous
+                    }
+                    container.addSubview(shadowView)
+                    container.addSubview(clippingView)
+                    clippingView.addSubview(blurView)
+                    self.addSubview(container)
+                    
+                    self.legacyContainerView = container
+                    self.legacyShadowView = shadowView
+                    self.legacyBackgroundView = blurView
+                    self.legacyClippingView = clippingView
+                }
+                // The frame is set through bounds and center, so the scale animations keep it.
+                container.bounds = CGRect(origin: .zero, size: backgroundFrame.size)
+                container.center = backgroundFrame.center
+                shadowView.frame = CGRect(origin: .zero, size: backgroundFrame.size).insetBy(dx: -30.0, dy: -30.0)
+                clippingView.frame = CGRect(origin: .zero, size: backgroundFrame.size)
+                blurView.frame = clippingView.bounds
+                blurView.updateColor(color: component.theme.contextMenu.backgroundColor, enableBlur: true, forceKeepBlur: true, transition: .immediate)
+                blurView.update(size: backgroundFrame.size, transition: .immediate)
+                
+                if let view = componentView.view {
+                    if view.superview == nil {
+                        clippingView.addSubview(view)
+                    }
+                    componentTransition.setFrame(view: view, frame: CGRect(origin: .zero, size: componentSize))
+                }
+                
+                self.buttonView.frame = CGRect(origin: .zero, size: availableSize)
+                self.buttonView.accessibilityLabel = component.strings.VoiceOver_DismissContextMenu
+                self.accessibilityViewIsModal = true
+                
+                return availableSize
+            }
+            
             if let view = componentView.view {
                 if view.superview == nil {
                     self.backgroundView.contentView.addSubview(view)
@@ -1488,6 +1670,8 @@ private final class MenuButtonComponent: Component {
     let text: String
     let isSelected: Bool
     let width: CGFloat?
+    /// Old Design: a 12.0 context menu row, highlighted edge to edge.
+    let usesOldDesign: Bool
     let action: () -> Void
     
     init(
@@ -1495,12 +1679,14 @@ private final class MenuButtonComponent: Component {
         text: String,
         isSelected: Bool,
         width: CGFloat?,
+        usesOldDesign: Bool = false,
         action: @escaping () -> Void
     ) {
         self.theme = theme
         self.text = text
         self.isSelected = isSelected
         self.width = width
+        self.usesOldDesign = usesOldDesign
         self.action = action
     }
 
@@ -1515,6 +1701,9 @@ private final class MenuButtonComponent: Component {
             return false
         }
         if lhs.width != rhs.width {
+            return false
+        }
+        if lhs.usesOldDesign != rhs.usesOldDesign {
             return false
         }
         return true
@@ -1607,9 +1796,15 @@ private final class MenuButtonComponent: Component {
                 }
             }
             
-            self.selectionLayer.backgroundColor = component.theme.contextMenu.itemHighlightedBackgroundColor.withMultipliedAlpha(0.5).cgColor
-            transition.setFrame(layer: self.selectionLayer, frame: CGRect(origin: .zero, size: size).insetBy(dx: 10.0, dy: 0.0))
-            self.selectionLayer.cornerRadius = size.height / 2.0
+            if component.usesOldDesign {
+                self.selectionLayer.backgroundColor = component.theme.contextMenu.itemHighlightedBackgroundColor.cgColor
+                transition.setFrame(layer: self.selectionLayer, frame: CGRect(origin: .zero, size: size))
+                self.selectionLayer.cornerRadius = 0.0
+            } else {
+                self.selectionLayer.backgroundColor = component.theme.contextMenu.itemHighlightedBackgroundColor.withMultipliedAlpha(0.5).cgColor
+                transition.setFrame(layer: self.selectionLayer, frame: CGRect(origin: .zero, size: size).insetBy(dx: 10.0, dy: 0.0))
+                self.selectionLayer.cornerRadius = size.height / 2.0
+            }
                        
             if self.button.superview == nil {
                 self.addSubview(self.button)
@@ -1634,17 +1829,21 @@ private final class MenuButtonComponent: Component {
 private final class RepeatMenuComponent: Component {
     let theme: PresentationTheme
     let strings: PresentationStrings
+    /// Old Design: rows and the group separator of a 12.0 context menu (44pt rows, an 8pt band, no inner padding).
+    let usesOldDesign: Bool
     let value: Int32?
     let valueUpdated: (Int32?) -> Void
     
     init(
         theme: PresentationTheme,
         strings: PresentationStrings,
+        usesOldDesign: Bool = false,
         value: Int32?,
         valueUpdated: @escaping (Int32?) -> Void
     ) {
         self.theme = theme
         self.strings = strings
+        self.usesOldDesign = usesOldDesign
         self.value = value
         self.valueUpdated = valueUpdated
     }
@@ -1654,6 +1853,9 @@ private final class RepeatMenuComponent: Component {
             return false
         }
         if lhs.strings !== rhs.strings {
+            return false
+        }
+        if lhs.usesOldDesign != rhs.usesOldDesign {
             return false
         }
         if lhs.value != rhs.value {
@@ -1699,7 +1901,10 @@ private final class RepeatMenuComponent: Component {
             self.component = component
             
             let sideInset: CGFloat = 18.0
-            let itemHeight: CGFloat = 40.0
+            let itemHeight: CGFloat = component.usesOldDesign ? 44.0 : 40.0
+            let topInset: CGFloat = component.usesOldDesign ? 0.0 : 12.0
+            let separatorHeight: CGFloat = component.usesOldDesign ? 8.0 : 20.0
+            let bottomInset: CGFloat = component.usesOldDesign ? 0.0 : 8.0
             
             let neverSize = self.never.update(
                 transition: transition,
@@ -1709,6 +1914,7 @@ private final class RepeatMenuComponent: Component {
                         text: component.strings.ScheduleMessage_RepeatPeriod_Never,
                         isSelected: component.value == nil,
                         width: self.width,
+                        usesOldDesign: component.usesOldDesign,
                         action: { [weak self] in
                             guard let self else {
                                 return
@@ -1720,7 +1926,7 @@ private final class RepeatMenuComponent: Component {
                 environment: {},
                 containerSize: CGSize(width: availableSize.width, height: itemHeight)
             )
-            let neverFrame = CGRect(origin: CGPoint(x: 0.0, y: 12.0), size: neverSize)
+            let neverFrame = CGRect(origin: CGPoint(x: 0.0, y: topInset), size: neverSize)
             if let neverView = self.never.view {
                 if neverView.superview == nil {
                     self.addSubview(neverView)
@@ -1729,7 +1935,7 @@ private final class RepeatMenuComponent: Component {
             }
             
             var maxWidth: CGFloat = 0.0
-            var originY: CGFloat = 72.0
+            var originY: CGFloat = neverFrame.maxY + separatorHeight
             for value in self.values {
                 let itemView: ComponentView<Empty>
                 if let current = self.itemViews[value] {
@@ -1767,6 +1973,7 @@ private final class RepeatMenuComponent: Component {
                             text: repeatString,
                             isSelected: component.value == value,
                             width: self.width,
+                            usesOldDesign: component.usesOldDesign,
                             action: { [weak self] in
                                 guard let self else {
                                     return
@@ -1786,13 +1993,18 @@ private final class RepeatMenuComponent: Component {
                     }
                     transition.setFrame(view: itemView, frame: itemFrame)
                 }
-                originY += 40.0
+                originY += itemHeight
             }
             
-            let size = CGSize(width: maxWidth, height: originY + 8.0)
+            let size = CGSize(width: maxWidth, height: originY + bottomInset)
             
-            self.separator.backgroundColor = component.theme.contextMenu.primaryColor.withMultipliedAlpha(0.5).cgColor
-            self.separator.frame = CGRect(origin: CGPoint(x: sideInset, y: 62.0), size: CGSize(width: size.width - sideInset * 2.0, height: UIScreenPixel))
+            if component.usesOldDesign {
+                self.separator.backgroundColor = component.theme.contextMenu.sectionSeparatorColor.cgColor
+                self.separator.frame = CGRect(origin: CGPoint(x: 0.0, y: neverFrame.maxY), size: CGSize(width: size.width, height: separatorHeight))
+            } else {
+                self.separator.backgroundColor = component.theme.contextMenu.primaryColor.withMultipliedAlpha(0.5).cgColor
+                self.separator.frame = CGRect(origin: CGPoint(x: sideInset, y: 62.0), size: CGSize(width: size.width - sideInset * 2.0, height: UIScreenPixel))
+            }
             
             if self.width == nil {
                 self.width = maxWidth
@@ -1814,35 +2026,51 @@ private final class RepeatMenuComponent: Component {
     }
 }
 
+/// The time of day to the second: hour, minute and second wheels (and AM/PM in a 12-hour format) on the
+/// selected day. `UIDatePicker` has no seconds wheel, so the wheels are a `UIPickerView`.
 private final class TimeMenuComponent: Component {
+    let theme: PresentationTheme
+    let dateTimeFormat: PresentationDateTimeFormat
     let value: Date
     let valueUpdated: (Date) -> Void
 
     init(
+        theme: PresentationTheme,
+        dateTimeFormat: PresentationDateTimeFormat,
         value: Date,
         valueUpdated: @escaping (Date) -> Void
     ) {
+        self.theme = theme
+        self.dateTimeFormat = dateTimeFormat
         self.value = value
         self.valueUpdated = valueUpdated
     }
 
     public static func == (lhs: TimeMenuComponent, rhs: TimeMenuComponent) -> Bool {
-        return lhs.value == rhs.value
+        return lhs.theme === rhs.theme && lhs.dateTimeFormat == rhs.dateTimeFormat && lhs.value == rhs.value
     }
 
-    public final class View: UIView {
-        private let picker = UIDatePicker()
+    public final class View: UIView, UIPickerViewDataSource, UIPickerViewDelegate {
+        private enum Wheel {
+            case hour
+            case minute
+            case second
+            case period
+        }
+
+        /// The hour, minute and second wheels wrap around: each repeats its values this many times, starting mid-way.
+        private static let loopCount = 400
+
+        private let picker = UIPickerView()
         private var component: TimeMenuComponent?
+        private var wheels: [Wheel] = []
+        private var uses12HourClock = false
 
         public override init(frame: CGRect) {
             super.init(frame: frame)
 
-            self.picker.datePickerMode = .time
-            if #available(iOS 13.4, *) {
-                self.picker.preferredDatePickerStyle = .wheels
-            }
-            self.picker.addTarget(self, action: #selector(valueChanged), for: .valueChanged)
-
+            self.picker.dataSource = self
+            self.picker.delegate = self
             self.addSubview(self.picker)
         }
 
@@ -1850,26 +2078,143 @@ private final class TimeMenuComponent: Component {
             fatalError("init(coder:) has not been implemented")
         }
 
-        @objc private func valueChanged() {
-            guard let component = self.component else {
+        private func valueCount(_ wheel: Wheel) -> Int {
+            switch wheel {
+            case .hour:
+                return self.uses12HourClock ? 12 : 24
+            case .minute, .second:
+                return 60
+            case .period:
+                return 2
+            }
+        }
+
+        private func wraps(_ wheel: Wheel) -> Bool {
+            return wheel != .period
+        }
+
+        public func numberOfComponents(in pickerView: UIPickerView) -> Int {
+            return self.wheels.count
+        }
+
+        public func pickerView(_ pickerView: UIPickerView, numberOfRowsInComponent component: Int) -> Int {
+            let wheel = self.wheels[component]
+            return self.valueCount(wheel) * (self.wraps(wheel) ? View.loopCount : 1)
+        }
+
+        public func pickerView(_ pickerView: UIPickerView, widthForComponent component: Int) -> CGFloat {
+            return self.wheels[component] == .period ? 64.0 : 56.0
+        }
+
+        public func pickerView(_ pickerView: UIPickerView, rowHeightForComponent component: Int) -> CGFloat {
+            return 36.0
+        }
+
+        private func title(wheel: Wheel, value: Int) -> String {
+            switch wheel {
+            case .hour:
+                if self.uses12HourClock {
+                    return "\(value == 0 ? 12 : value)"
+                } else {
+                    return value < 10 ? "0\(value)" : "\(value)"
+                }
+            case .minute, .second:
+                return value < 10 ? "0\(value)" : "\(value)"
+            case .period:
+                let formatter = DateFormatter()
+                return value == 0 ? (formatter.amSymbol ?? "AM") : (formatter.pmSymbol ?? "PM")
+            }
+        }
+
+        public func pickerView(_ pickerView: UIPickerView, viewForRow row: Int, forComponent component: Int, reusing view: UIView?) -> UIView {
+            let label = (view as? UILabel) ?? UILabel()
+            let wheel = self.wheels[component]
+            label.text = self.title(wheel: wheel, value: row % self.valueCount(wheel))
+            label.font = UIFont.monospacedDigitSystemFont(ofSize: 22.0, weight: .regular)
+            label.textColor = self.component?.theme.actionSheet.primaryTextColor ?? .label
+            label.textAlignment = .center
+            return label
+        }
+
+        public func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
+            guard let current = self.component else {
                 return
             }
-            component.valueUpdated(self.picker.date)
+            var values: [Wheel: Int] = [:]
+            for (index, wheel) in self.wheels.enumerated() {
+                values[wheel] = pickerView.selectedRow(inComponent: index) % self.valueCount(wheel)
+            }
+            var hour = values[.hour] ?? 0
+            if self.uses12HourClock && (values[.period] ?? 0) == 1 {
+                hour += 12
+            }
+            let calendar = Calendar.current
+            var components = calendar.dateComponents([.era, .year, .month, .day], from: current.value)
+            components.hour = hour
+            components.minute = values[.minute] ?? 0
+            components.second = values[.second] ?? 0
+            if let date = calendar.date(from: components) {
+                current.valueUpdated(date)
+            }
+        }
+
+        private func select(date: Date, animated: Bool) {
+            let components = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
+            let hour = components.hour ?? 0
+            for (index, wheel) in self.wheels.enumerated() {
+                let value: Int
+                switch wheel {
+                case .hour:
+                    value = self.uses12HourClock ? hour % 12 : hour
+                case .minute:
+                    value = components.minute ?? 0
+                case .second:
+                    value = components.second ?? 0
+                case .period:
+                    value = hour >= 12 ? 1 : 0
+                }
+                let count = self.valueCount(wheel)
+                let row: Int
+                if self.wraps(wheel) {
+                    // Keep the wheel's current lap so a small change does not spin it.
+                    let currentRow = self.picker.selectedRow(inComponent: index)
+                    let lap = currentRow >= 0 && currentRow < count * View.loopCount ? currentRow / count : View.loopCount / 2
+                    row = lap * count + value
+                } else {
+                    row = value
+                }
+                if self.picker.selectedRow(inComponent: index) != row {
+                    self.picker.selectRow(row, inComponent: index, animated: animated)
+                }
+            }
         }
 
         func update(component: TimeMenuComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
             let previous = self.component
             self.component = component
 
-            if previous == nil || abs(component.value.timeIntervalSince(self.picker.date)) > 0.5 {
-                self.picker.setDate(component.value, animated: false)
+            let uses12HourClock = component.dateTimeFormat.timeFormat == .regular
+            if previous == nil || previous?.theme !== component.theme || self.uses12HourClock != uses12HourClock {
+                self.uses12HourClock = uses12HourClock
+                self.wheels = uses12HourClock ? [.hour, .minute, .second, .period] : [.hour, .minute, .second]
+                self.picker.reloadAllComponents()
+                for index in 0 ..< self.wheels.count {
+                    let wheel = self.wheels[index]
+                    if self.wraps(wheel) {
+                        self.picker.selectRow(View.loopCount / 2 * self.valueCount(wheel), inComponent: index, animated: false)
+                    }
+                }
+                self.select(date: component.value, animated: false)
+            } else if let previous, abs(previous.value.timeIntervalSince(component.value)) > 0.5 {
+                self.select(date: component.value, animated: false)
             }
 
-            let pickerSize = self.picker.sizeThatFits(availableSize)
-            let width = min(availableSize.width, max(pickerSize.width, 230.0))
-            let height = pickerSize.height > 0 ? pickerSize.height : 216.0
-
-            let frame = CGRect(origin: .zero, size: CGSize(width: width, height: height))
+            var width: CGFloat = 0.0
+            for wheel in self.wheels {
+                width += wheel == .period ? 64.0 : 56.0
+            }
+            width += CGFloat(self.wheels.count) * 8.0 + 24.0
+            let frame = CGRect(origin: .zero, size: CGSize(width: min(availableSize.width, width), height: 216.0))
             transition.setFrame(view: self.picker, frame: frame)
 
             return frame.size
