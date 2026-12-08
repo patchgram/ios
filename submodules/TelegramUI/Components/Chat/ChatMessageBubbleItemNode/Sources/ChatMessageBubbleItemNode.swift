@@ -1849,6 +1849,14 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         // Without bubbles a round video playing at full size takes the avatar column unless its transcription is
         // expanded; read only while the node shows a message without a bubble.
         let hasExpandedInstantVideoTranscription = self.item?.bubbleStyle.isBubbleless == true && self.contentNodes.contains(where: { ($0 as? ChatMessageInstantVideoBubbleContentNode)?.hasExpandedAudioTranscription == true })
+        // The round videos shown with their transcription expanded, by message: a reused node may still hold another
+        // message's content nodes, so the layout matches them to the message it lays out.
+        let expandedInstantVideoTranscriptionMessageIds = Set(self.contentNodes.compactMap { node -> EngineMessage.Id? in
+            guard let node = node as? ChatMessageInstantVideoBubbleContentNode, node.hasExpandedAudioTranscription else {
+                return nil
+            }
+            return node.item?.message.id
+        })
         
         let weakSelf = Weak(self)
         
@@ -1885,7 +1893,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 currentForwardInfo: currentForwardInfo,
                 isSelected: isSelected,
                 hideReplyForSnapshot: hideReplyForSnapshot,
-                hasExpandedInstantVideoTranscription: hasExpandedInstantVideoTranscription
+                hasExpandedInstantVideoTranscription: hasExpandedInstantVideoTranscription,
+                expandedInstantVideoTranscriptionMessageIds: expandedInstantVideoTranscriptionMessageIds
             )
         }
     }
@@ -1919,7 +1928,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         currentForwardInfo: ChatMessageAppliedForwardInfo?,
         isSelected: Bool?,
         hideReplyForSnapshot: Bool,
-        hasExpandedInstantVideoTranscription: Bool
+        hasExpandedInstantVideoTranscription: Bool,
+        expandedInstantVideoTranscriptionMessageIds: Set<EngineMessage.Id>
     ) -> (ListViewItemNodeLayout, (ListViewItemUpdateAnimation, ListViewItemApply, Bool) -> Void) {
         let isPreview = item.presentationData.isPreview
         // Patchgram "Shot": see `PresentationTheme.patchgramForceMessageAuthorInfo`.
@@ -2462,7 +2472,10 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 // keeps the ordinary allowance.
                 // Without bubbles the video grows, while playing, to the margins it is laid out between rather than to
                 // the screen's width.
-                if !bubbleStyle.isBubbleless && contentNodeItem.message.text.isEmpty {
+                // An expanded transcription also gives the message a real bubble (waveform, text, the reply and the
+                // author line above them), which this width would push off a narrow screen, so it keeps the ordinary
+                // allowance too.
+                if !bubbleStyle.isBubbleless && contentNodeItem.message.text.isEmpty && !expandedInstantVideoTranscriptionMessageIds.contains(contentNodeItem.message.id) {
                     maximumContentWidth = baseWidth - 20.0
                 }
                 hasInstantVideo = true
