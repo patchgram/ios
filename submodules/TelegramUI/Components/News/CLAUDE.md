@@ -435,6 +435,10 @@ gets News as any other.
   `feed.getFeed`). An account without Premium under `premium` gets no tab and no upsell. There is no News without the
   server's feed: the Added page built on the device from the subscribed channels (`AddedFeedSource.localChannels`,
   `LocalChannelsFeedContextImpl`, for dev accounts the server's feed was not offered to) was removed on 2026-11-26.
+- **Patchgram: the channel bar also follows Show News Tab.** The bar's News states and the title's mute badge read
+  `isChannelNewsBarEnabled`, which is `isNewsFeedEnabled` and `PatchgramTabBar.showNewsTab`: with the tab switched off
+  a channel shows the stock Join and Mute / Unmute (a join is a full one, never `forNews`), also one added to News
+  earlier.
 - **Premium is read live.** The gate takes `isPremium`. The tab bar follows the account peer's Premium status with the
   app config (`ApplicationContext.showNewsTabDisposable`), so the tab comes and goes with a subscription. Settings' rows
   read it from their own data's account peer (`data.peer`), which rebuilds them: `context.isPremium` is set by a

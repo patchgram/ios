@@ -49,3 +49,10 @@ public func isNewsFeedEnabled(appConfiguration: AppConfiguration, isPremium: Boo
         return false
     }
 }
+
+/// Patchgram: whether a channel's bottom bar and title use News (Add to News, Added to News / Chats, the title's mute
+/// icon). With Appearance ▸ Tabs ▸ Show News Tab off there is no News to add a channel to, so the bar is the stock Join
+/// and Mute / Unmute, also for a channel added to News earlier; otherwise as `isNewsFeedEnabled`.
+public func isChannelNewsBarEnabled(appConfiguration: AppConfiguration, isPremium: Bool, showNewsTab: Bool, apiIsAvailable: Bool = newsFeedApiIsAvailable) -> Bool {
+    return showNewsTab && isNewsFeedEnabled(appConfiguration: appConfiguration, isPremium: isPremium, apiIsAvailable: apiIsAvailable)
+}

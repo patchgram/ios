@@ -24,6 +24,7 @@ import ContextUI
 import NewsFeedSupport
 import NewsChannelIsland
 import ChatOverscrollIsland
+import PatchgramDesignCore
 
 // Patchgram: shared with `ChatChannelSubscriberInputPanelLegacyNode`. What the bar should say is one
 // decision — 12.9 rewrote only the drawing of it — so both renderers read this and neither owns it.
@@ -130,7 +131,7 @@ func actionForPeer(context: AccountContext, peer: EnginePeer, interfaceState: Ch
                 isBroadcast = true
             }
             // Before the participation switch below: a light join (in_news, not joined) shows the News states.
-            switch newsChannelBarAction(isBroadcast: isBroadcast, isInNews: channel.flags.contains(.isInNews), participation: participation, isMuted: isMuted, featureEnabled: isNewsFeedEnabled(appConfiguration: context.currentAppConfiguration.with { $0 }, isPremium: context.isPremium), pending: pending) {
+            switch newsChannelBarAction(isBroadcast: isBroadcast, isInNews: channel.flags.contains(.isInNews), participation: participation, isMuted: isMuted, featureEnabled: isChannelNewsBarEnabled(appConfiguration: context.currentAppConfiguration.with { $0 }, isPremium: context.isPremium, showNewsTab: PatchgramTabBar.showNewsTab), pending: pending) {
             case .addToNews:
                 return .addToNews
             case .addedToNews:

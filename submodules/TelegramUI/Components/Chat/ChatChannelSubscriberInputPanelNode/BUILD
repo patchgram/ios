@@ -34,6 +34,7 @@ swift_library(
         "//submodules/TelegramUI/Components/News/NewsFeedSupport",
         "//submodules/TelegramUI/Components/News/NewsChannelIsland",
         "//submodules/TelegramUI/Components/Chat/ChatOverscrollIsland",
+        "//submodules/PatchgramDesignCore:PatchgramDesignCore",
     ],
     visibility = [
         "//visibility:public",
