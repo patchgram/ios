@@ -76,8 +76,9 @@ public final class TabBarPreviewNode: ASDisplayNode {
         }
 
         // Each title is baked into its item's image, so the switch has to redraw them. The bar itself keeps
-        // track of what it last drew, so this costs nothing on the passes where nothing moved.
-        self.tabBarNode.updateTabNamesVisibility()
+        // track of what it last drew, so this costs nothing on the passes where nothing moved. Animated, the
+        // old items cross-fade into the new ones.
+        self.tabBarNode.updateTabNamesVisibility(transition: itemsTransition != nil ? .immediate : transition)
 
         transition.updateFrame(node: self.tabBarNode, frame: CGRect(origin: CGPoint(), size: size))
         // The bar makes new item nodes for a new set of tabs; laid out with the transition they would fly in from

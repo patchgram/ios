@@ -511,6 +511,10 @@ public final class TabBarComponent: Component {
     public let axis: Axis
     /// Icons without labels, on either axis.
     public let isCompact: Bool
+    /// The compactness the caller asked for, before Patchgram's "Show Tab Names" folds into `isCompact`. A change of
+    /// `isCompact` that only the switch caused is animated (the names fade out and the bar shrinks around the icons);
+    /// a caller's change of mode is not.
+    private let requestedIsCompact: Bool
     /// A horizontal regular bar takes iOS 27's portrait tab bar layout (`tabBarSystemItemsLayout`); without it, its
     /// items share the available width (`tabBarItemsLayout`), as where iOS would switch to its wide bar.
     public let usesSystemLayout: Bool
@@ -539,6 +543,7 @@ public final class TabBarComponent: Component {
         self.outerInsets = outerInsets
         self.layoutVersion = layoutVersion
         self.axis = axis
+        self.requestedIsCompact = isCompact
         self.isCompact = isCompact || !PatchgramTabBar.showTabNames
         self.usesSystemLayout = usesSystemLayout
     }
@@ -575,6 +580,9 @@ public final class TabBarComponent: Component {
             return false
         }
         if lhs.isCompact != rhs.isCompact {
+            return false
+        }
+        if lhs.requestedIsCompact != rhs.requestedIsCompact {
             return false
         }
         if lhs.usesSystemLayout != rhs.usesSystemLayout {
@@ -927,9 +935,10 @@ public final class TabBarComponent: Component {
 
             let previousComponent = self.component
             // A new axis or mode is applied without animation, so the capsule does not morph through
-            // intermediate shapes.
+            // intermediate shapes. "Show Tab Names" is the exception: it only moves a horizontal bar between its
+            // regular and compact heights, which the capsule follows smoothly while the names fade.
             var transition = transition
-            if let previousComponent, previousComponent.axis != component.axis || previousComponent.isCompact != component.isCompact || previousComponent.usesSystemLayout != component.usesSystemLayout {
+            if let previousComponent, previousComponent.axis != component.axis || previousComponent.requestedIsCompact != component.requestedIsCompact || previousComponent.usesSystemLayout != component.usesSystemLayout {
                 transition = .immediate
             }
             // Search is laid out on the horizontal axis only.
@@ -1618,17 +1627,23 @@ private final class ItemComponent: Component {
             let titleBottomInset: CGFloat = component.isSystemLayout ? 7.0 : 8.0
             let titleFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - titleSize.width) * 0.5), y: availableSize.height - titleBottomInset - titleSize.height), size: titleSize)
             if let titleView = self.title.view {
-                if PatchgramTabBar.showTabNames {
-                    if titleView.superview == nil {
-                        self.contextContainerView.contentView.addSubview(titleView)
-                    }
-                    titleView.frame = titleFrame
-                    alphaTransition.setAlpha(view: titleView, alpha: (!PatchgramTabBar.showTabNames || component.isSearchActive || !component.showsTitle) ? 0.0 : 1.0)
-                } else {
-                    alphaTransition.setAlpha(view: titleView, alpha: 0.0)
+                // The title stays in place while hidden, so "Show Tab Names" can fade it rather than pop it: it
+                // shrinks into the bottom edge of the icon-only item as the item shrinks, and rises out of it.
+                let isTitleVisible = PatchgramTabBar.showTabNames && component.showsTitle && !component.isSearchActive
+                var titleTransition = transition
+                if titleView.superview == nil {
+                    titleTransition = .immediate
+                    titleView.alpha = 0.0
+                    self.contextContainerView.contentView.addSubview(titleView)
                 }
-                titleView.frame = titleFrame
-                alphaTransition.setAlpha(view: titleView, alpha: (!PatchgramTabBar.showTabNames || component.isSearchActive || !component.showsTitle) ? 0.0 : 1.0)
+                var titlePosition = titleFrame.center
+                if !component.showsTitle {
+                    titlePosition.y = availableSize.height - titleSize.height * 0.5
+                }
+                titleTransition.setPosition(view: titleView, position: titlePosition)
+                titleTransition.setBounds(view: titleView, bounds: CGRect(origin: CGPoint(), size: titleFrame.size))
+                titleTransition.setScale(view: titleView, scale: component.showsTitle ? 1.0 : 0.5)
+                alphaTransition.setAlpha(view: titleView, alpha: isTitleVisible ? 1.0 : 0.0)
             }
 
             if let badgeText = badgeValue, !badgeText.isEmpty {

@@ -489,12 +489,30 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
     /// selecting a tab would redraw that one alone — which is exactly what it looked like, a bar that
     /// changed one item per tap. Cheap to call on every settings push; it does nothing until the value it
     /// last drew with actually moves.
-    func updateTabNamesVisibility() {
+    /// Redraws the items for the current "Show Tab Names". With an animated `transition` the old items cross-fade
+    /// into the new ones: the titles are baked into the item images, so they cannot fade on their own. Both
+    /// copies of an item travel with its icon, which is the one part they share, so the icon reads as one image
+    /// moving between its two places while only the title fades.
+    func updateTabNamesVisibility(transition: ContainedViewLayoutTransition = .immediate) {
         let tabNamesHidden = self.tabNamesHidden
         if self.appliedTabNamesHidden == tabNamesHidden {
             return
         }
+        let previousTabNamesHidden = self.appliedTabNamesHidden
         self.appliedTabNamesHidden = tabNamesHidden
+        
+        var crossFades: [(node: TabBarItemNode, snapshot: UIView, iconOffset: CGFloat)] = []
+        if transition.isAnimated, let previousTabNamesHidden, self.validLayout != nil, self.view.window != nil {
+            for container in self.tabBarNodeContainers {
+                let node = container.imageNode
+                guard !node.isHidden, node.alpha > 0.0, let snapshot = node.view.snapshotView(afterScreenUpdates: false) else {
+                    continue
+                }
+                snapshot.frame = node.frame
+                let iconOffset = tabBarItemIconVerticalOffset(image: container.item.image, horizontal: self.horizontal, centered: tabNamesHidden) - tabBarItemIconVerticalOffset(image: container.item.image, horizontal: self.horizontal, centered: previousTabNamesHidden)
+                crossFades.append((node, snapshot, iconOffset))
+            }
+        }
         
         for i in 0 ..< self.tabBarItems.count {
             self.updateNodeImage(i, layout: false)
@@ -502,6 +520,17 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
         
         if let validLayout = self.validLayout {
             self.updateLayout(size: validLayout.0, leftInset: validLayout.1, rightInset: validLayout.2, additionalSideInsets: validLayout.3, bottomInset: validLayout.4, transition: .immediate)
+        }
+        
+        let alphaTransition: ContainedViewLayoutTransition = .animated(duration: 0.25, curve: .easeInOut)
+        for crossFade in crossFades {
+            self.view.insertSubview(crossFade.snapshot, aboveSubview: crossFade.node.view)
+            transition.animatePositionAdditive(layer: crossFade.snapshot.layer, offset: CGPoint(), to: CGPoint(x: 0.0, y: crossFade.iconOffset), removeOnCompletion: false)
+            alphaTransition.updateAlpha(layer: crossFade.snapshot.layer, alpha: 0.0, completion: { [weak snapshot = crossFade.snapshot] _ in
+                snapshot?.removeFromSuperview()
+            })
+            transition.animatePositionAdditive(layer: crossFade.node.layer, offset: CGPoint(x: 0.0, y: -crossFade.iconOffset))
+            crossFade.node.layer.animateAlpha(from: 0.0, to: crossFade.node.alpha, duration: 0.25)
         }
     }
     
