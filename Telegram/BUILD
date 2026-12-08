@@ -577,7 +577,7 @@ official_communication_notifications_fragment = """
 # bundle id here means nothing on its own: the capability has to be enabled for its App ID and the
 # provisioning profile regenerated, or codesign refuses an entitlement the profile does not allow.
 communication_notifications_bundle_ids = official_bundle_ids + [
-    "com.patchgram",
+    "cc.patchgram",
 ]
 
 communication_notifications_fragment = official_communication_notifications_fragment if telegram_bundle_id in communication_notifications_bundle_ids else ""
@@ -607,7 +607,7 @@ background_gpu_fragment = official_background_gpu_fragment if telegram_bundle_id
 patchgram_app_attest_fragment = """
 <key>com.apple.developer.devicecheck.appattest-environment</key>
 <string>production</string>
-""" if telegram_bundle_id == "com.patchgram" else ""
+""" if telegram_bundle_id == "cc.patchgram" else ""
 
 plist_fragment(
     name = "TelegramEntitlements",

@@ -392,6 +392,45 @@ public final class PatchgramPremiumManager {
         }
     }
 
+    // Finishes an App Store claim or a device activation with the code the bot sent into the chat of
+    // the account that started it. `payload` is the bot `/start` parameter the server handed out
+    // (`premium_appstore_<claim>` or `premium_activate_<challenge>`); the code is read back from that
+    // account's own chat, which is what proves this app is signed in to it. Unsigned like the
+    // redemption: the code is the authentication, and it is single-use.
+    public func confirmWithBotCode(payload: String, code: String, completion: @escaping (Bool) -> Void) {
+        let urlString: String
+        if payload.hasPrefix("premium_appstore_") {
+            urlString = PatchgramVerificationConfiguration.premiumAppStoreClaimURLString(String(payload.dropFirst("premium_appstore_".count))) + "/confirm"
+        } else if payload.hasPrefix("premium_activate_") {
+            urlString = PatchgramVerificationConfiguration.premiumChallengeURLString(String(payload.dropFirst("premium_activate_".count))) + "/confirm"
+        } else {
+            completion(false)
+            return
+        }
+        guard let url = self.authenticatedURL(urlString) else {
+            completion(false)
+            return
+        }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30.0)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let headers = PatchgramVerificationConfiguration.apiRequestHeaders {
+            for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
+        }
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["code": code], options: [])
+        PatchgramEndpointSession.shared.dataTask(with: request) { [weak self] _, response, _ in
+            DispatchQueue.main.async {
+                let confirmed = (response as? HTTPURLResponse)?.statusCode == 200
+                if confirmed {
+                    // The session or the term exists now; the poll loops would find it on their next
+                    // tick, this only spares the wait.
+                    self?.refreshNow()
+                }
+                completion(confirmed)
+            }
+        }.resume()
+    }
+
     // Turns a paid App Store transaction into a subscription.
     //
     // Apple's signature says what was bought; it says nothing about which Telegram account should

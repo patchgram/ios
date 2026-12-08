@@ -8,6 +8,7 @@ import TextFormat
 import TelegramUIPreferences
 import PatchgramLegacyUI
 import AccountContext
+import LocalizedPeerData
 import ItemListUI
 import AlertUI
 import PresentationDataUtils
@@ -123,19 +124,28 @@ private enum PatchgramPremiumEntry: ItemListNodeEntry {
             // fork's other in-text links are, so the tap target reads as a link and not as a
             // paragraph that happens to be tappable.
             let text = NSMutableAttributedString(
-                string: patchgramLocalized("By subscribing to Patchgram Premium you agree to the Patchgram Privacy Policy."),
+                string: patchgramLocalized("By subscribing to Patchgram Premium you agree to the Patchgram Terms of Use and the Patchgram Privacy Policy."),
                 font: Font.regular(presentationData.fontSize.itemListBaseHeaderFontSize),
                 textColor: presentationData.theme.list.freeTextColor
             )
-            let linkRange = (text.string as NSString).range(of: patchgramLocalized("Patchgram Privacy Policy"))
-            if linkRange.location != NSNotFound {
-                text.addAttribute(NSAttributedString.Key(rawValue: TelegramTextAttributes.URL), value: "privacy", range: linkRange)
-                // `.custom` renders the string exactly as given — unlike `.markdown`, it colours
-                // nothing itself — so the accent has to be set here or the link reads as plain text.
-                text.addAttribute(.foregroundColor, value: presentationData.theme.list.itemAccentColor, range: linkRange)
+            for (title, target) in [("Patchgram Terms of Use", "terms"), ("Patchgram Privacy Policy", "privacy")] {
+                let linkRange = (text.string as NSString).range(of: patchgramLocalized(title))
+                if linkRange.location != NSNotFound {
+                    text.addAttribute(NSAttributedString.Key(rawValue: TelegramTextAttributes.URL), value: target, range: linkRange)
+                    // `.custom` renders the string exactly as given — unlike `.markdown`, it colours
+                    // nothing itself — so the accent has to be set here or the link reads as plain text.
+                    text.addAttribute(.foregroundColor, value: presentationData.theme.list.itemAccentColor, range: linkRange)
+                }
             }
-            return ItemListTextItem(presentationData: presentationData, text: .custom(context: actions.context, string: text), sectionId: self.section, linkAction: { _ in
-                actions.openPrivacyPolicy()
+            return ItemListTextItem(presentationData: presentationData, text: .custom(context: actions.context, string: text), sectionId: self.section, linkAction: { action in
+                switch action {
+                case let .tap(target):
+                    if target == "terms" {
+                        actions.openTermsOfUse()
+                    } else {
+                        actions.openPrivacyPolicy()
+                    }
+                }
             })
         case .actionsHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: patchgramLocalized("ACTIONS"), sectionId: self.section)
@@ -168,10 +178,11 @@ private final class PatchgramPremiumActions {
     let purchase: () -> Void
     let restore: () -> Void
     let openPrivacyPolicy: () -> Void
+    let openTermsOfUse: () -> Void
     let openSupport: () -> Void
     let openFeature: (PatchgramPremiumFeature) -> Void
 
-    init(context: AccountContext, activate: @escaping () -> Void, refresh: @escaping () -> Void, disconnect: @escaping () -> Void, purchase: @escaping () -> Void, restore: @escaping () -> Void, openPrivacyPolicy: @escaping () -> Void, openSupport: @escaping () -> Void, openFeature: @escaping (PatchgramPremiumFeature) -> Void) {
+    init(context: AccountContext, activate: @escaping () -> Void, refresh: @escaping () -> Void, disconnect: @escaping () -> Void, purchase: @escaping () -> Void, restore: @escaping () -> Void, openPrivacyPolicy: @escaping () -> Void, openTermsOfUse: @escaping () -> Void, openSupport: @escaping () -> Void, openFeature: @escaping (PatchgramPremiumFeature) -> Void) {
         self.context = context
         self.activate = activate
         self.refresh = refresh
@@ -179,6 +190,7 @@ private final class PatchgramPremiumActions {
         self.purchase = purchase
         self.restore = restore
         self.openPrivacyPolicy = openPrivacyPolicy
+        self.openTermsOfUse = openTermsOfUse
         self.openSupport = openSupport
         self.openFeature = openFeature
     }
@@ -200,7 +212,17 @@ public func patchgramPremiumController(context: AccountContext) -> ViewControlle
             }
             let _ = (sharedContext.activeAccountContexts |> take(1) |> deliverOnMainQueue).start(next: { accounts in
                 guard let target = accounts.accounts.first(where: { $0.1.account.peerId.id._internalGetInt64Value() == telegramId }) else { return }
-                sharedContext.switchToAccountAndOpenUrl(id: target.0, url: PatchgramVerificationConfiguration.currentBotURL(url))
+                let botUrl = PatchgramVerificationConfiguration.currentBotURL(url)
+                let openInBot = {
+                    sharedContext.switchToAccountAndOpenUrl(id: target.0, url: botUrl)
+                }
+                // The account that owns the subscription confirms this device in the background,
+                // whichever account is open; switching to it and opening the bot is the fallback.
+                guard let parsed = URL(string: botUrl) else {
+                    openInBot()
+                    return
+                }
+                patchgramConfirmThroughBot(context: target.1, url: parsed, fallback: openInBot)
             })
         }
     }
@@ -242,7 +264,11 @@ public func patchgramPremiumController(context: AccountContext) -> ViewControlle
         PatchgramPremiumManager.shared.redeemAppStorePurchase(
             signedTransaction: purchase.signedTransaction,
             openConfirmation: { url in
-                openUrl(url.absoluteString)
+                // The buyer stays on this screen: the account they are on confirms the purchase in
+                // the background, and the bot chat opens only if that cannot finish.
+                patchgramConfirmThroughBot(context: context, url: url, fallback: {
+                    openUrl(url.absoluteString)
+                })
             },
             completion: { outcome in
                 switch outcome {
@@ -319,6 +345,9 @@ public func patchgramPremiumController(context: AccountContext) -> ViewControlle
         openPrivacyPolicy: {
             openUrl("https://example.com/privacy")
         },
+        openTermsOfUse: {
+            openUrl("https://example.com/terms")
+        },
         openSupport: {
             openUrl("https://t.me/\(PatchgramVerificationConfiguration.botUsername)")
         },
@@ -351,6 +380,7 @@ public func patchgramPremiumController(context: AccountContext) -> ViewControlle
     navigationTitleView.updateTitleAlpha(0.0, transition: .immediate)
 
     let signal = combineLatest(queue: .mainQueue(),
+        context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)),
         context.sharedContext.presentationData,
         PatchgramPremiumManager.shared.state,
         PatchgramPurchaseManager.shared.offer,
@@ -359,7 +389,7 @@ public func patchgramPremiumController(context: AccountContext) -> ViewControlle
         PatchgramPremiumManager.shared.testFlightPaymentAccounts
     )
     |> deliverOnMainQueue
-    |> map { presentationData, state, offer, accountEntitled, pending, testFlightPaymentAccounts -> (ItemListControllerState, (ItemListNodeState, Any)) in
+    |> map { accountPeer, presentationData, state, offer, accountEntitled, pending, testFlightPaymentAccounts -> (ItemListControllerState, (ItemListNodeState, Any)) in
         // On the main queue, by the `combineLatest` above.
         navigationTitleView.update(theme: presentationData.theme)
         premiumActive = state.active
@@ -393,12 +423,7 @@ public func patchgramPremiumController(context: AccountContext) -> ViewControlle
         let footerAction: () -> Void
         let footerCaption: String?
         let supportCaption = patchgramLocalized("Need help? Contact support.")
-        if !state.active && state.entitled != true && !accountEntitled && PatchgramPurchaseManager.isTestFlightBuild && !testFlightPaymentAccounts.contains(context.account.peerId.id._internalGetInt64Value()) {
-            footerTitle = patchgramLocalized("Unavailable in TestFlight")
-            footerEnabled = false
-            footerAction = {}
-            footerCaption = nil
-        } else if let pending, !state.active {
+        if let pending, !state.active {
             // Paid for, not yet settled. Nothing else on this screen matters until it is: offering
             // Subscribe here would sell the same month twice, and Activate would not spend the
             // transaction that is already owed.
@@ -430,7 +455,17 @@ public func patchgramPremiumController(context: AccountContext) -> ViewControlle
             footerTitle = patchgramLocalizedFormat("Get 30 days for %@", offer.displayPrice)
             footerEnabled = true
             footerAction = actions.purchase
-            footerCaption = patchgramLocalized("One-time payment for 30 days. No automatic renewal.") + "\n" + supportCaption
+            // The purchase lands on the account this screen was opened from, without a step in the bot
+            // that used to say so, so the caption says it before the buyer pays.
+            let linkedAccount = accountPeer.map { peer -> String in
+                if let username = peer.addressName, !username.isEmpty {
+                    return "@" + username
+                }
+                return peer.compactDisplayTitle
+            }
+            footerCaption = patchgramLocalized("One-time payment for 30 days. No automatic renewal.")
+                + (linkedAccount.map { "\n" + patchgramLocalizedFormat("Premium will be linked to %@.", $0) } ?? "")
+                + "\n" + supportCaption
         } else {
             // No product resolved from the App Store yet, so there is nothing to buy. A live-looking
             // button that fails on tap would be worse than one that says so by being grey.

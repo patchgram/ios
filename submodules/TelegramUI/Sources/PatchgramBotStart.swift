@@ -17,10 +17,8 @@ import PatchgramLegacyUI
 /// subtitle read. So there is no button and no parameter on screen, by construction rather than by
 /// a second rule saying so.
 func patchgramBotStartBehavior(peer: EnginePeer) -> ChatControllerInitialBotStartBehavior {
-    // @benzinogrambot activates Premium too: its `/start` payload is sent at once, like our own bot's.
     let automaticStartUsernames: Set<String> = [
-        PatchgramVerificationConfiguration.botUsername.lowercased(),
-        "benzinogrambot"
+        PatchgramVerificationConfiguration.botUsername.lowercased()
     ]
     let matchesPrimaryUsername = peer.addressName.map { automaticStartUsernames.contains($0.lowercased()) } ?? false
     let matchesActiveUsername = peer.usernames.contains { username in

@@ -6392,7 +6392,7 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
                 }).start()
             })
         case .linkDownloadOtherSitesInfo:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(patchgramLocalized("YouTube, SoundCloud, Instagram, VK, Rutube, Pinterest, Twitch, Dailymotion, Streamable and more. Send a link on its own and the video comes instead. If a site does not give the video, the link goes as it is.")), sectionId: self.section)
+            return ItemListTextItem(presentationData: presentationData, text: .plain(patchgramLocalized("Send a link on its own and its media comes instead, where the site allows it. If a site does not give the media, the link goes as it is.")), sectionId: self.section)
         case .downloadQualityHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: patchgramLocalized("QUALITY"), sectionId: self.section)
         case let .linkDownloadVideoQuality(value):

@@ -27,7 +27,7 @@ public final class PatchgramPurchaseManager {
 
     /// The subscription product. Nothing resolves until this identifier exists in App Store Connect;
     /// until then `offer` stays nil and the button says so by being disabled.
-    public static let productIdentifier = "com.patchgram.premium.monthly"
+    public static let productIdentifier = "cc.patchgram.premium.monthly"
 
     private static let appAccountTokenDefaultsKey = "patchgram.premium.appAccountToken"
     private static let settledTransactionsDefaultsKey = "patchgram.premium.settledTransactions"

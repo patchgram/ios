@@ -4,7 +4,7 @@
 # iOS Bazel build (apple_prebuilt_watchos_application) compiles with
 # `xcodebuild -configuration Release`. Differs from project.yml deliberately:
 #   - watchOS app target only (no watchapp2-container, no test/snapshot targets)
-#   - bundle id com.patchgram.watchkitapp, a companion of this fork's host app
+#   - bundle id cc.patchgram.watchkitapp, a companion of this fork's host app
 #   - signing configured for this fork's team, so the project can also be built onto a
 #     paired watch straight from Xcode; the embedded build is unaffected, because
 #     Telegram/prebuilt_watchos_build.sh passes CODE_SIGNING_ALLOWED=NO, the api id/hash,
@@ -15,7 +15,7 @@
 # with project.yml. Do NOT add the container target or SnapshotPreviews here.
 name: tgwatch
 options:
-  bundleIdPrefix: com.patchgram   # only a fallback; the target sets PRODUCT_BUNDLE_IDENTIFIER itself
+  bundleIdPrefix: cc.patchgram   # only a fallback; the target sets PRODUCT_BUNDLE_IDENTIFIER itself
   developmentLanguage: en
   deploymentTarget:
     watchOS: "26.0"
@@ -78,11 +78,11 @@ targets:
         NSLocationWhenInUseUsageDescription: Share your current location in chats.
     settings:
       base:
-        # Companion of com.patchgram, this fork's host app. The embed build overrides this
+        # Companion of cc.patchgram, this fork's host app. The embed build overrides this
         # with "<host bundle id>.watchkitapp" anyway; the value here is what an Xcode build
         # onto a watch uses, and WKCompanionAppBundleIdentifier derives from it via
         # $(PRODUCT_BUNDLE_IDENTIFIER:base).
-        PRODUCT_BUNDLE_IDENTIFIER: com.patchgram.watchkitapp
+        PRODUCT_BUNDLE_IDENTIFIER: cc.patchgram.watchkitapp
         DEVELOPMENT_TEAM: YOUR_TEAM_ID
         TARGETED_DEVICE_FAMILY: "4"
         GENERATE_INFOPLIST_FILE: "NO"

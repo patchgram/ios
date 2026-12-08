@@ -1,5 +1,5 @@
 {
-	"bundle_id": "com.patchgram",
+	"bundle_id": "cc.patchgram",
 	"api_id": "{! get one at https://my.telegram.org/apps !}",
 	"api_hash": "{! get one at https://my.telegram.org/apps !}",
 	"team_id": "{! your Apple Developer team id !}",

@@ -15,8 +15,7 @@ public enum PatchgramEndpointPolicy {
         "mEflZT5enoR1FuXLgYYGqnVEoZvmf9c2bVBpiOjYQ0c=", // GTS Root R4
     ]
 
-    // The API host uses Cloudflare's Let's Encrypt chain rather than GTS.
-    // Scope these CA pins to the new API host; legacy media hosts retain the GTS policy.
+    // Cloudflare can also issue the Patchgram edge certificates from Let's Encrypt.
     private static let patchgramDigests: Set<String> = [
         "s/tdAOmUzd8syaTuqfgGvFcn6DzA5Cmb+Vby1ST+U3Y=", // Let's Encrypt YE2
         "diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=", // ISRG Root X2
@@ -72,8 +71,9 @@ public enum PatchgramEndpointPolicy {
         guard SecTrustEvaluateWithError(serverTrust, &trustError) else {
             return (.cancelAuthenticationChallenge, nil)
         }
-        // Then require the host's own pinned CA in the validated chain.
-        let digests = challenge.protectionSpace.host.lowercased() == apiHost ? self.patchgramDigests : self.expectedDigests
+        // Then require one of the pinned CAs in the validated chain. Cloudflare's edge certificate for
+        // the Patchgram domains may come from either Google Trust Services or Let's Encrypt, so both are accepted.
+        let digests = self.expectedDigests.union(self.patchgramDigests)
         let chain = (SecTrustCopyCertificateChain(serverTrust) as? [SecCertificate]) ?? []
         for certificate in chain {
             if let digest = self.spkiSHA256Base64(for: certificate), digests.contains(digest) {
