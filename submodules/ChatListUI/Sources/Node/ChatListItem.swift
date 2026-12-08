@@ -4293,6 +4293,12 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                 authorAttributedString = nil
             }
             
+            // A draft's "Draft" label stands where the author is drawn, so the rule that hides an author who is
+            // the chat itself (a group posting as itself, an anonymous admin) is about the last message and must
+            // not take the label away: a topic whose last post was made as the group showed its draft unlabelled.
+            if hasDraft {
+                authorIsCurrentChat = false
+            }
             var effectiveAuthorTitle = (hideAuthor && !hasDraft) ? nil : authorAttributedString
             if compactChatList {
                 topForumTopicItems = []
