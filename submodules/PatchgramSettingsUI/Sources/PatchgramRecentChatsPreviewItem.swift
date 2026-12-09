@@ -66,6 +66,7 @@ private final class PatchgramRecentChatsPreviewItemNode: ListViewItemNode, ItemL
     private let bar = PatchgramRecentChatsBar(frame: .zero)
     private let label = UILabel()
     private var didApply = false
+    private var currentSettings: PatchgramRecentChatsSettings?
 
     init() {
         super.init(layerBacked: false)
@@ -97,7 +98,18 @@ private final class PatchgramRecentChatsPreviewItemNode: ListViewItemNode, ItemL
         let sideInset: CGFloat = PatchgramDesign.isLegacyDesignEnabled ? 0.0 : 16.0
         let inset = params.leftInset + sideInset
         let frame = CGRect(x: inset, y: item.settings.atBottom ? 28.0 : 18.0, width: max(0.0, params.width - inset - params.rightInset - sideInset), height: PatchgramRecentChatsBar.height)
-        self.bar.frame = frame
+        // "Chats at Bottom" flipped in the section drops and lifts the strip, and its arrow with it, as the folder
+        // preview does; every other re-layout places them at once.
+        let previousSettings = self.currentSettings
+        self.currentSettings = item.settings
+        let animateAtBottom = self.didApply && !UIAccessibility.isReduceMotionEnabled && previousSettings != nil && previousSettings?.atBottom != item.settings.atBottom
+        if animateAtBottom {
+            UIView.animate(withDuration: 0.4, delay: 0.0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0.0, options: [.beginFromCurrentState, .allowUserInteraction], animations: {
+                self.bar.frame = frame
+            })
+        } else {
+            self.bar.frame = frame
+        }
         let colors: [UIColor] = [.systemBlue, .systemGreen, .systemOrange, .systemPurple, .systemPink]
         let names = ["Alex", "Friends", "News", "Bot", "Topic"]
         let items = (0..<5).filter { item.settings.includesType($0) }.map { index in
@@ -105,10 +117,28 @@ private final class PatchgramRecentChatsPreviewItemNode: ListViewItemNode, ItemL
         }
         self.bar.update(context: item.context, theme: item.presentationData.theme, items: items, settings: item.settings, legacy: PatchgramDesign.isLegacyDesignEnabled, size: frame.size, animated: self.didApply, preview: true)
         self.arrow.image = generateTintedImage(image: UIImage(bundleImageName: "PatchgramArrowDown"), color: theme.list.itemSecondaryTextColor)
-        self.arrow.isHidden = !item.settings.atBottom
         // The arrow and the caption are centred between the insets, on the bar (they differ beside iPhone Duo's
         // strip; with equal insets this is the row's centre).
-        self.arrow.frame = CGRect(x: floor((params.width - 18.0 + params.leftInset - params.rightInset) * 0.5), y: 7.0, width: 18.0, height: 18.0)
+        let arrowFrame = CGRect(x: floor((params.width - 18.0 + params.leftInset - params.rightInset) * 0.5), y: 7.0, width: 18.0, height: 18.0)
+        let arrowCenter = CGPoint(x: arrowFrame.midX, y: arrowFrame.midY)
+        let arrowRaisedCenter = CGPoint(x: arrowFrame.midX, y: arrowFrame.midY - 8.0)
+        self.arrow.isHidden = false
+        self.arrow.bounds = CGRect(origin: CGPoint(), size: arrowFrame.size)
+        if animateAtBottom {
+            if item.settings.atBottom {
+                self.arrow.center = arrowRaisedCenter
+                self.arrow.alpha = 0.0
+            }
+            UIView.animate(withDuration: 0.4, delay: 0.0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0.0, options: [.beginFromCurrentState, .allowUserInteraction], animations: {
+                self.arrow.center = item.settings.atBottom ? arrowCenter : arrowRaisedCenter
+            })
+            UIView.animate(withDuration: 0.25, delay: 0.0, options: [.beginFromCurrentState, .allowUserInteraction], animations: {
+                self.arrow.alpha = item.settings.atBottom ? 1.0 : 0.0
+            })
+        } else {
+            self.arrow.center = arrowCenter
+            self.arrow.alpha = item.settings.atBottom ? 1.0 : 0.0
+        }
         self.label.text = patchgramLocalized("Preview")
         self.label.textColor = theme.list.itemSecondaryTextColor
         self.label.frame = CGRect(x: floor((params.leftInset - params.rightInset) * 0.5), y: contentHeight - 26.0, width: params.width, height: 20.0)
