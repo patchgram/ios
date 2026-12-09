@@ -93,24 +93,46 @@ public final class TabBarPreviewNode: ASDisplayNode {
     private struct ItemsTransition {
         var previousFrames: [String: CGRect]
         var removedSnapshots: [UIView]
+        /// Badges of kept tabs that went away or changed, to fade out where they stood.
+        var removedBadgeSnapshots: [UIView]
+        /// Kept tabs whose badge is new or changed, to grow in.
+        var appearingBadgeTitles: Set<String>
     }
 
     private func captureItemsTransition(previousItems: [Item], items: [Item]) -> ItemsTransition {
         let titles = Set(items.map(\.title))
+        var badges: [String: String] = [:]
+        for item in items {
+            if let badge = item.badge, !badge.isEmpty {
+                badges[item.title] = badge
+            }
+        }
         var previousFrames: [String: CGRect] = [:]
         var removedSnapshots: [UIView] = []
+        var removedBadgeSnapshots: [UIView] = []
+        var appearingBadgeTitles = Set<String>()
         for (index, item) in previousItems.enumerated() {
             guard index < self.tabBarNode.tabBarItems.count, let view = self.tabBarNode.viewForControllerTab(at: index) else {
                 continue
             }
             if titles.contains(item.title) {
                 previousFrames[item.title] = view.frame
+                let previousBadge = (item.badge?.isEmpty ?? true) ? nil : item.badge
+                if previousBadge != badges[item.title] {
+                    if badges[item.title] != nil {
+                        appearingBadgeTitles.insert(item.title)
+                    }
+                    if previousBadge != nil, let badgeView = self.tabBarNode.badgeViewForControllerTab(at: index), let snapshot = badgeView.snapshotView(afterScreenUpdates: false) {
+                        snapshot.frame = badgeView.convert(badgeView.bounds, to: self.view)
+                        removedBadgeSnapshots.append(snapshot)
+                    }
+                }
             } else if let snapshot = view.snapshotView(afterScreenUpdates: false) {
                 snapshot.frame = view.frame
                 removedSnapshots.append(snapshot)
             }
         }
-        return ItemsTransition(previousFrames: previousFrames, removedSnapshots: removedSnapshots)
+        return ItemsTransition(previousFrames: previousFrames, removedSnapshots: removedSnapshots, removedBadgeSnapshots: removedBadgeSnapshots, appearingBadgeTitles: appearingBadgeTitles)
     }
 
     private func applyItemsTransition(_ itemsTransition: ItemsTransition, items: [Item], transition: ContainedViewLayoutTransition) {
@@ -133,12 +155,16 @@ public final class TabBarPreviewNode: ASDisplayNode {
                 if previousPosition != position {
                     view.layer.animatePosition(from: previousPosition, to: position, duration: duration, timingFunction: curve.timingFunction, mediaTimingFunction: curve.mediaTimingFunction)
                 }
+                if itemsTransition.appearingBadgeTitles.contains(item.title), let badgeView = self.tabBarNode.badgeViewForControllerTab(at: index) {
+                    badgeView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.25)
+                    badgeView.layer.animateSpring(from: 0.01 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: 0.5)
+                }
             } else {
                 view.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.25)
                 view.layer.animateSpring(from: 0.01 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: 0.5)
             }
         }
-        for snapshot in itemsTransition.removedSnapshots {
+        for snapshot in itemsTransition.removedBadgeSnapshots + itemsTransition.removedSnapshots {
             self.view.addSubview(snapshot)
             snapshot.layer.animateScale(from: 1.0, to: 0.01, duration: 0.25, removeOnCompletion: false)
             snapshot.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.25, removeOnCompletion: false, completion: { [weak snapshot] _ in

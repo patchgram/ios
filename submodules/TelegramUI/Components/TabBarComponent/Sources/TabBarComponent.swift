@@ -1649,6 +1649,9 @@ private final class ItemComponent: Component {
             if let badgeText = badgeValue, !badgeText.isEmpty {
                 let badge: TabBarBadgeView
                 var badgeTransition = transition
+                // A badge that appears in an animated update (a setting switched in a preview) grows in; the real
+                // bar's badge changes arrive immediate and pop in as before.
+                var badgeIsAppearing = false
                 if let current = self.badge {
                     badge = current
                 } else {
@@ -1656,6 +1659,7 @@ private final class ItemComponent: Component {
                     badge = TabBarBadgeView()
                     self.badge = badge
                     self.contextContainerView.contentView.addSubview(badge)
+                    badgeIsAppearing = !transition.animation.isImmediate
                 }
                 var badgeCustomColors: (background: UIColor, foreground: UIColor)?
                 if case .custom = component.theme.name {
@@ -1665,10 +1669,21 @@ private final class ItemComponent: Component {
                 // `_UIBarBadgeView` hangs 5pt into the icon's right edge, 2pt below the item's top.
                 let badgeFrame = CGRect(origin: CGPoint(x: iconMaxX - 5.0, y: 2.0 + badgeOffsetY), size: badgeSize)
                 badgeTransition.setFrame(view: badge, frame: badgeFrame)
+                if badgeIsAppearing {
+                    badge.alpha = 0.0
+                    transition.animateScale(view: badge, from: 0.001, to: 1.0)
+                }
                 alphaTransition.setAlpha(view: badge, alpha: component.isSearchActive ? 0.0 : 1.0)
             } else if let badge = self.badge {
                 self.badge = nil
-                badge.removeFromSuperview()
+                if transition.animation.isImmediate {
+                    badge.removeFromSuperview()
+                } else {
+                    transition.setScale(view: badge, scale: 0.001)
+                    alphaTransition.setAlpha(view: badge, alpha: 0.0, completion: { [weak badge] _ in
+                        badge?.removeFromSuperview()
+                    })
+                }
             }
 
             transition.setFrame(view: self.contextContainerView, frame: CGRect(origin: CGPoint(), size: availableSize))

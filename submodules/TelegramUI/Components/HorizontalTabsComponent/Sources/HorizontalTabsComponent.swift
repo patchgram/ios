@@ -1467,6 +1467,15 @@ private final class ItemComponent: Component {
         }
         
         func update(component: ItemComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
+            // A title whose text changes in an animated update (the All Chats title switched in a preview)
+            // cross-fades: the old text is snapshotted here and fades out where it stood while the new one fades in.
+            var previousTitleSnapshot: UIView?
+            if !transition.animation.isImmediate, case let .title(previousTitle)? = self.component?.tab.content, case let .title(title) = component.tab.content, previousTitle.text != title.text, let titleView = self.titleContent?.view, titleView.superview != nil, let snapshot = titleView.snapshotView(afterScreenUpdates: false) {
+                snapshot.layer.anchorPoint = CGPoint()
+                snapshot.frame = titleView.frame
+                titleView.superview?.insertSubview(snapshot, belowSubview: titleView)
+                previousTitleSnapshot = snapshot
+            }
             self.component = component
             
             self.containerView.isGestureEnabled = component.editing == nil
@@ -1661,6 +1670,16 @@ private final class ItemComponent: Component {
                 }
                 transition.setPosition(view: titleView, position: titleFrame.origin)
                 titleView.bounds = CGRect(origin: CGPoint(), size: titleFrame.size)
+                if let previousTitleSnapshot {
+                    transition.setPosition(view: previousTitleSnapshot, position: titleFrame.origin)
+                    let alphaTransition: ComponentTransition = .easeInOut(duration: 0.2)
+                    alphaTransition.animateAlpha(view: titleView, from: 0.0, to: 1.0)
+                    alphaTransition.setAlpha(view: previousTitleSnapshot, alpha: 0.0, completion: { [weak previousTitleSnapshot] _ in
+                        previousTitleSnapshot?.removeFromSuperview()
+                    })
+                }
+            } else {
+                previousTitleSnapshot?.removeFromSuperview()
             }
             
             if let customView = self.customContent?.view, let customContentSize {

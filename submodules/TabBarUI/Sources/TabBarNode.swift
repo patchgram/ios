@@ -543,6 +543,18 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
         let container = self.tabBarNodeContainers[index]
         return container.imageNode.view
     }
+
+    /// The tab's badge while it shows one (for the Appearance preview's badge animation).
+    func badgeViewForControllerTab(at index: Int) -> UIView? {
+        guard index < self.tabBarNodeContainers.count else {
+            return nil
+        }
+        let container = self.tabBarNodeContainers[index]
+        if container.badgeContainerNode.isHidden || !container.badgeContainerNode.isNodeLoaded || container.badgeContainerNode.view.superview == nil {
+            return nil
+        }
+        return container.badgeContainerNode.view
+    }
     
     private func reloadTabBarItems() {
         for node in self.tabBarNodeContainers {

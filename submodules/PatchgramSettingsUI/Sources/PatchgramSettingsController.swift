@@ -4042,6 +4042,17 @@ private final class PatchgramFoldersPreviewItemNode: ListViewItemNode, ItemListI
                 guard let self else {
                     return
                 }
+                // A switch flipped in the section animates the preview: All Chats and the badges grow in and out,
+                // the strip drops and rises with "Folders at Bottom", the spacing and the All Chats title change in
+                // place. The first layout and re-layouts with nothing changed are immediate.
+                let previousState = self.currentItem?.state
+                let transition: ComponentTransition
+                if let previousState, previousState != item.state {
+                    transition = .spring(duration: 0.4)
+                } else {
+                    transition = .immediate
+                }
+
                 if self.backgroundNode.supernode == nil {
                     self.insertSubnode(self.backgroundNode, at: 0)
                     self.insertSubnode(self.maskNode, at: 1)
@@ -4053,11 +4064,28 @@ private final class PatchgramFoldersPreviewItemNode: ListViewItemNode, ItemListI
                 self.backgroundNode.frame = CGRect(origin: CGPoint(x: 0.0, y: -min(insets.top, UIScreenPixel)), size: CGSize(width: params.width, height: contentHeight + min(insets.top, UIScreenPixel) + min(insets.bottom, UIScreenPixel)))
                 self.maskNode.frame = self.backgroundNode.frame.inset(by: UIEdgeInsets(top: 0.0, left: params.leftInset, bottom: 0.0, right: params.rightInset))
 
-                self.updateFolderTabs(item: item, params: params, transition: .immediate)
+                self.updateFolderTabs(item: item, params: params, transition: transition)
 
                 self.arrowView.image = generateTintedImage(image: UIImage(bundleImageName: "PatchgramArrowDown"), color: item.presentationData.theme.list.itemSecondaryTextColor)
-                self.arrowView.isHidden = !item.state.foldersAtBottom
-                self.arrowView.frame = CGRect(x: floor((params.width - 18.0 + params.leftInset - params.rightInset) * 0.5), y: 7.0, width: 18.0, height: 18.0)
+                let arrowFrame = CGRect(x: floor((params.width - 18.0 + params.leftInset - params.rightInset) * 0.5), y: 7.0, width: 18.0, height: 18.0)
+                if previousState?.foldersAtBottom != item.state.foldersAtBottom && !transition.animation.isImmediate {
+                    // The arrow drops in with the strip and lifts out with it.
+                    self.arrowView.frame = arrowFrame
+                    let fromFrame = arrowFrame.offsetBy(dx: 0.0, dy: -8.0)
+                    if item.state.foldersAtBottom {
+                        self.arrowView.alpha = 0.0
+                        transition.animatePosition(view: self.arrowView, from: CGPoint(x: fromFrame.midX, y: fromFrame.midY), to: CGPoint(x: arrowFrame.midX, y: arrowFrame.midY))
+                    }
+                    ComponentTransition.easeInOut(duration: 0.25).setAlpha(view: self.arrowView, alpha: item.state.foldersAtBottom ? 1.0 : 0.0)
+                    if !item.state.foldersAtBottom {
+                        // Faded out before the spring settles, so its snap back to the model position is unseen.
+                        transition.animatePosition(view: self.arrowView, from: CGPoint(x: arrowFrame.midX, y: arrowFrame.midY), to: CGPoint(x: fromFrame.midX, y: fromFrame.midY))
+                    }
+                } else {
+                    self.arrowView.frame = arrowFrame
+                    self.arrowView.alpha = item.state.foldersAtBottom ? 1.0 : 0.0
+                }
+                self.arrowView.isHidden = false
                 self.previewLabel.textColor = item.presentationData.theme.list.itemSecondaryTextColor
                 self.previewLabel.frame = CGRect(x: params.leftInset, y: contentHeight - 26.0, width: params.width - params.leftInset - params.rightInset, height: 20.0)
             })
