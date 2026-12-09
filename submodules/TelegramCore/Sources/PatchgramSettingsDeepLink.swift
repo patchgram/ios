@@ -81,6 +81,7 @@ public struct PatchgramSettingsDeepLink: Equatable {
         "messages/spoof-media-origin": .init(page: "messages", entry: "mediaOrigin", requiresPremium: false),
         "messages/double-tap-to-edit-messages": .init(page: "messages", entry: "doubleTapToEditMessages", requiresPremium: false),
         "messages/edit-text-when-forwarding": .init(page: "messages", entry: "editTextWhenForwarding", requiresPremium: false),
+        "messages/send-without-via-bot": .init(page: "messages", entry: "sendInlineResultsWithoutVia", requiresPremium: false),
         "messages/message-deletion-effects": .init(page: "messages", entry: "messageDeletionEffects", requiresPremium: false),
         "messages/send-media-in-hd": .init(page: "messages", entry: "sendMediaInHighQuality", requiresPremium: false),
         // The switch was called "Send photos in HD"; links made before the rename keep working.

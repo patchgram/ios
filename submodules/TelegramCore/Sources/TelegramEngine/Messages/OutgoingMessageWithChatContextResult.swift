@@ -6,7 +6,14 @@ func _internal_enqueueOutgoingMessageWithChatContextResult(account: Account, to 
     guard let message = _internal_outgoingMessageWithChatContextResult(to: peerId, threadId: threadId, botId: botId, result: result, replyToMessageId: replyToMessageId, replyToStoryId: replyToStoryId, hideVia: hideVia, silentPosting: silentPosting, scheduleTime: scheduleTime, sendPaidMessageStars: sendPaidMessageStars, postpone: postpone, correlationId: correlationId) else {
         return false
     }
-    let _ = enqueueMessages(account: account, peerId: peerId, messages: [message]).start()
+    // "Send Without via @bot": a cloud photo or document is written over Postbox's stored copy first, so the message
+    // carries the result's fresh file reference (`patchgramRefreshStoredCloudMedia`).
+    let _ = (account.postbox.transaction { transaction -> Void in
+        patchgramRefreshStoredCloudMedia(transaction: transaction, message: message)
+    }
+    |> mapToSignal { _ -> Signal<[MessageId?], NoError> in
+        return enqueueMessages(account: account, peerId: peerId, messages: [message])
+    }).start()
     return true
 }
 
@@ -16,6 +23,17 @@ func _internal_outgoingMessageWithChatContextResult(to peerId: PeerId, threadId:
         replyToMessageId = EngineMessageReplySubject(messageId: MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: MessageId.Id(clamping: threadId)), quote: nil, innerSubject: nil)
     }
     
+    // "Send Without via @bot": a secret chat already sends the content itself, so only the bot's name is left out
+    // there; elsewhere the content goes out as an ordinary message when it can be rebuilt.
+    var patchgramOmitsVia = false
+    if !hideVia && PatchgramRuntime.sendInlineResultsWithoutVia {
+        if peerId.namespace == Namespaces.Peer.SecretChat {
+            patchgramOmitsVia = true
+        } else if let message = patchgramPlainMessageWithChatContextResult(threadId: threadId, result: result, replyToMessageId: replyToMessageId, replyToStoryId: replyToStoryId, silentPosting: silentPosting, scheduleTime: scheduleTime, sendPaidMessageStars: sendPaidMessageStars, postpone: postpone, correlationId: correlationId) {
+            return message
+        }
+    }
+    
     var webpageUrl: String?
     if case let .webpage(_, _, url, _, _) = result.message {
         webpageUrl = url
@@ -23,7 +41,7 @@ func _internal_outgoingMessageWithChatContextResult(to peerId: PeerId, threadId:
     
     var attributes: [MessageAttribute] = []
     attributes.append(OutgoingChatContextResultMessageAttribute(queryId: result.queryId, id: result.id, hideVia: hideVia, webpageUrl: webpageUrl))
-    if !hideVia {
+    if !hideVia && !patchgramOmitsVia {
         attributes.append(InlineBotMessageAttribute(peerId: botId, title: nil))
     }
     if let scheduleTime = scheduleTime {

@@ -68,6 +68,7 @@
 | `pg://messages/seconds-in-messages/in-last-seen` | Seconds in messages → In last seen | — |
 | `pg://messages/seconds-in-messages/in-other-places` | Seconds in messages → In other places | — |
 | `pg://messages/send-media-in-hd` | Send media in HD | — |
+| `pg://messages/send-without-via-bot` | Send Without via @bot | — |
 | `pg://messages/shot` | Shot | — |
 | `pg://messages/show-media-origin` | Show media origin | — |
 | `pg://messages/spoof-media-origin` | Spoof media origin | — |

@@ -840,6 +840,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             PatchgramRuntime.otherProfileHideUsernamesFull = settings.otherProfileHideUsernamesFull
             PatchgramRuntime.doubleTapToEditMessages = settings.doubleTapToEditMessages
             PatchgramRuntime.editTextWhenForwarding = settings.editTextWhenForwarding
+            PatchgramRuntime.sendInlineResultsWithoutVia = settings.sendInlineResultsWithoutVia
             PatchgramRuntime.chatExport = settings.chatExport
             PatchgramRuntime.openMessageMenuOnTap = settings.openMessageMenuOnTap
             PatchgramRuntime.openVideoFilesInGallery = settings.openVideoFilesInGallery

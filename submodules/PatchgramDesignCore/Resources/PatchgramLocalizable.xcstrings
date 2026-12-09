@@ -14085,6 +14085,38 @@
         }
       }
     },
+    "Send Without via @bot": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send Without via @bot"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправлять без «via @bot»"
+          }
+        }
+      }
+    },
+    "An inline bot's result is sent as your own message, without \"via @bot\". Its buttons are not sent, and the bot cannot change the message later. Games, invoices and widgets are still sent through the bot.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An inline bot's result is sent as your own message, without \"via @bot\". Its buttons are not sent, and the bot cannot change the message later. Games, invoices and widgets are still sent through the bot."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Результат инлайн-бота отправляется как ваше собственное сообщение, без «via @bot». Его кнопки не отправляются, и бот не сможет потом изменить сообщение. Игры, счета и виджеты по-прежнему отправляются через бота."
+          }
+        }
+      }
+    },
     "Edit Text": {
       "localizations": {
         "en": {

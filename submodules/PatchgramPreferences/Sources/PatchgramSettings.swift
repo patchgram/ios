@@ -142,6 +142,9 @@ public struct PatchgramSettings: Codable, Equatable {
     /// "Edit Text" in the forward options menu: one forwarded message's text goes into the composer
     /// and is sent as a new message, without the sender (Patchgram → Messages).
     public var editTextWhenForwarding: Bool = true
+    /// "Send Without via @bot": an inline bot's result is sent as an ordinary message with its content, so the
+    /// recipients see no "via @bot" (Patchgram → Messages → Other, off by default; not a profile field).
+    public var sendInlineResultsWithoutVia: Bool = false
     /// The "Export … history" item in a chat profile's ⋯ menu (Patchgram Premium, off by default;
     /// Messages → Extended Essentials → Chat Export).
     public var chatExport: Bool = false
@@ -945,6 +948,7 @@ public struct PatchgramSettings: Codable, Equatable {
         self.contextShowBurn = try container.decodeIfPresent(Bool.self, forKey: "contextShowBurn") ?? false
         self.doubleTapToEditMessages = try container.decodeIfPresent(Bool.self, forKey: "doubleTapToEditMessages") ?? false
         self.editTextWhenForwarding = try container.decodeIfPresent(Bool.self, forKey: "editTextWhenForwarding") ?? true
+        self.sendInlineResultsWithoutVia = try container.decodeIfPresent(Bool.self, forKey: "sendInlineResultsWithoutVia") ?? false
         self.chatExport = try container.decodeIfPresent(Bool.self, forKey: "chatExport") ?? false
         self.openMessageMenuOnTap = try container.decodeIfPresent(Bool.self, forKey: "openMessageMenuOnTap") ?? false
         self.openVideoFilesInGallery = try container.decodeIfPresent(Bool.self, forKey: "openVideoFilesInGallery") ?? true
@@ -1273,6 +1277,7 @@ public struct PatchgramSettings: Codable, Equatable {
         try container.encode(self.contextShowBurn, forKey: "contextShowBurn")
         try container.encode(self.doubleTapToEditMessages, forKey: "doubleTapToEditMessages")
         try container.encode(self.editTextWhenForwarding, forKey: "editTextWhenForwarding")
+        try container.encode(self.sendInlineResultsWithoutVia, forKey: "sendInlineResultsWithoutVia")
         try container.encode(self.chatExport, forKey: "chatExport")
         try container.encode(self.openMessageMenuOnTap, forKey: "openMessageMenuOnTap")
         try container.encode(self.openVideoFilesInGallery, forKey: "openVideoFilesInGallery")
@@ -1566,6 +1571,7 @@ public struct PatchgramSettings: Codable, Equatable {
             && lhs.contextShowBurn == rhs.contextShowBurn
             && lhs.doubleTapToEditMessages == rhs.doubleTapToEditMessages
             && lhs.editTextWhenForwarding == rhs.editTextWhenForwarding
+            && lhs.sendInlineResultsWithoutVia == rhs.sendInlineResultsWithoutVia
             && lhs.chatExport == rhs.chatExport
             && lhs.openMessageMenuOnTap == rhs.openMessageMenuOnTap
             && lhs.openVideoFilesInGallery == rhs.openVideoFilesInGallery

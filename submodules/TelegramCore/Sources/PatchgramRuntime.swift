@@ -1671,6 +1671,10 @@ public final class PatchgramRuntime {
     /// "Edit Text" in the forward options menu (Patchgram → Messages). Read on the main queue
     /// when the menu is built.
     public static var editTextWhenForwarding: Bool = true
+    /// "Send Without via @bot" (Patchgram → Messages → Other): an inline bot's result is sent as an ordinary
+    /// message with its content instead of through `messages.sendInlineBotResult`, which is what makes the server
+    /// mark it "via @bot" (`_internal_outgoingMessageWithChatContextResult`). Read when the message is built.
+    public static var sendInlineResultsWithoutVia: Bool = false
 
     // "Chat Export": the "Export … history" item in a chat profile's ⋯ menu. Paid like the export
     // itself, so a stored or imported `true` shows nothing without an active lease.

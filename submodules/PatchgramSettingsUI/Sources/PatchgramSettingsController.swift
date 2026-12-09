@@ -1598,6 +1598,7 @@ private final class PatchgramMessagesArguments {
     let openContextMenuSettings: () -> Void
     let updateDoubleTapToEditMessages: (Bool) -> Void
     let updateEditTextWhenForwarding: (Bool) -> Void
+    let updateSendInlineResultsWithoutVia: (Bool) -> Void
     let updateRememberSendAsPeer: (Bool) -> Void
     let updateShowMediaOrigin: (Bool) -> Void
     let presentMediaOriginPicker: () -> Void
@@ -1626,7 +1627,7 @@ private final class PatchgramMessagesArguments {
     let openDisableReadMessagesExceptions: () -> Void
     let openDisableWritingStatusExceptions: () -> Void
 
-    init(openExtendedEssentials: @escaping () -> Void, openRecordingSettings: @escaping () -> Void, updateAlwaysOffline: @escaping (Bool) -> Void, updateDisableReadMessages: @escaping (Bool) -> Void, updateReadMessagesOnAction: @escaping (Bool) -> Void, updateDisableWritingStatus: @escaping (Bool) -> Void, updateLocalDrafts: @escaping (Bool) -> Void, updateSendMessagesWithDelay: @escaping (Bool) -> Void, updateSecondsInMessages: @escaping (Bool) -> Void, updateSecondsPlace: @escaping (TimestampSecondsPlace, Bool) -> Void, updateDisableTextSpoilers: @escaping (Bool) -> Void, updateDisableMediaSpoilers: @escaping (Bool) -> Void, updateSaveDeletedMessages: @escaping (Bool) -> Void, updateSaveDeletedFromBots: @escaping (Bool) -> Void, updateSaveEditHistory: @escaping (Bool) -> Void, openContextMenuSettings: @escaping () -> Void, updateDoubleTapToEditMessages: @escaping (Bool) -> Void, updateEditTextWhenForwarding: @escaping (Bool) -> Void, updateRememberSendAsPeer: @escaping (Bool) -> Void, updateShowMediaOrigin: @escaping (Bool) -> Void, presentMediaOriginPicker: @escaping () -> Void, updateMessageDeletionEffects: @escaping (Bool) -> Void, updateHidePreviewLinks: @escaping (Bool) -> Void, updateDisableWidgets: @escaping (Bool) -> Void, updateWarnMisleadingLinks: @escaping (Bool) -> Void, updateSendMediaInHighQuality: @escaping (Bool) -> Void, openShot: @escaping () -> Void, updateForwardedOriginalDate: @escaping (Bool) -> Void, updateShowForwardCounts: @escaping (Bool) -> Void, updateExactViewCounts: @escaping (Bool) -> Void, presentRecordingInputPicker: @escaping (MediaRecordingInput, String?, String?) -> Void, openExtendedCustomize: @escaping () -> Void, openExtendedCache: @escaping () -> Void, openProtectedContent: @escaping () -> Void, openDisableReadMessagesExceptions: @escaping () -> Void, openDisableWritingStatusExceptions: @escaping () -> Void) {
+    init(openExtendedEssentials: @escaping () -> Void, openRecordingSettings: @escaping () -> Void, updateAlwaysOffline: @escaping (Bool) -> Void, updateDisableReadMessages: @escaping (Bool) -> Void, updateReadMessagesOnAction: @escaping (Bool) -> Void, updateDisableWritingStatus: @escaping (Bool) -> Void, updateLocalDrafts: @escaping (Bool) -> Void, updateSendMessagesWithDelay: @escaping (Bool) -> Void, updateSecondsInMessages: @escaping (Bool) -> Void, updateSecondsPlace: @escaping (TimestampSecondsPlace, Bool) -> Void, updateDisableTextSpoilers: @escaping (Bool) -> Void, updateDisableMediaSpoilers: @escaping (Bool) -> Void, updateSaveDeletedMessages: @escaping (Bool) -> Void, updateSaveDeletedFromBots: @escaping (Bool) -> Void, updateSaveEditHistory: @escaping (Bool) -> Void, openContextMenuSettings: @escaping () -> Void, updateDoubleTapToEditMessages: @escaping (Bool) -> Void, updateEditTextWhenForwarding: @escaping (Bool) -> Void, updateSendInlineResultsWithoutVia: @escaping (Bool) -> Void, updateRememberSendAsPeer: @escaping (Bool) -> Void, updateShowMediaOrigin: @escaping (Bool) -> Void, presentMediaOriginPicker: @escaping () -> Void, updateMessageDeletionEffects: @escaping (Bool) -> Void, updateHidePreviewLinks: @escaping (Bool) -> Void, updateDisableWidgets: @escaping (Bool) -> Void, updateWarnMisleadingLinks: @escaping (Bool) -> Void, updateSendMediaInHighQuality: @escaping (Bool) -> Void, openShot: @escaping () -> Void, updateForwardedOriginalDate: @escaping (Bool) -> Void, updateShowForwardCounts: @escaping (Bool) -> Void, updateExactViewCounts: @escaping (Bool) -> Void, presentRecordingInputPicker: @escaping (MediaRecordingInput, String?, String?) -> Void, openExtendedCustomize: @escaping () -> Void, openExtendedCache: @escaping () -> Void, openProtectedContent: @escaping () -> Void, openDisableReadMessagesExceptions: @escaping () -> Void, openDisableWritingStatusExceptions: @escaping () -> Void) {
         self.openExtendedEssentials = openExtendedEssentials
         self.openRecordingSettings = openRecordingSettings
         self.updateAlwaysOffline = updateAlwaysOffline
@@ -1645,6 +1646,7 @@ private final class PatchgramMessagesArguments {
         self.openContextMenuSettings = openContextMenuSettings
         self.updateDoubleTapToEditMessages = updateDoubleTapToEditMessages
         self.updateEditTextWhenForwarding = updateEditTextWhenForwarding
+        self.updateSendInlineResultsWithoutVia = updateSendInlineResultsWithoutVia
         self.updateRememberSendAsPeer = updateRememberSendAsPeer
         self.updateShowMediaOrigin = updateShowMediaOrigin
         self.presentMediaOriginPicker = presentMediaOriginPicker
@@ -1724,6 +1726,8 @@ private enum PatchgramMessagesEntry: ItemListNodeEntry {
     case otherHeader
     case doubleTapToEditMessages(Bool)
     case editTextWhenForwarding(Bool)
+    case sendInlineResultsWithoutVia(Bool)
+    case sendInlineResultsWithoutViaFooter
     case messageDeletionEffects(Bool)
     case hideNotifications(Bool, Int32, Bool, Bool)
     case hidePreviewLinks(Bool)
@@ -1775,7 +1779,7 @@ private enum PatchgramMessagesEntry: ItemListNodeEntry {
             return PatchgramMessagesSection.contextMenu.rawValue
         case .mediaHeader, .showMediaOrigin, .mediaOrigin, .sendMediaInHighQuality, .shot, .openVideoFilesInGallery, .openVideoFilesInGalleryFooter:
             return PatchgramMessagesSection.media.rawValue
-        case .otherHeader, .doubleTapToEditMessages, .editTextWhenForwarding, .hideNotifications, .hidePreviewLinks, .disableWidgets, .warnMisleadingLinks, .warnMisleadingLinksFooter, .rememberSendAsPeer, .recordingInput, .recordingInputFooter:
+        case .otherHeader, .doubleTapToEditMessages, .editTextWhenForwarding, .sendInlineResultsWithoutVia, .sendInlineResultsWithoutViaFooter, .hideNotifications, .hidePreviewLinks, .disableWidgets, .warnMisleadingLinks, .warnMisleadingLinksFooter, .rememberSendAsPeer, .recordingInput, .recordingInputFooter:
             return PatchgramMessagesSection.other.rawValue
         case .disableTextSpoilers, .disableMediaSpoilers, .disableSpoilersFooter:
             return PatchgramMessagesSection.spoilers.rawValue
@@ -1858,6 +1862,10 @@ private enum PatchgramMessagesEntry: ItemListNodeEntry {
             return 310
         case .editTextWhenForwarding:
             return 315
+        case .sendInlineResultsWithoutVia:
+            return 316
+        case .sendInlineResultsWithoutViaFooter:
+            return 317
         case .messageDeletionEffects:
             return 330
         case .hideNotifications:
@@ -2039,6 +2047,12 @@ private enum PatchgramMessagesEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("Chat/Context Menu/Forward", theme: presentationData.theme), title: patchgramLocalized("Edit Text When Forwarding"), value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateEditTextWhenForwarding(value)
             })
+        case let .sendInlineResultsWithoutVia(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon(systemName: "at", theme: presentationData.theme), title: patchgramLocalized("Send Without via @bot"), value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.updateSendInlineResultsWithoutVia(value)
+            })
+        case .sendInlineResultsWithoutViaFooter:
+            return ItemListTextItem(presentationData: presentationData, text: .plain(patchgramLocalized("An inline bot's result is sent as your own message, without \"via @bot\". Its buttons are not sent, and the bot cannot change the message later. Games, invoices and widgets are still sent through the bot.")), sectionId: self.section)
         case let .messageDeletionEffects(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramTrash", theme: presentationData.theme), title: patchgramLocalized("Message Deletion Effects"), value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateMessageDeletionEffects(value)
@@ -2280,6 +2294,14 @@ private func patchgramMessagesController(context: AccountContext, extendedEssent
             let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { settings in
                 var settings = settings
                 settings.editTextWhenForwarding = value
+                return settings
+            }).start()
+        },
+        updateSendInlineResultsWithoutVia: { value in
+            PatchgramRuntime.sendInlineResultsWithoutVia = value
+            let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { settings in
+                var settings = settings
+                settings.sendInlineResultsWithoutVia = value
                 return settings
             }).start()
         },
@@ -2553,6 +2575,8 @@ private func patchgramMessagesController(context: AccountContext, extendedEssent
             entries.append(.otherHeader)
             entries.append(.doubleTapToEditMessages(settings.doubleTapToEditMessages))
             entries.append(.editTextWhenForwarding(settings.editTextWhenForwarding))
+            entries.append(.sendInlineResultsWithoutVia(settings.sendInlineResultsWithoutVia))
+            entries.append(.sendInlineResultsWithoutViaFooter)
             entries.append(.rememberSendAsPeer(settings.rememberSendAsPeer))
             entries.append(.hidePreviewLinks(settings.hidePreviewLinks))
             entries.append(.disableWidgets(settings.disableWidgets))
@@ -8112,6 +8136,8 @@ extension PatchgramMessagesEntry: PatchgramDeepLinkEntry {
         case .otherHeader: return "otherHeader"
         case .doubleTapToEditMessages: return "doubleTapToEditMessages"
         case .editTextWhenForwarding: return "editTextWhenForwarding"
+        case .sendInlineResultsWithoutVia: return "sendInlineResultsWithoutVia"
+        case .sendInlineResultsWithoutViaFooter: return "sendInlineResultsWithoutViaFooter"
         case .messageDeletionEffects: return "messageDeletionEffects"
         case .hideNotifications: return "hideNotifications"
         case .hidePreviewLinks: return "hidePreviewLinks"

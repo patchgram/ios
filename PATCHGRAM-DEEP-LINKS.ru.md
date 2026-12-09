@@ -68,6 +68,7 @@
 | `pg://messages/seconds-in-messages/in-last-seen` | Секунды во времени сообщений → В «был(а) в сети» | — |
 | `pg://messages/seconds-in-messages/in-other-places` | Секунды во времени сообщений → В остальных местах | — |
 | `pg://messages/send-media-in-hd` | Отправлять медиа в HD | — |
+| `pg://messages/send-without-via-bot` | Отправлять без «via @bot» | — |
 | `pg://messages/shot` | Снимок | — |
 | `pg://messages/show-media-origin` | Показывать источник медиа | — |
 | `pg://messages/spoof-media-origin` | Подмена источника медиа | — |

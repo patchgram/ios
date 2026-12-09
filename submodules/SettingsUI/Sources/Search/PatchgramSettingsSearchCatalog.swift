@@ -63,6 +63,7 @@ let patchgramSettingsSearchEntries: [PatchgramSettingsSearchEntry] = [
     PatchgramSettingsSearchEntry(path: "messages/seconds-in-messages/in-last-seen", title: "In last seen", parents: ["Messages", "Seconds in messages"], icon: "PatchgramClock"),
     PatchgramSettingsSearchEntry(path: "messages/seconds-in-messages/in-other-places", title: "In other places", parents: ["Messages", "Seconds in messages"], icon: "PatchgramClock"),
     PatchgramSettingsSearchEntry(path: "messages/send-media-in-hd", title: "Send media in HD", parents: ["Messages"], icon: "PatchgramHD"),
+    PatchgramSettingsSearchEntry(path: "messages/send-without-via-bot", title: "Send Without via @bot", parents: ["Messages"], icon: "system:at"),
     PatchgramSettingsSearchEntry(path: "messages/shot", title: "Shot", parents: ["Messages"], icon: "PatchgramShot"),
     PatchgramSettingsSearchEntry(path: "messages/show-media-origin", title: "Show media origin", parents: ["Messages"], icon: "PatchgramShow"),
     PatchgramSettingsSearchEntry(path: "messages/spoof-media-origin", title: "Spoof media origin", parents: ["Messages"], icon: "PatchgramCamera"),
