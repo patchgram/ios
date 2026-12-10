@@ -10,6 +10,8 @@ import ProfileLevelInfoScreen
 import ProfileModel
 import PeerWalletScreen
 import WalletSendScreen
+import WalletContext
+import UndoUI
 
 /// The header's taps (report I §6): the level badge's sheet, the name badge's Premium intro (an emoji status's with its
 /// pack) and a collectible status's gift. Ported from today's header actions, `displayPremiumIntro` and
@@ -18,6 +20,8 @@ final class ProfileHeaderTapHandler: ProfileActionHandler {
     private let environment: ProfileActionEnvironment
     /// Today's 1 s debounce on the Premium intro.
     private var lastPremiumIntroTimestamp: Double?
+    /// One refresh of `wallet_available` at a time (`openOwnMoney`).
+    private var isRefreshingWalletAvailability = false
 
     init(environment: ProfileActionEnvironment) {
         self.environment = environment
@@ -59,6 +63,8 @@ final class ProfileHeaderTapHandler: ProfileActionHandler {
     }
 
     /// Balance: the user's wallet, animating in from the pill; its Send opens the wallet's send screen, as today's.
+    /// On the account's own wallet (Settings, My Profile) the button is "Open My Money" and opens the Money screen, as
+    /// today's (`PeerInfoScreenImpl.headerNode.openWallet`), never a send to oneself.
     private func openWallet(sourceView: UIView?) {
         let environment = self.environment
         let context = environment.context
@@ -66,8 +72,15 @@ final class ProfileHeaderTapHandler: ProfileActionHandler {
             return
         }
         let card = (environment.data?.cachedData as? CachedUserData)?.walletCard
-        let screen = PeerWalletScreen(context: context, updatedPresentationData: environment.updatedPresentationData, peer: peer, card: card, sourceView: sourceView, sendMoney: { [weak environment] peerWalletScreen in
-            guard let environment, let walletContext = context.walletContext else {
+        let screen = PeerWalletScreen(context: context, updatedPresentationData: environment.updatedPresentationData, peer: peer, card: card, sourceView: sourceView, sendMoney: { [weak self, weak environment] peerWalletScreen in
+            guard let environment else {
+                return
+            }
+            if peer.id == context.account.peerId {
+                self?.openOwnMoney(from: peerWalletScreen)
+                return
+            }
+            guard let walletContext = context.walletContext else {
                 return
             }
             let sendController = WalletSendScreen(context: context, updatedPresentationData: environment.updatedPresentationData, useDefaultAccent: false, peer: peer, walletContext: walletContext, allowOpenRecipientChat: false, completed: { [weak environment] in
@@ -82,6 +95,37 @@ final class ProfileHeaderTapHandler: ProfileActionHandler {
             peerWalletScreen.openScreen(sendController)
         })
         environment.push(screen)
+    }
+
+    /// The Money screen from the own wallet's "Open My Money". `wallet_available` can be stale, so the server is asked
+    /// once before saying the wallet is unavailable, as the Settings row does (`SettingsActions`, `.wallet`).
+    private func openOwnMoney(from peerWalletScreen: PeerWalletScreen) {
+        let environment = self.environment
+        let context = environment.context
+        if WalletConfiguration.with(appConfiguration: context.currentAppConfiguration.with { $0 }).isAvailable {
+            peerWalletScreen.openScreen(context.sharedContext.makeWalletScreen(context: context))
+            return
+        }
+        if self.isRefreshingWalletAvailability {
+            return
+        }
+        self.isRefreshingWalletAvailability = true
+        let _ = (context.engine.accountData.refreshedAppConfiguration()
+        |> map(Optional.init)
+        |> timeout(5.0, queue: Queue.mainQueue(), alternate: .single(nil))
+        |> deliverOnMainQueue).start(next: { [weak self, weak peerWalletScreen] appConfiguration in
+            guard let self else {
+                return
+            }
+            self.isRefreshingWalletAvailability = false
+            if let appConfiguration, WalletConfiguration.with(appConfiguration: appConfiguration).isAvailable {
+                let _ = context.currentAppConfiguration.swap(appConfiguration)
+                peerWalletScreen?.openScreen(context.sharedContext.makeWalletScreen(context: context))
+            } else {
+                let presentationData = self.environment.presentationData
+                self.environment.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: presentationData.strings.Wallet_Unavailable, timeout: nil, customUndoText: nil), action: { _ in return false }), in: .window(.root))
+            }
+        })
     }
 
     private func openLevelInfo() {
