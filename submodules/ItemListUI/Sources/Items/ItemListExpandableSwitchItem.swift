@@ -338,6 +338,8 @@ public class ItemListExpandableSwitchItemNode: ListViewItemNode, ItemListItemNod
     func asyncLayout() -> (_ item: ItemListExpandableSwitchItem, _ params: ListViewItemLayoutParams, _ insets: ItemListNeighbors) -> (ListViewItemNodeLayout, (ListViewItemUpdateAnimation) -> Void) {
         let makeTitleLayout = TextNode.asyncLayout(self.titleNode)
         let makeTitleValueLayout = TextNode.asyncLayout(self.titleValueNode)
+        let switchSize = self.switchNode.calculateSizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude))
+        let expandArrowSize = UIImage(bundleImageName: "Item List/DisclosureArrow")?.size ?? CGSize(width: 7.0, height: 12.0)
         
         let currentItem = self.item
         var currentDisabledOverlayNode = self.disabledOverlayNode
@@ -386,11 +388,17 @@ public class ItemListExpandableSwitchItemNode: ListViewItemNode, ItemListItemNod
                 insets.bottom = 0.0
             }
             
-            let switchInset: CGFloat = item.showsSwitch ? 64.0 : 0.0
-            let (titleLayout, titleApply) = makeTitleLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: item.title, font: titleFont, textColor: item.presentationData.theme.list.itemPrimaryTextColor), backgroundColor: nil, maximumNumberOfLines: item.maximumNumberOfLines, truncationType: .end, constrainedSize: CGSize(width: params.width - leftInset - params.rightInset - switchInset - 32.0, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
-            
             let titleValue = "\(item.subItems.filter(\.isSelected).count)/\(item.subItems.count)"
-            let (titleValueLayout, titleValueApply) = makeTitleValueLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: titleValue, font: Font.bold(14.0), textColor: item.presentationData.theme.list.itemPrimaryTextColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: params.width - leftInset - params.rightInset - switchInset - titleLayout.size.width, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+            let (titleValueLayout, titleValueApply) = makeTitleValueLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: titleValue, font: Font.bold(14.0), textColor: item.presentationData.theme.list.itemPrimaryTextColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+            
+            // The count and the expand arrow trail the title, so the title's width leaves room for them as well as
+            // for the switch (its real size: iOS 26's is wider than the 51 pt this used to assume) and a gap before
+            // it. Without that a long title on a narrow screen pushed the count under the switch.
+            let switchInset: CGFloat = item.showsSwitch ? switchSize.width + 15.0 + 12.0 : 16.0
+            let expandArrowWidth = max(expandArrowSize.width, expandArrowSize.height) * 0.8
+            let titleAccessoryWidth = 9.0 + titleValueLayout.size.width + 9.0 + expandArrowWidth
+            let titleWidth = max(1.0, params.width - leftInset - params.rightInset - switchInset - titleAccessoryWidth)
+            let (titleLayout, titleApply) = makeTitleLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: item.title, font: titleFont, textColor: item.presentationData.theme.list.itemPrimaryTextColor), backgroundColor: nil, maximumNumberOfLines: item.maximumNumberOfLines, truncationType: .end, constrainedSize: CGSize(width: titleWidth, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
                         
             let verticalInset: CGFloat
             switch item.systemStyle {

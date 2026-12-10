@@ -112,7 +112,12 @@ open class IconSwitchNode: ASDisplayNode {
     }
     
     override open func calculateSizeThatFits(_ constrainedSize: CGSize) -> CGSize {
-        return CGSize(width: 51.0, height: 31.0)
+        // The view is a UISwitch, which iOS 26 draws wider; rows reserve this size for it (as `SwitchNode` does).
+        if #available(iOS 26.0, *) {
+            return CGSize(width: 63.0, height: 28.0)
+        } else {
+            return CGSize(width: 51.0, height: 31.0)
+        }
     }
     
     @objc func switchValueChanged(_ view: UISwitch) {

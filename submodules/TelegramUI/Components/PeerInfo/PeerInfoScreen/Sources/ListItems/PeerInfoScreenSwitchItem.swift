@@ -161,7 +161,8 @@ private final class PeerInfoScreenSwitchItemNode: PeerInfoScreenItemNode {
         
         let sideInset: CGFloat = 16.0 + safeInsets.left
         let leftInset = (item.icon == nil ? sideInset : sideInset + 29.0 + 16.0)
-        let rightInset: CGFloat = 56.0 + safeAreaInsets.right
+        // The switch's real width (iOS 26's is wider than the 51 pt the old 56 assumed), its 15 pt margin and a gap.
+        let rightInset: CGFloat = self.switchNode.calculateSizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)).width + 15.0 + 12.0 + safeInsets.right
         
         self.bottomSeparatorNode.backgroundColor = presentationData.theme.list.itemBlocksSeparatorColor
         
