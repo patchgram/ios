@@ -196,15 +196,58 @@ private func linkTextHost(_ text: String) -> String? {
     return host
 }
 
+/// The whole text when it is a single address in a scheme other than http(s): "tg://resolve?domain=x",
+/// "ton://transfer/…". Such text names its destination exactly, host or not, so only the same address
+/// matches it. Nil for anything else.
+private func linkTextSchemeAddress(_ text: String) -> String? {
+    let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if text.isEmpty || text.contains(where: { $0.isWhitespace }) {
+        return nil
+    }
+    guard let separator = text.range(of: "://"), separator.upperBound < text.endIndex else {
+        return nil
+    }
+    let scheme = text[text.startIndex ..< separator.lowerBound]
+    guard let first = scheme.unicodeScalars.first, CharacterSet.letters.contains(first), scheme.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) || "+-.".unicodeScalars.contains($0) }) else {
+        return nil
+    }
+    let lowercasedScheme = scheme.lowercased()
+    if lowercasedScheme == "http" || lowercasedScheme == "https" {
+        return nil
+    }
+    return text
+}
+
+/// An address as compared with a scheme-address link text: percent-decoded, case-folded, without a
+/// trailing slash.
+private func comparableSchemeAddress(_ address: String) -> String {
+    var address = (address.removingPercentEncoding ?? address).lowercased()
+    while address.hasSuffix("/") {
+        address.removeLast()
+    }
+    return address
+}
+
 /// Where a formatted link really goes, when its visible text is itself an address on another host:
 /// text "https://vkudaxte.ru" formatted as a link to google.com reads as one site and opens another.
+/// Text that is an address in another scheme ("tg://send_stars?to=…") is held to the whole address:
+/// it has no host to compare, and it reads as an in-app action while the link may open any site.
 /// Returns the address the link opens (as the opener parses it), nil when the text names no host or
 /// names the one the link opens. Any destination counts, t.me included: the point is the mismatch.
 public func misleadingLinkDestination(text: String, url: String) -> String? {
+    let trimmedUrl = url.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let textAddress = linkTextSchemeAddress(text) {
+        if comparableSchemeAddress(textAddress) == comparableSchemeAddress(trimmedUrl) {
+            return nil
+        }
+        if let destination = canonicalExternalUrl(from: trimmedUrl) {
+            return urlRemovingLoginPart(destination).absoluteString
+        }
+        return trimmedUrl
+    }
     guard let textHost = linkTextHost(text) else {
         return nil
     }
-    let trimmedUrl = url.trimmingCharacters(in: .whitespacesAndNewlines)
     let lowercasedUrl = trimmedUrl.lowercased()
     if lowercasedUrl.hasPrefix("mailto:") || lowercasedUrl.hasPrefix("tel:") {
         return trimmedUrl

@@ -133,6 +133,18 @@ final class UrlWhitelistTests: XCTestCase {
         XCTAssertNil(misleadingLinkDestination(text: "readme.", url: "https://evil.org"))
     }
 
+    // Text that is an address in another scheme names its destination as a whole: it has no host to compare, and
+    // "tg://send_stars?…" formatted as a link to a site reads as an in-app action while opening that site.
+    func testSchemeAddressLinkTextIsHeldToTheWholeAddress() {
+        XCTAssertEqual(misleadingLinkDestination(text: "tg://send_stars?to=desys?ref=maksimfisenko", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ"), "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        XCTAssertEqual(misleadingLinkDestination(text: "tg://resolve?domain=durov", url: "tg://resolve?domain=evil"), "tg://resolve?domain=evil")
+        XCTAssertEqual(misleadingLinkDestination(text: "ton://transfer/abc", url: "evil.org"), "http://evil.org")
+        XCTAssertNil(misleadingLinkDestination(text: "tg://resolve?domain=Durov", url: "tg://resolve?domain=durov"))
+        XCTAssertNil(misleadingLinkDestination(text: "tg://settings/", url: "tg://settings"))
+        XCTAssertNil(misleadingLinkDestination(text: "://nothing", url: "https://evil.org"))
+        XCTAssertNil(misleadingLinkDestination(text: "tg://", url: "https://evil.org"))
+    }
+
     // The open prompt finds a recorded misleading link by the address alone.
     func testRecordedMisleadingLinkIsFoundByAddress() {
         XCTAssertNil(misleadingLinkText(for: "https://recorded.example/never"))
