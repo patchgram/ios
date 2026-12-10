@@ -733,7 +733,9 @@ public class LegacyMessageInputPanelNode: ASDisplayNode, TGCaptionPanelView {
                 entities = generateTextEntities(inputText.string, enabledTypes: .all, currentEntities: generateChatInputTextEntities(inputText, maxAnimatedEmojisInText: 0))
             }
 
-            self.pushViewController(await self.context.sharedContext.makeTextProcessingScreen(
+            // Presented, not pushed: the media editor this panel sits in is itself presented over the chat
+            // (`presentLegacyMediaPickerGallery`), so a push lands in the chat's navigation stack beneath it.
+            let controller = await self.context.sharedContext.makeTextProcessingScreen(
                 context: self.context,
                 theme: defaultDarkColorPresentationTheme,
                 mode: .edit(
@@ -756,7 +758,9 @@ public class LegacyMessageInputPanelNode: ASDisplayNode, TGCaptionPanelView {
                     storeComposedRichMessageInPasteboard(text)
                 },
                 translateChat: nil
-            ))
+            )
+            self.prepareForPresentedController(controller)
+            self.present(controller)
         }
     }
 
