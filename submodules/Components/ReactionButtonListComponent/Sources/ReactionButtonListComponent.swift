@@ -1104,9 +1104,19 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
         }
         layout.spec.component.action(self, layout.spec.component.reaction.value, self.containerView)
         
-        if case .stars = layout.spec.component.reaction.value {
+        if case .stars = layout.spec.component.reaction.value, Self.canAffordStarsTap(context: layout.spec.component.context) {
             self.addStarsTap()
         }
+    }
+    
+    /// Patchgram: the tap pulse and its "+N" counter read as stars being sent, so they play only when the chat will
+    /// send one: with a known balance of at least one star. Otherwise the chat opens the top-up screen (or, with the
+    /// balance not loaded yet, sends nothing), and the counter must not suggest a star went out.
+    private static func canAffordStarsTap(context: AccountContext) -> Bool {
+        guard let balance = context.starsContext?.currentState?.balance else {
+            return false
+        }
+        return balance >= StarsAmount(value: 1, nanos: 0)
     }
     
     private func addStarsTap() {

@@ -407,49 +407,6 @@ extension ChatControllerImpl {
                         
                         let isFirst = !"".isEmpty
                         
-                        self.chatDisplayNode.historyNode.forEachItemNode { itemNode in
-                            if let itemNode = itemNode as? ChatMessageItemView, let item = itemNode.item {
-                                if item.message.id == message.id {
-                                    let chosenReaction: MessageReaction.Reaction = .stars
-                                    itemNode.awaitingAppliedReaction = (chosenReaction, { [weak self, weak itemNode] in
-                                        guard let self, let controller = controller else {
-                                            return
-                                        }
-                                        if let itemNode = itemNode, let targetView = itemNode.targetReactionView(value: chosenReaction) {
-                                            self.chatDisplayNode.messageTransitionNode.addMessageContextController(messageId: item.message.id, contextController: controller)
-                                            
-                                            var hideTargetButton: UIView?
-                                            if isFirst {
-                                                hideTargetButton = targetView.superview
-                                            }
-                                            
-                                            controller.dismissWithReaction(value: chosenReaction, targetView: targetView, hideNode: true, animateTargetContainer: hideTargetButton, addStandaloneReactionAnimation: { [weak self] standaloneReactionAnimation in
-                                                guard let self else {
-                                                    return
-                                                }
-                                                self.chatDisplayNode.messageTransitionNode.addMessageStandaloneReactionAnimation(messageId: item.message.id, standaloneReactionAnimation: standaloneReactionAnimation)
-                                                standaloneReactionAnimation.frame = self.chatDisplayNode.bounds
-                                                self.chatDisplayNode.addSubnode(standaloneReactionAnimation)
-                                            }, onHit: { [weak self, weak itemNode] in
-                                                guard let self else {
-                                                    return
-                                                }
-                                                if let itemNode = itemNode, let targetView = itemNode.targetReactionView(value: chosenReaction) {
-                                                    if !"".isEmpty {
-                                                        if self.context.sharedContext.energyUsageSettings.fullTranslucency {
-                                                            self.chatDisplayNode.wrappingNode.triggerRipple(at: targetView.convert(targetView.bounds.center, to: self.chatDisplayNode.view))
-                                                        }
-                                                    }
-                                                }
-                                            }, completion: {})
-                                        } else {
-                                            controller.dismiss()
-                                        }
-                                    })
-                                }
-                            }
-                        }
-                        
                         guard let starsContext = self.context.starsContext else {
                             return
                         }
@@ -502,6 +459,51 @@ extension ChatControllerImpl {
                                 })
                                 
                                 return
+                            }
+                            
+                            // Patchgram: the reaction animation plays once the star is really sent. Set before the balance
+                            // check, it also played (on the next relayout) when the top-up screen opened instead.
+                            strongSelf.chatDisplayNode.historyNode.forEachItemNode { itemNode in
+                                if let itemNode = itemNode as? ChatMessageItemView, let item = itemNode.item {
+                                    if item.message.id == message.id {
+                                        let chosenReaction: MessageReaction.Reaction = .stars
+                                        itemNode.awaitingAppliedReaction = (chosenReaction, { [weak self, weak itemNode] in
+                                            guard let self, let controller = controller else {
+                                                return
+                                            }
+                                            if let itemNode = itemNode, let targetView = itemNode.targetReactionView(value: chosenReaction) {
+                                                self.chatDisplayNode.messageTransitionNode.addMessageContextController(messageId: item.message.id, contextController: controller)
+                                            
+                                                var hideTargetButton: UIView?
+                                                if isFirst {
+                                                    hideTargetButton = targetView.superview
+                                                }
+                                            
+                                                controller.dismissWithReaction(value: chosenReaction, targetView: targetView, hideNode: true, animateTargetContainer: hideTargetButton, addStandaloneReactionAnimation: { [weak self] standaloneReactionAnimation in
+                                                    guard let self else {
+                                                        return
+                                                    }
+                                                    self.chatDisplayNode.messageTransitionNode.addMessageStandaloneReactionAnimation(messageId: item.message.id, standaloneReactionAnimation: standaloneReactionAnimation)
+                                                    standaloneReactionAnimation.frame = self.chatDisplayNode.bounds
+                                                    self.chatDisplayNode.addSubnode(standaloneReactionAnimation)
+                                                }, onHit: { [weak self, weak itemNode] in
+                                                    guard let self else {
+                                                        return
+                                                    }
+                                                    if let itemNode = itemNode, let targetView = itemNode.targetReactionView(value: chosenReaction) {
+                                                        if !"".isEmpty {
+                                                            if self.context.sharedContext.energyUsageSettings.fullTranslucency {
+                                                                self.chatDisplayNode.wrappingNode.triggerRipple(at: targetView.convert(targetView.bounds.center, to: self.chatDisplayNode.view))
+                                                            }
+                                                        }
+                                                    }
+                                                }, completion: {})
+                                            } else {
+                                                controller.dismiss()
+                                            }
+                                        })
+                                    }
+                                }
                             }
                             
                             let _ = (strongSelf.context.engine.messages.sendStarsReaction(id: message.id, count: 1, privacy: nil)
