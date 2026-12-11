@@ -34,6 +34,9 @@ final class ChatGiftPreviewItem: ListViewItem, ItemListItem, ListItemComponentAd
     let chatPeerId: EnginePeer.Id?
     let text: String
     let entities: [MessageTextEntity]
+    /// The files of the note's custom emoji, as the composer holds them: the preview's message carries them as
+    /// associated media, so its emoji draw from them rather than waiting for each file to be looked up by id.
+    let customEmojiFiles: [Int64: TelegramMediaFile]
     let upgradeStars: Int64?
     let chargeStars: Int64?
     let bottomInset: CGFloat
@@ -58,6 +61,7 @@ final class ChatGiftPreviewItem: ListViewItem, ItemListItem, ListItemComponentAd
         chatPeerId: EnginePeer.Id?,
         text: String,
         entities: [MessageTextEntity],
+        customEmojiFiles: [Int64: TelegramMediaFile] = [:],
         upgradeStars: Int64?,
         chargeStars: Int64?,
         bottomInset: CGFloat = 0.0,
@@ -81,6 +85,7 @@ final class ChatGiftPreviewItem: ListViewItem, ItemListItem, ListItemComponentAd
         self.chatPeerId = chatPeerId
         self.text = text
         self.entities = entities
+        self.customEmojiFiles = customEmojiFiles
         self.upgradeStars = upgradeStars
         self.chargeStars = chargeStars
         self.bottomInset = bottomInset
@@ -162,6 +167,9 @@ final class ChatGiftPreviewItem: ListViewItem, ItemListItem, ListItemComponentAd
             return false
         }
         if lhs.entities != rhs.entities {
+            return false
+        }
+        if Set(lhs.customEmojiFiles.keys) != Set(rhs.customEmojiFiles.keys) {
             return false
         }
         if lhs.upgradeStars != rhs.upgradeStars {
@@ -309,7 +317,11 @@ final class ChatGiftPreviewItemNode: ListViewItemNode {
                 } else {
                     messageFlags = [.Incoming]
                 }
-                let message = EngineRawMessage(stableId: 1, stableVersion: 0, id: EngineMessage.Id(peerId: chatPeerId, namespace: 0, id: 1), globallyUniqueId: nil, groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 66000, flags: messageFlags, tags: [], globalTags: [], localTags: [], customTags: [], forwardInfo: nil, author: peers[authorPeerId], text: "", attributes: [], media: media, peers: peers, associatedMessages: messages, associatedMessageIds: [], associatedMedia: [:], associatedThreadInfo: nil, associatedStories: [:])
+                var associatedMedia: [EngineMedia.Id: EngineRawMedia] = [:]
+                for (fileId, file) in item.customEmojiFiles {
+                    associatedMedia[EngineMedia.Id(namespace: Namespaces.Media.CloudFile, id: fileId)] = file
+                }
+                let message = EngineRawMessage(stableId: 1, stableVersion: 0, id: EngineMessage.Id(peerId: chatPeerId, namespace: 0, id: 1), globallyUniqueId: nil, groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 66000, flags: messageFlags, tags: [], globalTags: [], localTags: [], customTags: [], forwardInfo: nil, author: peers[authorPeerId], text: "", attributes: [], media: media, peers: peers, associatedMessages: messages, associatedMessageIds: [], associatedMedia: associatedMedia, associatedThreadInfo: nil, associatedStories: [:])
                 items.append(item.context.sharedContext.makeChatMessagePreviewItem(context: item.context, messages: [EngineMessage(message)], theme: item.componentTheme, strings: item.strings, wallpaper: item.wallpaper, fontSize: item.fontSize, chatBubbleCorners: item.chatBubbleCorners, dateTimeFormat: item.dateTimeFormat, nameOrder: item.nameDisplayOrder, forcedResourceStatus: nil, tapMessage: item.action.map { action in
                     return { _ in action() }
                 }, clickThroughMessage: nil, backgroundNode: currentBackgroundNode, availableReactions: nil, accountPeer: item.action == nil ? nil : peers[authorPeerId].flatMap(EnginePeer.init), isCentered: false, isPreview: true, isStandalone: false, rank: nil, rankRole: nil, showTextAsPlaceholder: false, expandPreviewText: false, isGiftMessageComposerPreview: item.action != nil, activateGiftMessageInput: item.activateInput, requestUpdate: nil))

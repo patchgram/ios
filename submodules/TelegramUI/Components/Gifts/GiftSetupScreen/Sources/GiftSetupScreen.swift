@@ -203,6 +203,19 @@ public final class PatchgramGiftSlotSelection {
     }
 }
 
+/// The files the composer already holds for the note's custom emoji, for the preview: rebuilt from entities alone
+/// they would be looked up by id again, and a note put back into the field (a grid square opened again) showed its
+/// Premium emoji in the field but not in the preview.
+private func patchgramCustomEmojiFiles(in text: NSAttributedString) -> [Int64: TelegramMediaFile] {
+    var result: [Int64: TelegramMediaFile] = [:]
+    text.enumerateAttribute(ChatTextInputAttributes.customEmoji, in: NSRange(location: 0, length: text.length), options: []) { value, _, _ in
+        if let value = value as? ChatTextInputTextCustomEmojiAttribute, let file = value.file {
+            result[value.fileId] = file
+        }
+    }
+    return result
+}
+
 private final class GiftSetupScreenComponent: Component {
     typealias EnvironmentType = ViewControllerComponentContainer.Environment
     
@@ -2047,6 +2060,7 @@ private final class GiftSetupScreenComponent: Component {
                                 chatPeerId: component.peerId,
                                 text: textInputText.string,
                                 entities: generateChatInputTextEntities(textInputText),
+                                customEmojiFiles: patchgramCustomEmojiFiles(in: textInputText),
                                 upgradeStars: self.includeUpgrade ? upgradeStars : nil,
                                 chargeStars: nil,
                                 bottomInset: max(0.0, inputBottomInset)
