@@ -169,6 +169,11 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
     /// Pinching the feed switches the modes (`NewsFeedPinch`): the lists' container scales about its centre.
     private var pinchRecognizer: UIPinchGestureRecognizer?
     private var pinchState = NewsFeedPinchState()
+    /// Patchgram: a swipe toward the other feed switches For you and Added, as a tap on its tab does
+    /// (`segmentSwipeDirections`). The tab bar's swipe keeps the outer directions only.
+    private var segmentSwipeRecognizer: InteractiveTransitionGestureRecognizer?
+    /// The current segment swipe has switched the feed already: one switch per swipe.
+    private var segmentSwipeDidSwitch = false
     /// The list whose open search the pinch folded under the top row while the list rested at its top. The fold was the
     /// pinch's, not the user's: once the pinch is over and the list rests, a search still within its fold opens again
     /// (`openSearchFoldedByPinch`).
@@ -764,6 +769,20 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
         pinchRecognizer.delegate = self.wrappedGestureRecognizerDelegate
         self.listsContainerNode.view.addGestureRecognizer(pinchRecognizer)
         self.pinchRecognizer = pinchRecognizer
+
+        // The tab bar's edge strips, so the two swipes start from the same places.
+        let segmentSwipeRecognizer = InteractiveTransitionGestureRecognizer(target: self, action: #selector(self.segmentSwipeGesture(_:)), allowedDirections: { [weak self] point in
+            guard let self else {
+                return []
+            }
+            return self.segmentSwipeDirections(at: self.view.convert(point, from: self.listsContainerNode.view))
+        }, edgeWidth: .widthMultiplier(factor: 1.0 / 6.0, min: 22.0, max: 80.0))
+        segmentSwipeRecognizer.centerDirectionsYieldToHorizontalGestures = true
+        segmentSwipeRecognizer.delegate = self.wrappedGestureRecognizerDelegate
+        segmentSwipeRecognizer.delaysTouchesBegan = false
+        segmentSwipeRecognizer.cancelsTouchesInView = true
+        self.listsContainerNode.view.addGestureRecognizer(segmentSwipeRecognizer)
+        self.segmentSwipeRecognizer = segmentSwipeRecognizer
     }
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -781,6 +800,43 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
         return false
     }
 
+    // MARK: Swipe between For you and Added (Patchgram)
+
+    /// The finger moving left brings Added in from For you, moving right brings For you back from Added; the other
+    /// direction stays the tab bar's (`tabBarSwipeAllowedDirections`). Not where the tab bar's swipe would not begin
+    /// either (`feedTakesHorizontalSwipe`).
+    private func segmentSwipeDirections(at point: CGPoint) -> InteractiveTransitionGestureRecognizerDirections {
+        guard self.feedTakesHorizontalSwipe(at: point) else {
+            return []
+        }
+        return self.selectedSegment == 0 ? [.leftCenter] : [.rightCenter]
+    }
+
+    @objc private func segmentSwipeGesture(_ recognizer: InteractiveTransitionGestureRecognizer) {
+        let target = self.selectedSegment == 0 ? 1 : 0
+        // Toward the target: negative while Added comes in from the right, positive while For you comes back.
+        let sign: CGFloat = target == 1 ? -1.0 : 1.0
+        switch recognizer.state {
+        case .began:
+            self.segmentSwipeDidSwitch = false
+            self.closeSwipedRows(animated: true)
+        case .changed:
+            // Switched as soon as the swipe is clearly one: the shutter then covers the swap while the finger is still
+            // down, as after a tap, instead of nothing moving until the release.
+            if !self.segmentSwipeDidSwitch, recognizer.translation(in: self.view).x * sign > 36.0 {
+                self.segmentSwipeDidSwitch = true
+                self.selectSegment(target)
+            }
+        case .ended:
+            if !self.segmentSwipeDidSwitch, recognizer.velocity(in: self.view).x * sign > 300.0 {
+                self.segmentSwipeDidSwitch = true
+                self.selectSegment(target)
+            }
+        default:
+            break
+        }
+    }
+
     // The lists' scrolling waits for the swipe to fail, as it waits for the navigation back swipe. Not for the pinch:
     // a single finger would then scroll only once the pinch gave up on a second one.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -792,42 +848,52 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
 
     // MARK: The tab bar's swipe between tabs
 
-    /// What the lists leave to the tab bar's swipe between tabs, for a touch at `point` in this node: both ways, on
-    /// either feed (no swipe pages between For you and Added since 2026-11-27: the tabs switch them), so News swipes to
-    /// Chats and back as the chat list's own pages do. Only on the lists, not on the header over them; not with the
+    /// What the lists leave to the tab bar's swipe between tabs, for a touch at `point` in this node: outward only, away
+    /// from the other feed (Patchgram: For you swipes left to Added and Added right to For you, `segmentSwipeGesture`),
+    /// so Added swipes on to Chats and For you back to the tab before News. Only on the lists, not on the header over them; not with the
     /// search open, during a tab's shutter or a pinch. Content with horizontal drags of its own keeps them: a gallery
     /// that scrolls sideways, a message widget's slider, a playing round video. A swipe from a For you row's edge zones
     /// stays the row's (Interesting, Not Interested), measured in the row as the row measures them
     /// (`newsRowRevealAllowed`): the tab bar's recognizer leaves zones of the same width, but from the screen's edges, and
     /// the rows end at the list's side safe insets, so in landscape the two differ.
     func tabBarSwipeAllowedDirections(at point: CGPoint) -> InteractiveTransitionGestureRecognizerDirections {
-        guard !self.isSearchActive, self.tappedSegment == nil, !self.isPinching else {
+        guard self.feedTakesHorizontalSwipe(at: point) else {
             return []
         }
+        // Patchgram: toward the other feed the swipe is News's own (`segmentSwipeDirections`): For you swipes left to
+        // Added, Added right to For you. Outward, to the tab beside News, it stays the tab bar's.
+        return self.selectedSegment == 0 ? [.rightCenter] : [.leftCenter]
+    }
+
+    /// Whether a horizontal swipe from `point` (in this node) belongs to the screen rather than to what it lands on.
+    private func feedTakesHorizontalSwipe(at point: CGPoint) -> Bool {
+        guard !self.isSearchActive, self.tappedSegment == nil, !self.isPinching else {
+            return false
+        }
         guard let hitView = self.view.hitTest(point, with: nil), hitView.isDescendant(of: self.listsContainerNode.view) else {
-            return []
+            return false
         }
         let activeList = self.activeList
         let pointInList = activeList.convert(point, from: self.view)
         if activeList.hasHorizontalScrollingRow(at: pointInList) {
-            return []
+            return false
         }
         if self.selectedSegment == 0, activeList.hasSwipeableRow(at: pointInList), newsRowRevealAllowed(touchX: pointInList.x - activeList.insets.left, width: activeList.bounds.width - activeList.insets.left - activeList.insets.right) {
-            return []
+            return false
         }
         // The post rows clear the reveal control's flag (`NewsPostRevealView`), so what still sets it is content of
         // their own.
         var current: UIView? = hitView
         while let view = current, view !== self.listsContainerNode.view {
             if view.disablesInteractiveTransitionGestureRecognizer {
-                return []
+                return false
             }
             if let test = view.interactiveTransitionGestureRecognizerTest, test(self.view.convert(point, to: view)) {
-                return []
+                return false
             }
             current = view.superview
         }
-        return [.leftCenter, .rightCenter]
+        return true
     }
 
     // MARK: Pinch (Compact ↔ Expanded)

@@ -559,10 +559,13 @@ concealed, in both modes; a tap on one reveals it in place and opens nothing.
   `revealRecognizerAvailabilityUpdated`, which the control calls right after (cleared anywhere else, it comes back
   with the next render, and the tab bar's swipe loses the middle of a row after any swipe). Its `…Now` closure blocks
   the tab bar's swipe over an active row, as the control's does, but not over one only sliding closed for a pending
-  layout. **No swipe pages between For you and Added** (since 2026-11-27, the user's call: the tabs switch them; the
-  pager, its settle and the header's blend of both feeds are gone): the feeds' horizontal swipes are the tab bar's, both
-  ways on either page, so News swipes to Chats and back (`NewsScreenNode.tabBarSwipeAllowedDirections`,
-  `[.leftCenter, .rightCenter]`). The row keeps the chat list's rule itself (`newsRowRevealAllowed`, in
+  layout. **No swipe *pages* between For you and Added** (since 2026-11-27: the pager, its settle and the header's blend
+  of both feeds are gone), but **a swipe toward the other feed switches them** (Patchgram, 2026-12-11): For you swiped
+  left opens Added, Added swiped right opens For you, through the tab's own shutter (`NewsScreenNode.segmentSwipeGesture`,
+  an `InteractiveTransitionGestureRecognizer` on the lists' container that switches once the finger has gone 36 pt, or
+  on a flick at the release). The other direction stays the tab bar's, so Added swipes on to Chats and For you back to
+  the tab before News (`NewsScreenNode.tabBarSwipeAllowedDirections`, `[.rightCenter]` on For you, `[.leftCenter]` on
+  Added). Both ask `feedTakesHorizontalSwipe`, so neither begins where the other would not. The row keeps the chat list's rule itself (`newsRowRevealAllowed`, in
   `gestureRecognizerShouldBegin`): a swipe from a For you row's edge zones (`newsRowRevealZoneWidth`, the chat list's
   folder pager edge width) is the row's, from the middle the tab bar's; Added's rows do not swipe. The tab bar's swipe
   begins neither over the header, the search, a pinch nor content with horizontal drags of its own, and a For you

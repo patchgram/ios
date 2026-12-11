@@ -43,8 +43,9 @@ public final class NewsScreen: ViewController {
         return self.displayNode as! NewsScreenNode
     }
 
-    /// The tab bar's swipe between tabs takes the feeds' horizontal swipes, both ways, but a For you row's edge zones and
-    /// content with drags of its own (`NewsScreenNode.tabBarSwipeAllowedDirections`).
+    /// The tab bar's swipe between tabs takes the feeds' horizontal swipes away from the other feed (toward it they switch
+    /// For you and Added), but not a For you row's edge zones and content with drags of its own
+    /// (`NewsScreenNode.tabBarSwipeAllowedDirections`).
     override public func tabBarSwipeAllowedDirections(at point: CGPoint) -> InteractiveTransitionGestureRecognizerDirections {
         guard self.isNodeLoaded else {
             return []

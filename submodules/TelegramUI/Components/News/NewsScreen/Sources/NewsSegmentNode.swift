@@ -84,8 +84,9 @@ final class NewsSegmentNode: ASDisplayNode {
         return size.width
     }
 
-    /// `action` also fires for the already selected tab; the screen scrolls that list to the top. Only a tap switches
-    /// the tabs: no swipe pages between the lists (2026-11-27).
+    /// `action` also fires for the already selected tab; the screen scrolls that list to the top. A tap switches the
+    /// tabs, and so does a swipe toward the other list (Patchgram, `NewsScreenNode.segmentSwipeGesture`), through the
+    /// same shutter.
     func update(context: AccountContext, size: CGSize, theme: PresentationTheme, strings: PresentationStrings, selectedIndex: Int, liftWhileSwitching: Bool, action: @escaping (Int) -> Void, transition: ComponentTransition) {
         let isLegacy = PatchgramDesign.isLegacyDesignEnabled
         if self.isLegacy != isLegacy {
