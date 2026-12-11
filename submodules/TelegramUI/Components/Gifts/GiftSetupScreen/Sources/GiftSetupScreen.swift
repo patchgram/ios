@@ -185,13 +185,17 @@ private final class GiftRecipientsAccessoryComponent: Component {
 public final class PatchgramGiftSlotSelection {
     public let isExisting: Bool
     public let initialText: String
+    /// The note's formatting and custom emoji. Without them a Premium emoji reaches the board as its
+    /// alt emoji: the field holds it as an attachment whose plain string is only the fallback glyph.
+    public let initialEntities: [MessageTextEntity]
     public let initialHideName: Bool
-    public let select: (String, Bool) -> Void
+    public let select: (String, [MessageTextEntity], Bool) -> Void
     public let delete: () -> Void
 
-    public init(isExisting: Bool, initialText: String, initialHideName: Bool, select: @escaping (String, Bool) -> Void, delete: @escaping () -> Void) {
+    public init(isExisting: Bool, initialText: String, initialEntities: [MessageTextEntity], initialHideName: Bool, select: @escaping (String, [MessageTextEntity], Bool) -> Void, delete: @escaping () -> Void) {
         self.isExisting = isExisting
         self.initialText = initialText
+        self.initialEntities = initialEntities
         self.initialHideName = initialHideName
         self.select = select
         self.delete = delete
@@ -812,7 +816,7 @@ private final class GiftSetupScreenComponent: Component {
                 if let inputPanelView = self.inputPanel.view as? MessageInputPanelComponent.View, case let .text(text) = inputPanelView.getSendMessageInput() {
                     textInputText = text
                 }
-                slotSelection.select(textInputText.string, self.hideName)
+                slotSelection.select(textInputText.string, generateChatInputTextEntities(textInputText), self.hideName)
                 return
             }
                         
@@ -2086,7 +2090,7 @@ private final class GiftSetupScreenComponent: Component {
                                 guard let self, let inputPanelView = self.inputPanel.view as? MessageInputPanelComponent.View else {
                                     return
                                 }
-                                inputPanelView.setSendMessageInput(value: .text(NSAttributedString(string: slotSelection.initialText)), updateState: true)
+                                inputPanelView.setSendMessageInput(value: .text(chatInputStateStringWithAppliedEntities(slotSelection.initialText, entities: slotSelection.initialEntities)), updateState: true)
                             }
                         }
                     }

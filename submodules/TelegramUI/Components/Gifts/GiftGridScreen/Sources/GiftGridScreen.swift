@@ -242,9 +242,10 @@ public final class PatchgramGiftGridScreen: ViewController {
                         patchgramSlotSelection: PatchgramGiftSlotSelection(
                             isExisting: false,
                             initialText: existing?.text ?? "",
+                            initialEntities: existing?.entities ?? [],
                             initialHideName: existing?.hideName ?? false,
-                            select: { [weak self] text, hideName in
-                                self?.setSlot(PatchgramGiftGridSlot(gift: gift, text: text, hideName: hideName), at: index)
+                            select: { [weak self] text, entities, hideName in
+                                self?.setSlot(PatchgramGiftGridSlot(gift: gift, text: text, entities: entities, hideName: hideName), at: index)
                                 returnToGrid()
                             },
                             delete: { [weak self] in
@@ -272,9 +273,10 @@ public final class PatchgramGiftGridScreen: ViewController {
                 patchgramSlotSelection: PatchgramGiftSlotSelection(
                     isExisting: true,
                     initialText: slot.text,
+                    initialEntities: slot.entities,
                     initialHideName: slot.hideName,
-                    select: { [weak self] text, hideName in
-                        self?.setSlot(PatchgramGiftGridSlot(gift: slot.gift, text: text, hideName: hideName), at: index)
+                    select: { [weak self] text, entities, hideName in
+                        self?.setSlot(PatchgramGiftGridSlot(gift: slot.gift, text: text, entities: entities, hideName: hideName), at: index)
                         dismissSlotController?()
                     },
                     delete: { [weak self] in
@@ -369,7 +371,7 @@ public final class PatchgramGiftGridScreen: ViewController {
             // from landing on the same second, which is what left a row's order up to chance.
             let plan = slots
             let sendOne: (PatchgramGiftGridSlot) -> Signal<SendBotPaymentResult, SendBotPaymentFormError> = { slot in
-                let source: BotPaymentInvoiceSource = .starGift(hideName: slot.hideName, includeUpgrade: false, peerId: peerId, giftId: slot.gift.id, text: slot.text, entities: [])
+                let source: BotPaymentInvoiceSource = .starGift(hideName: slot.hideName, includeUpgrade: false, peerId: peerId, giftId: slot.gift.id, text: slot.text, entities: slot.entities)
                 return BotCheckoutController.InputData.fetch(context: context, source: source)
                 |> `catch` { _ -> Signal<BotCheckoutController.InputData, SendBotPaymentFormError> in
                     return .fail(.generic)

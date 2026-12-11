@@ -9,11 +9,14 @@ import TelegramCore
 public struct PatchgramGiftGridSlot: Equatable {
     public var gift: StarGift.Gift
     public var text: String
+    /// The note's formatting and custom emoji, sent with it.
+    public var entities: [MessageTextEntity]
     public var hideName: Bool
 
-    public init(gift: StarGift.Gift, text: String = "", hideName: Bool = false) {
+    public init(gift: StarGift.Gift, text: String = "", entities: [MessageTextEntity] = [], hideName: Bool = false) {
         self.gift = gift
         self.text = text
+        self.entities = entities
         self.hideName = hideName
     }
 
