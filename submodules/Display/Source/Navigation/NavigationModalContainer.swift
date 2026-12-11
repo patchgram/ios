@@ -178,6 +178,14 @@ final class NavigationModalContainer: ASDisplayNode, ASScrollViewDelegate, ASGes
     }
     
     public func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        // Not an interactive transition inside the card (the card's own swipe back, a pager): the dismiss already waits
+        // for those to fail (`shouldRequireFailureOf`), and making them wait for the dismiss as well left each waiting
+        // for the other. The dismiss then won, so a swipe back from a screen pushed inside a modal (Gift Grid over Buy
+        // a Gift) closed the whole card instead of going back one screen. With one screen in the card its swipe back
+        // fails at once and the dismiss runs as before.
+        if let _ = otherGestureRecognizer as? InteractiveTransitionGestureRecognizer {
+            return false
+        }
         if let _ = otherGestureRecognizer as? UIPanGestureRecognizer {
             return true
         }
