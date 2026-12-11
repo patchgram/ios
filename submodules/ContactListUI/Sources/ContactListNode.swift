@@ -597,6 +597,10 @@ private func contactListNodeEntries(
         }
     }
     
+    // One index runs through every section (top peers, found peers, contacts). Entries are ordered by it, and
+    // mergeListsStableWithUpdates requires the list to be sorted: restarting it per section put contacts before
+    // the top peers above them, and an update of such a list trapped on its currentList == rightList check.
+    var index: Int64 = 0
     var existingPeerIds = Set<ContactListPeerId>()
     switch topPeersPresentation {
     case .recent:
@@ -607,7 +611,6 @@ private func contactListNodeEntries(
                 interaction.deselectAll()
             })
             
-            var index: Int64 = 0
             for peer in topPeers.prefix(15) {
                 if peer.isDeleted {
                     continue
@@ -629,7 +632,6 @@ private func contactListNodeEntries(
         }
     case let .custom(showSelf, selfSubtitle, sections):
         if !topPeers.isEmpty {
-            var index: Int64 = 0
                         
             var sectionId: Int = 2
             for (title, peerIds, hasActions) in sections {
@@ -693,6 +695,7 @@ private func contactListNodeEntries(
                     let header = ChatListSearchItemHeader(type: .text(strings.Premium_Gift_ContactSelection_ThisIsYou.uppercased(), AnyHashable(10)), theme: theme, strings: strings)
                     entries.append(.peer(index, .peer(peer: peer, isGlobal: false, participantCount: nil), nil, header, .none, theme, strings, dateTimeFormat, sortOrder, displayOrder, false, false, true, nil, false, selfSubtitle))
                     existingPeerIds.insert(.peer(peer.id))
+                    index += 1
                 }
             }
             
@@ -759,8 +762,6 @@ private func contactListNodeEntries(
             index += 1
         }*/
     }
-    
-    var index: Int64 = 0
     
     if let selectionState = selectionState {
         for peer in selectionState.foundPeers {
