@@ -208,6 +208,10 @@ private final class ManagedPatchgramLocalNotificationsContext {
             if success {
                 self.retryTimers.removeValue(forKey: scope)?.invalidate()
                 self.retryDelays.removeValue(forKey: scope)
+                // A validated scope is no longer pending, so it only comes back with a new revision. A scope whose entry
+                // the validation dropped (nothing unread on the server) starts its revisions over when it is read again,
+                // and the old revision kept here would have skipped it.
+                self.attempted.removeValue(forKey: scope)
             } else {
                 self.scheduleRetry(scope: scope, validation: validation)
             }

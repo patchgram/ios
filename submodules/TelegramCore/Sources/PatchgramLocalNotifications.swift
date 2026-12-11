@@ -100,10 +100,34 @@ extension PatchgramLocalNotificationState {
     }
 }
 
+/// The decoded state of each account's stored entry, by the entry's identity. One slot for all accounts was decoded
+/// again on every switch between two signed-in accounts, and a save stores its own entry with the state it was made
+/// from, so the next read does not decode what was just encoded.
 private final class PatchgramLocalNotificationCache {
+    private final class Slot {
+        weak var entry: PreferencesEntry?
+        let state: PatchgramLocalNotificationState
+
+        init(entry: PreferencesEntry, state: PatchgramLocalNotificationState) {
+            self.entry = entry
+            self.state = state
+        }
+    }
+
     let lock = NSLock()
-    weak var entry: PreferencesEntry?
-    var state = PatchgramLocalNotificationState()
+    private var slots: [ObjectIdentifier: Slot] = [:]
+
+    func state(for entry: PreferencesEntry) -> PatchgramLocalNotificationState? {
+        guard let slot = self.slots[ObjectIdentifier(entry)], slot.entry === entry else {
+            return nil
+        }
+        return slot.state
+    }
+
+    func store(_ state: PatchgramLocalNotificationState, for entry: PreferencesEntry) {
+        self.slots = self.slots.filter { $0.value.entry != nil }
+        self.slots[ObjectIdentifier(entry)] = Slot(entry: entry, state: state)
+    }
 }
 
 private let notificationCache = PatchgramLocalNotificationCache()
@@ -150,15 +174,22 @@ private func notificationState(_ transaction: Transaction) -> PatchgramLocalNoti
     }
     notificationCache.lock.lock()
     defer { notificationCache.lock.unlock() }
-    if notificationCache.entry !== entry {
-        notificationCache.entry = entry
-        notificationCache.state = entry.get(PatchgramLocalNotificationState.self) ?? PatchgramLocalNotificationState()
+    if let state = notificationCache.state(for: entry) {
+        return state
     }
-    return notificationCache.state
+    let state = entry.get(PatchgramLocalNotificationState.self) ?? PatchgramLocalNotificationState()
+    notificationCache.store(state, for: entry)
+    return state
 }
 
 private func saveNotificationState(_ transaction: Transaction, _ state: PatchgramLocalNotificationState) {
-    transaction.updatePreferencesEntry(key: patchgramLocalNotificationsPreferencesKey, { _ in PreferencesEntry(state) })
+    guard let entry = PreferencesEntry(state) else {
+        return
+    }
+    transaction.updatePreferencesEntry(key: patchgramLocalNotificationsPreferencesKey, { _ in entry })
+    notificationCache.lock.lock()
+    notificationCache.store(state, for: entry)
+    notificationCache.lock.unlock()
 }
 
 private func notificationEntry(peerId: PeerId, threadId: Int64?, tag: UInt32) -> PatchgramLocalNotificationEntry {
@@ -334,8 +365,16 @@ func patchgramFinishLocalNotificationValidation(transaction: Transaction, valida
     var state = notificationState(transaction)
     let entryKey = notificationKey(peerId: validation.peerId, threadId: validation.threadId, tag: tag)
     guard var entry = state.entries[entryKey], entry.revision == validation.revision else { return }
-    entry.pending = false
-    state.entries[entryKey] = entry
+    if messageIds.isEmpty {
+        // The server lists nothing unread here, so nothing it counts was dismissed on this device: the entry has
+        // nothing left to hold back and is dropped. Kept, every scope ever read stayed in the state for good, and each
+        // launch validated all of them again (one request each, the whole state rewritten after every one). A read made
+        // here during the fetch raised the revision and returned above; what arrives after this is counted as new.
+        state.entries.removeValue(forKey: entryKey)
+    } else {
+        entry.pending = false
+        state.entries[entryKey] = entry
+    }
     saveNotificationState(transaction, state)
 
     guard serverMessageCounterKinds(transaction: transaction, peerId: validation.peerId, threadId: validation.threadId).contains(validation.kind) else {
