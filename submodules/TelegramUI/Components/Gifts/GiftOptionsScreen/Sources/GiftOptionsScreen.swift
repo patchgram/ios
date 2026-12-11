@@ -811,10 +811,9 @@ final class GiftOptionsScreenComponent: Component {
                                 }
                             }
                             
-                            if component.peerId == component.context.account.peerId {
-                                buyStarGiftForSelf(context: component.context, gift: gift, forceUnique: forceUnique, controller: mainController, completion: component.completion)
-                                return
-                            }
+                            // Patchgram: a gift for yourself opens the same setup screen as a gift for anyone
+                            // else (note, name, upgrade), as it did up to 13.x, rather than being bought at once
+                            // with an empty note. The screen already words itself for a self gift.
                             let giftController = GiftSetupScreen(
                                 context: component.context,
                                 peerId: component.peerId,
