@@ -11,12 +11,16 @@ public struct PatchgramGiftGridSlot: Equatable {
     public var text: String
     /// The note's formatting and custom emoji, sent with it.
     public var entities: [MessageTextEntity]
+    /// The note as the field held it, custom emoji files included, put back as is when the square is
+    /// edited so its Premium emoji show at once.
+    public var inputText: NSAttributedString
     public var hideName: Bool
 
-    public init(gift: StarGift.Gift, text: String = "", entities: [MessageTextEntity] = [], hideName: Bool = false) {
+    public init(gift: StarGift.Gift, text: String = "", entities: [MessageTextEntity] = [], inputText: NSAttributedString = NSAttributedString(), hideName: Bool = false) {
         self.gift = gift
         self.text = text
         self.entities = entities
+        self.inputText = inputText
         self.hideName = hideName
     }
 

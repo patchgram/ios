@@ -184,18 +184,19 @@ private final class GiftRecipientsAccessoryComponent: Component {
 /// is the ending: instead of buying, the answer goes back to the board.
 public final class PatchgramGiftSlotSelection {
     public let isExisting: Bool
-    public let initialText: String
-    /// The note's formatting and custom emoji. Without them a Premium emoji reaches the board as its
-    /// alt emoji: the field holds it as an attachment whose plain string is only the fallback glyph.
-    public let initialEntities: [MessageTextEntity]
+    /// The note as the field held it. Kept whole rather than rebuilt from text and entities: a Premium
+    /// emoji rebuilt from its entity carries only the file id, so it shows its alt emoji until the file
+    /// is fetched again, where the field's own attribute already carries the file.
+    public let initialInputText: NSAttributedString
     public let initialHideName: Bool
-    public let select: (String, [MessageTextEntity], Bool) -> Void
+    /// The note's plain text, its entities (formatting and custom emoji, which the plain string reduces
+    /// to their alt emoji) and the field's own text, then whether the name is hidden.
+    public let select: (String, [MessageTextEntity], NSAttributedString, Bool) -> Void
     public let delete: () -> Void
 
-    public init(isExisting: Bool, initialText: String, initialEntities: [MessageTextEntity], initialHideName: Bool, select: @escaping (String, [MessageTextEntity], Bool) -> Void, delete: @escaping () -> Void) {
+    public init(isExisting: Bool, initialInputText: NSAttributedString, initialHideName: Bool, select: @escaping (String, [MessageTextEntity], NSAttributedString, Bool) -> Void, delete: @escaping () -> Void) {
         self.isExisting = isExisting
-        self.initialText = initialText
-        self.initialEntities = initialEntities
+        self.initialInputText = initialInputText
         self.initialHideName = initialHideName
         self.select = select
         self.delete = delete
@@ -816,7 +817,7 @@ private final class GiftSetupScreenComponent: Component {
                 if let inputPanelView = self.inputPanel.view as? MessageInputPanelComponent.View, case let .text(text) = inputPanelView.getSendMessageInput() {
                     textInputText = text
                 }
-                slotSelection.select(textInputText.string, generateChatInputTextEntities(textInputText), self.hideName)
+                slotSelection.select(textInputText.string, generateChatInputTextEntities(textInputText), textInputText, self.hideName)
                 return
             }
                         
@@ -2085,12 +2086,12 @@ private final class GiftSetupScreenComponent: Component {
                     if let slotSelection = component.patchgramSlotSelection, !self.patchgramAppliedSlotSelection {
                         self.patchgramAppliedSlotSelection = true
                         self.hideName = slotSelection.initialHideName
-                        if !slotSelection.initialText.isEmpty {
+                        if slotSelection.initialInputText.length != 0 {
                             Queue.mainQueue().justDispatch { [weak self] in
                                 guard let self, let inputPanelView = self.inputPanel.view as? MessageInputPanelComponent.View else {
                                     return
                                 }
-                                inputPanelView.setSendMessageInput(value: .text(chatInputStateStringWithAppliedEntities(slotSelection.initialText, entities: slotSelection.initialEntities)), updateState: true)
+                                inputPanelView.setSendMessageInput(value: .text(slotSelection.initialInputText), updateState: true)
                             }
                         }
                     }
@@ -2681,11 +2682,13 @@ private final class GiftSetupScreenComponent: Component {
                 if !slotSelection.isExisting {
                     buttonString = patchgramLocalized("Select")
                 } else {
-                    var currentText = ""
+                    var currentText = NSAttributedString()
                     if let inputPanelView = self.inputPanel.view as? MessageInputPanelComponent.View, case let .text(text) = inputPanelView.getSendMessageInput(applyAutocorrection: false) {
-                        currentText = text.string
+                        currentText = text
                     }
-                    let changed = currentText != slotSelection.initialText || self.hideName != slotSelection.initialHideName
+                    // A swapped emoji or new formatting is a change too, not only other characters.
+                    let textChanged = currentText.string != slotSelection.initialInputText.string || generateChatInputTextEntities(currentText) != generateChatInputTextEntities(slotSelection.initialInputText)
+                    let changed = textChanged || self.hideName != slotSelection.initialHideName
                     buttonString = patchgramLocalized(changed ? "Update" : "Done")
                 }
                 buttonTitleItems.removeAll()

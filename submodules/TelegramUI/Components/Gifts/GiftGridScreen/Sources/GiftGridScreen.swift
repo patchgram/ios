@@ -241,11 +241,10 @@ public final class PatchgramGiftGridScreen: ViewController {
                         subject: .starGift(gift, nil),
                         patchgramSlotSelection: PatchgramGiftSlotSelection(
                             isExisting: false,
-                            initialText: existing?.text ?? "",
-                            initialEntities: existing?.entities ?? [],
+                            initialInputText: existing?.inputText ?? NSAttributedString(),
                             initialHideName: existing?.hideName ?? false,
-                            select: { [weak self] text, entities, hideName in
-                                self?.setSlot(PatchgramGiftGridSlot(gift: gift, text: text, entities: entities, hideName: hideName), at: index)
+                            select: { [weak self] text, entities, inputText, hideName in
+                                self?.setSlot(PatchgramGiftGridSlot(gift: gift, text: text, entities: entities, inputText: inputText, hideName: hideName), at: index)
                                 returnToGrid()
                             },
                             delete: { [weak self] in
@@ -272,11 +271,10 @@ public final class PatchgramGiftGridScreen: ViewController {
                 subject: .starGift(slot.gift, nil),
                 patchgramSlotSelection: PatchgramGiftSlotSelection(
                     isExisting: true,
-                    initialText: slot.text,
-                    initialEntities: slot.entities,
+                    initialInputText: slot.inputText,
                     initialHideName: slot.hideName,
-                    select: { [weak self] text, entities, hideName in
-                        self?.setSlot(PatchgramGiftGridSlot(gift: slot.gift, text: text, entities: entities, hideName: hideName), at: index)
+                    select: { [weak self] text, entities, inputText, hideName in
+                        self?.setSlot(PatchgramGiftGridSlot(gift: slot.gift, text: text, entities: entities, inputText: inputText, hideName: hideName), at: index)
                         dismissSlotController?()
                     },
                     delete: { [weak self] in
