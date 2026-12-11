@@ -130,7 +130,6 @@ private struct PatchgramPremiumRepairResponse: Decodable {
 
 private struct PatchgramPremiumEntitlementResponse: Decodable {
     let entitled: Bool
-    let testFlightPaymentAllowed: Bool?
 }
 
 private struct PatchgramPremiumRegistrationResponse: Decodable {
@@ -255,13 +254,8 @@ public final class PatchgramPremiumManager {
     private var pollGeneration = 0
     private var localAccountIds = Set<Int64>()
     private var entitledAccountIds = Set<Int64>()
-    private let testFlightPaymentAccountsPromise = ValuePromise<Set<Int64>>([], ignoreRepeated: true)
     private var lastPrimaryAccountId: Int64?
     private var recentAccountIds: [Int64] = []
-
-    public var testFlightPaymentAccounts: Signal<Set<Int64>, NoError> {
-        return self.testFlightPaymentAccountsPromise.get()
-    }
 
     public func resolveActivationAccount(currentId: Int64, completion: @escaping (Int64?) -> Void) {
         self.refreshAccountEntitlement { [weak self] in
@@ -810,7 +804,6 @@ public final class PatchgramPremiumManager {
         let ids = self.localAccountIds.filter { $0 > 0 }.sorted()
         guard !ids.isEmpty else {
             self.entitledAccountIds = []
-            self.testFlightPaymentAccountsPromise.set([])
             self.updateAccountEntitlement(false)
             completion?()
             return
@@ -820,7 +813,6 @@ public final class PatchgramPremiumManager {
         var remaining = ids.count
         var entitled = false
         var anyFailed = false
-        var allowedPaymentIds = Set<Int64>()
         // `answered == false` means the backend was not reached, which is not the same
         // as "no subscription" — in that case the previous answer is left in place.
         let finishOne: (_ value: Bool, _ answered: Bool) -> Void = { [weak self] value, answered in
@@ -835,7 +827,6 @@ public final class PatchgramPremiumManager {
                 if let completion { self.refreshAccountEntitlement(completion: completion) }
                 return
             }
-            self.testFlightPaymentAccountsPromise.set(allowedPaymentIds)
             completion?()
             if entitled {
                 self.updateAccountEntitlement(true)
@@ -865,7 +856,6 @@ public final class PatchgramPremiumManager {
                         if decoded.entitled { self.entitledAccountIds.insert(id) }
                         else { self.entitledAccountIds.remove(id) }
                     }
-                    if decoded.testFlightPaymentAllowed == true { allowedPaymentIds.insert(id) }
                     finishOne(decoded.entitled, true)
                 }
             }.resume()

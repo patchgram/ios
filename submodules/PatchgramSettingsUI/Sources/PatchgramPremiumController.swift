@@ -349,7 +349,7 @@ public func patchgramPremiumController(context: AccountContext) -> ViewControlle
             openUrl("https://example.com/terms")
         },
         openSupport: {
-            openUrl("https://t.me/\(PatchgramVerificationConfiguration.botUsername)")
+            openUrl(PatchgramVerificationConfiguration.supportURL)
         },
         openFeature: { feature in
             guard premiumActive else { return }
@@ -385,11 +385,10 @@ public func patchgramPremiumController(context: AccountContext) -> ViewControlle
         PatchgramPremiumManager.shared.state,
         PatchgramPurchaseManager.shared.offer,
         PatchgramPremiumManager.shared.accountEntitlement,
-        PatchgramPurchaseManager.shared.pending,
-        PatchgramPremiumManager.shared.testFlightPaymentAccounts
+        PatchgramPurchaseManager.shared.pending
     )
     |> deliverOnMainQueue
-    |> map { accountPeer, presentationData, state, offer, accountEntitled, pending, testFlightPaymentAccounts -> (ItemListControllerState, (ItemListNodeState, Any)) in
+    |> map { accountPeer, presentationData, state, offer, accountEntitled, pending -> (ItemListControllerState, (ItemListNodeState, Any)) in
         // On the main queue, by the `combineLatest` above.
         navigationTitleView.update(theme: presentationData.theme)
         premiumActive = state.active

@@ -3319,12 +3319,12 @@
         }
       }
     },
-    "After payment verification, you will receive a unique badge that will be displayed on your profile and visible to other users.": {
+    "The badge is displayed on the profile and is visible to other users.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "После подтверждения оплаты вы получите уникальный значок, который появится в вашем профиле и будет виден другим пользователям."
+            "value": "Значок отображается в профиле и виден другим пользователям."
           }
         }
       }
@@ -3609,12 +3609,12 @@
         }
       }
     },
-    "Buy in Official Bot": {
+    "Supporter Badge": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Купить в официальном боте"
+            "value": "Значок сторонника"
           }
         }
       }
@@ -3635,12 +3635,12 @@
         }
       }
     },
-    "By supporting the project, you not only contribute to its development but also get a unique badge.": {
+    "This badge marks people who support the development of Patchgram.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поддерживая проект, вы не только помогаете его развитию, но и получаете уникальный значок."
+            "value": "Этим значком отмечены те, кто поддерживает разработку Patchgram."
           }
         }
       }
@@ -7667,12 +7667,12 @@
         }
       }
     },
-    "Receive Your Badge": {
+    "Shown on the Profile": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Получите свой значок"
+            "value": "Виден в профиле"
           }
         }
       }
@@ -9409,22 +9409,22 @@
         }
       }
     },
-    "Support Development": {
+    "Patchgram Badge": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поддержите разработку"
+            "value": "Значок Patchgram"
           }
         }
       }
     },
-    "Support the project through the official bot [@patchgrambot](%@).": {
+    "The Patchgram team gives it to people who support the project.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поддержите проект через официального бота [@patchgrambot](%@)."
+            "value": "Его выдаёт команда Patchgram тем, кто поддерживает проект."
           }
         }
       }

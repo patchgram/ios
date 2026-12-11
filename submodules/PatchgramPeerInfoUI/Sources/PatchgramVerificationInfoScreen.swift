@@ -63,7 +63,7 @@ private final class PatchgramVerificationInfoContent: CombinedComponent {
 
             let title = title.update(
                 component: BalancedTextComponent(
-                    text: .plain(NSAttributedString(string: patchgramLocalized("Support Development"), font: Font.bold(24.0), textColor: textColor)),
+                    text: .plain(NSAttributedString(string: patchgramLocalized("Patchgram Badge"), font: Font.bold(24.0), textColor: textColor)),
                     horizontalAlignment: .center,
                     maximumNumberOfLines: 0,
                     lineSpacing: 0.1
@@ -77,7 +77,7 @@ private final class PatchgramVerificationInfoContent: CombinedComponent {
             let description = description.update(
                 component: MultilineTextComponent(
                     text: .plain(NSAttributedString(
-                        string: patchgramLocalized("By supporting the project, you not only contribute to its development but also get a unique badge."),
+                        string: patchgramLocalized("This badge marks people who support the development of Patchgram."),
                         font: Font.regular(16.0),
                         textColor: secondaryTextColor,
                         paragraphAlignment: .center
@@ -91,36 +91,22 @@ private final class PatchgramVerificationInfoContent: CombinedComponent {
             context.add(description.position(CGPoint(x: context.availableSize.width / 2.0, y: contentSize.height + description.size.height / 2.0)))
             contentSize.height += description.size.height + spacing
 
-            let learnMoreURL = PatchgramVerificationConfiguration.learnMoreURL
+            // The screen says what the badge is and stops there. It names no way to get one and links
+            // nowhere: App Store rules forbid pointing at a purchase made outside the store.
             let items: [AnyComponentWithIdentity<Empty>] = [
-                AnyComponentWithIdentity(id: "donation", component: AnyComponent(InfoParagraphComponent(
-                    title: patchgramLocalized("Buy in Official Bot"),
+                AnyComponentWithIdentity(id: "supporter", component: AnyComponent(InfoParagraphComponent(
+                    title: patchgramLocalized("Supporter Badge"),
                     titleColor: textColor,
-                    text: patchgramLocalizedFormat("Support the project through the official bot [@patchgrambot](%@).", learnMoreURL),
+                    text: patchgramLocalized("The Patchgram team gives it to people who support the project."),
                     textColor: secondaryTextColor,
                     accentColor: accentColor,
-                    iconName: "Chat/Context Menu/Ton",
-                    iconColor: accentColor,
-                    action: {
-                        guard let navigationController = environment.controller()?.navigationController as? NavigationController else {
-                            return
-                        }
-                        let presentationData = component.context.sharedContext.currentPresentationData.with { $0 }
-                        component.context.sharedContext.openExternalUrl(
-                            context: component.context,
-                            urlContext: .generic,
-                            url: learnMoreURL,
-                            forceExternal: false,
-                            presentationData: presentationData,
-                            navigationController: navigationController,
-                            dismissInput: {}
-                        )
-                    }
+                    iconName: "Chat/Context Menu/Fave",
+                    iconColor: accentColor
                 ))),
                 AnyComponentWithIdentity(id: "badge", component: AnyComponent(InfoParagraphComponent(
-                    title: patchgramLocalized("Receive Your Badge"),
+                    title: patchgramLocalized("Shown on the Profile"),
                     titleColor: textColor,
-                    text: patchgramLocalized("After payment verification, you will receive a unique badge that will be displayed on your profile and visible to other users."),
+                    text: patchgramLocalized("The badge is displayed on the profile and is visible to other users."),
                     textColor: secondaryTextColor,
                     accentColor: accentColor,
                     iconName: "PatchgramVerificationBadge",

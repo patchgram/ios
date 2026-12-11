@@ -172,6 +172,10 @@ public enum PatchgramVerificationConfiguration {
     // Keep this in sync with the bot username your backend runs.
     public static let botUsername: String = "patchgrambot"
 
+    // Where "Contact support" leads. A chat with people, never the bot: the bot also sells, and a
+    // support link must not double as a way to buy outside the App Store.
+    public static let supportURL: String = "https://t.me/patchgramsupport"
+
 
     // IDs listed here are merged with the backend snapshot. This is useful for
     // development and for badges that should remain controlled by the source.
