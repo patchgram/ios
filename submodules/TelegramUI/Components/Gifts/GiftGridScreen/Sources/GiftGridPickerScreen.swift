@@ -28,6 +28,20 @@ private final class PatchgramGiftPickerReferenceSource: ContextReferenceContentS
     }
 }
 
+/// The glass bar's filter button: the menu grows out of the button's own glass, as the profile's
+/// gift filter does (`navigationButtonContextContainer`).
+private final class PatchgramGiftPickerGlassReferenceSource: ContextReferenceContentSource {
+    private let sourceView: UIView
+
+    init(sourceView: UIView) {
+        self.sourceView = sourceView
+    }
+
+    func transitionInfo() -> ContextControllerReferenceViewInfo? {
+        return ContextControllerReferenceViewInfo(referenceView: self.sourceView, contentAreaInScreenSpace: UIScreen.main.bounds)
+    }
+}
+
 /// What the list is narrowed by, and how it is ordered. The two are asked separately and applied
 /// together: a kind of gift and an order are different questions, and answering one should not throw
 /// away the other.
@@ -176,7 +190,10 @@ public final class PatchgramGiftPickerController: ViewController {
     private let usedCounts: [Int64: Int]
     fileprivate let completion: (StarGift.Gift) -> Void
     private var presentationData: PresentationData
+    /// Old Design's "Filter" text.
     private var patchgramFilterButtonNode: PatchgramNavigationTextButtonNode?
+    /// Elsewhere the profile's filter button.
+    private var patchgramFilterIconButtonNode: PatchgramGiftFilterHeaderButton?
 
     public init(context: AccountContext, gifts: [StarGift.Gift], usedCounts: [Int64: Int], completion: @escaping (StarGift.Gift) -> Void) {
         self.context = context
@@ -198,15 +215,40 @@ public final class PatchgramGiftPickerController: ViewController {
 
         self.title = patchgramLocalized("Choose a Gift")
         self.navigationItem.backBarButtonItem = UIBarButtonItem(title: patchgramLocalized("Back"), style: .plain, target: nil, action: nil)
-        let filterButtonNode = PatchgramNavigationTextButtonNode(title: patchgramLocalized("Filter"), color: self.presentationData.theme.rootController.navigationBar.accentTextColor, pressed: { [weak self] in
-            self?.filterPressed()
-        })
-        self.patchgramFilterButtonNode = filterButtonNode
-        self.navigationItem.rightBarButtonItem = UIBarButtonItem(customDisplayNode: filterButtonNode)
+        if PatchgramDesign.isLegacyDesignEnabled {
+            let filterButtonNode = PatchgramNavigationTextButtonNode(title: patchgramLocalized("Filter"), color: self.presentationData.theme.rootController.navigationBar.accentTextColor, pressed: { [weak self] in
+                guard let self, let sourceView = self.patchgramFilterButtonNode?.view else {
+                    return
+                }
+                self.presentFilterMenu(source: .reference(PatchgramGiftPickerReferenceSource(sourceView: sourceView)), gesture: nil)
+            })
+            self.patchgramFilterButtonNode = filterButtonNode
+            self.navigationItem.rightBarButtonItem = UIBarButtonItem(customDisplayNode: filterButtonNode)
+        } else {
+            let filterButtonNode = PatchgramGiftFilterHeaderButton(theme: self.presentationData.theme)
+            filterButtonNode.contextAction = { [weak self] sourceNode, gesture in
+                guard let self else {
+                    return
+                }
+                let sourceView = sourceNode.view
+                let referenceView: UIView = self.navigationBar?.navigationButtonContextContainer(sourceView: sourceView) ?? sourceView
+                self.presentFilterMenu(source: .reference(PatchgramGiftPickerGlassReferenceSource(sourceView: referenceView)), gesture: gesture)
+            }
+            filterButtonNode.addTarget(self, action: #selector(self.filterIconPressed), forControlEvents: .touchUpInside)
+            self.patchgramFilterIconButtonNode = filterButtonNode
+            self.navigationItem.rightBarButtonItem = UIBarButtonItem(customDisplayNode: filterButtonNode)
+        }
     }
 
-    private func filterPressed() {
-        guard let node = self.displayNode as? Node, let sourceView = self.patchgramFilterButtonNode?.view else {
+    @objc private func filterIconPressed() {
+        guard let filterButtonNode = self.patchgramFilterIconButtonNode else {
+            return
+        }
+        filterButtonNode.contextAction?(filterButtonNode.containerNode, nil)
+    }
+
+    private func presentFilterMenu(source: ContextContentSource, gesture: ContextGesture?) {
+        guard let node = self.displayNode as? Node else {
             return
         }
         let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
@@ -250,9 +292,9 @@ public final class PatchgramGiftPickerController: ViewController {
 
         let contextController = makeContextController(
             presentationData: presentationData,
-            source: .reference(PatchgramGiftPickerReferenceSource(sourceView: sourceView)),
+            source: source,
             items: .single(ContextController.Items(content: .list(items))),
-            gesture: nil
+            gesture: gesture
         )
         self.presentInGlobalOverlay(contextController)
     }

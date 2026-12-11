@@ -24,6 +24,7 @@ swift_library(
         "//submodules/ItemListUI",
         "//submodules/AppBundle",
         "//submodules/ContextUI",
+        "//submodules/Components/BundleIconComponent",
         "//submodules/BotPaymentsUI",
         "//submodules/TelegramUI/Components/Gifts/GiftItemComponent",
         "//submodules/TelegramUI/Components/Gifts/GiftViewScreen",

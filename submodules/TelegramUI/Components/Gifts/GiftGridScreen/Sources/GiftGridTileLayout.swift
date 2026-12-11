@@ -8,6 +8,8 @@ import AsyncDisplayKit
 import ComponentFlow
 import ContextUI
 import GiftItemComponent
+import BundleIconComponent
+import PatchgramLegacyUI
 
 // Patchgram "Grid sending": the three-column board both the grid and the gift picker are drawn on.
 //
@@ -202,6 +204,62 @@ final class PatchgramNavigationTextButtonNode: ASDisplayNode {
 
     @objc private func tapped() {
         self.pressed()
+    }
+}
+
+/// The picker's filter control outside Old Design: the profile's gift filter button (its sort icon,
+/// a press that opens the menu out of the bar's glass button, a long press that opens it as the
+/// press goes on). The text node above is not hit under the glass bar, which takes the touch for its
+/// own button and only forwards it to a control.
+final class PatchgramGiftFilterHeaderButton: HighlightableButtonNode {
+    let referenceNode: ContextReferenceContentNode
+    let containerNode: ContextControllerSourceNode
+    private let icon = ComponentView<Empty>()
+
+    var contextAction: ((ASDisplayNode, ContextGesture?) -> Void)?
+
+    init(theme: PresentationTheme) {
+        self.referenceNode = ContextReferenceContentNode()
+        self.containerNode = ContextControllerSourceNode()
+        self.containerNode.animateScale = false
+
+        super.init()
+
+        self.containerNode.addSubnode(self.referenceNode)
+        self.addSubnode(self.containerNode)
+
+        self.containerNode.shouldBegin = { [weak self] _ in
+            return self?.contextAction != nil
+        }
+        self.containerNode.activated = { [weak self] gesture, _ in
+            guard let self else {
+                return
+            }
+            self.contextAction?(self.containerNode, gesture)
+        }
+
+        let iconSize = self.icon.update(
+            transition: .immediate,
+            component: AnyComponent(BundleIconComponent(
+                name: "Peer Info/SortIcon",
+                tintColor: theme.chat.inputPanel.panelControlColor
+            )),
+            environment: {},
+            containerSize: CGSize(width: 44.0, height: 44.0)
+        )
+        if let view = self.icon.view {
+            view.isUserInteractionEnabled = false
+            self.referenceNode.view.addSubview(view)
+            view.frame = CGRect(origin: CGPoint(x: 7.0, y: 7.0), size: iconSize)
+        }
+        self.containerNode.frame = CGRect(origin: CGPoint(), size: CGSize(width: 44.0, height: 44.0))
+        self.referenceNode.frame = self.containerNode.bounds
+        self.accessibilityLabel = patchgramLocalized("Filter")
+        self.accessibilityTraits = .button
+    }
+
+    override func calculateSizeThatFits(_ constrainedSize: CGSize) -> CGSize {
+        return CGSize(width: 44.0, height: 44.0)
     }
 }
 
