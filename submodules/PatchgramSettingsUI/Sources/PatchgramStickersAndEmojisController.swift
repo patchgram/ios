@@ -66,7 +66,9 @@ private enum PatchgramKeyboardButton: Int32, CaseIterable {
     }
     // Keep old profile keys and their meaning for older clients.
     var isInverted: Bool { self == .article || self == .sendAs }
-    var isEnabled: Bool { !PatchgramDesign.isLegacyDesignEnabled || (self != .aiEditor && self != .article) }
+    // AI Editor stays switchable under Old Design: it has no composer AI button there, but the switch also hides
+    // dictation's Enhance and the Article editor's AI button, which Old Design shows.
+    var isEnabled: Bool { !PatchgramDesign.isLegacyDesignEnabled || self != .article }
     func updateRuntime(_ value: Bool) {
         switch self {
         case .attach: PatchgramRuntime.keyboardAttachButton = value

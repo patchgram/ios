@@ -488,6 +488,11 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     private let hapticFeedback = HapticFeedback()
     
     public var isAIEnabled: Bool = false
+    /// Dictation's Enhance (over the field and on the live card): the AI Editor switch (Stickers & Emojis & Keyboard)
+    /// turns it off with the composer's AI button.
+    var isDictationEnhanceEnabled: Bool {
+        return self.isAIEnabled && PatchgramRuntime.keyboardAIEditorButton
+    }
     // The button that opens the composer full screen. It shipped alongside the AI compose button and
     // used to ride on the same flag, so switching AI off in Appearance took it away too — but it
     // writes no message and calls no model, and the user asked for one without the other.
