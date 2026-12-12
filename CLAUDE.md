@@ -598,6 +598,19 @@ and X, "Download from other sites" (`linkDownloadOtherSites`, off by default) an
 - A TikTok photo post (pictures plus its sound) goes out as one rich message: a slideshow, the sound as an audio
   block, then the description and buttons; past 20 pictures it falls back to albums.
 
+## Storage Usage: other data on this device
+
+Storage Usage's sizes come from each account's media index (`StorageBox`), not from the disk, so whatever the app keeps
+outside it was invisible there while iOS counted it under "Documents & Data". Measured 2026-12-12 on a device: the
+sticker/emoji `animation-cache` (770 MB over two accounts, cleared only with "Miscellaneous"), a never-swept `tmp`
+(175 MB), logs, the databases and chat exports. Below the cache-size slider (not in a chat's own storage screen) the
+screen now lists them, measured on disk and only shown: exported chats, sticker and emoji animations, database,
+temporary files, logs, other app data (`PatchgramStorageOtherData.swift`). Nothing there is cleared from this screen;
+the exported-chats row opens their list, set at launch as `patchgramStorageUsageMakeExportedChatsScreen` because that
+list lives in `PatchgramSettingsUI`, which depends on `StorageUsageScreen`. The measurement counts a hard-linked file
+once (MediaBox links a finished `_partial` to its complete name; a chat export links media-box files, so its media
+survives clearing the cache). Hidden accounts' folders are not measured, as their cache is not.
+
 ## Patchgram show touches
 
 Patchgram → Settings → "Show touches" (`PatchgramSettings.showTouches`, off by default, `pg://settings/show-touches`)

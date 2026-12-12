@@ -818,6 +818,13 @@ final class StorageUsageScreenComponent: Component {
         private let keepSizeTitleView = ComponentView<Empty>()
         private let keepSizeView = ComponentView<Empty>()
         private let keepSizeDescriptionView = ComponentView<Empty>()
+
+        private var patchgramOtherData: PatchgramStorageOtherData?
+        private let patchgramOtherDataDisposable = MetaDisposable()
+        private let patchgramOtherDataTitleView = ComponentView<Empty>()
+        private let patchgramOtherDataDescriptionView = ComponentView<Empty>()
+        private let patchgramOtherDataSectionContainerView: UIView
+        private var patchgramOtherDataItems: [String: ComponentView<Empty>] = [:]
         
         private var panelContainer = ComponentView<StorageUsagePanelContainerEnvironment>()
         
@@ -863,6 +870,10 @@ final class StorageUsageScreenComponent: Component {
             self.keepDurationSectionContainerView = UIView()
             self.keepDurationSectionContainerView.clipsToBounds = true
             self.keepDurationSectionContainerView.layer.cornerRadius = PatchgramDesign.isLegacyDesignEnabled ? 10.0 : 26.0
+
+            self.patchgramOtherDataSectionContainerView = UIView()
+            self.patchgramOtherDataSectionContainerView.clipsToBounds = true
+            self.patchgramOtherDataSectionContainerView.layer.cornerRadius = PatchgramDesign.isLegacyDesignEnabled ? 10.0 : 26.0
             
             self.headerProgressBackgroundLayer = SimpleLayer()
             self.headerProgressForegroundLayer = SimpleLayer()
@@ -911,6 +922,7 @@ final class StorageUsageScreenComponent: Component {
             self.scrollView.addSubview(self.scrollContainerView)
             
             self.scrollContainerView.addSubview(self.keepDurationSectionContainerView)
+            self.scrollContainerView.addSubview(self.patchgramOtherDataSectionContainerView)
             
             self.scrollView.layer.addSublayer(self.headerProgressBackgroundLayer)
             self.scrollView.layer.addSublayer(self.headerProgressForegroundLayer)
@@ -938,6 +950,7 @@ final class StorageUsageScreenComponent: Component {
             self.navigationAccountAvatarDisposable.dispose()
             self.messagesDisposable?.dispose()
             self.keepScreenActiveDisposable?.dispose()
+            self.patchgramOtherDataDisposable.dispose()
         }
         
         // VoiceOver order: the header that floats over the content (title, total, which live in a zero-size container
@@ -2287,6 +2300,8 @@ final class StorageUsageScreenComponent: Component {
                 }
                 contentHeight += keepSizeDescriptionSize.height
                 contentHeight += 40.0
+
+                contentHeight = self.patchgramUpdateOtherDataSection(environment: environment, transition: transition, availableSize: availableSize, sideInset: sideInset, rightSideInset: rightSideInset, body: body, bold: bold, contentHeight: contentHeight)
             }
             
             var panelItems: [StorageUsagePanelContainerComponent.Item] = []
@@ -2600,11 +2615,38 @@ final class StorageUsageScreenComponent: Component {
             controller.present(UndoOverlayController(presentationData: presentationData, content: .succeed(text: presentationData.strings.ClearCache_Success("\(dataSizeString(size, formatting: DataSizeStringFormatting(presentationData: presentationData)))", stringForDeviceType()).string, timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
         }
         
+        /// Measures the data the cache index does not count (see `PatchgramStorageOtherData`). Called with the
+        /// stats and whenever the screen appears again, since the exported chats can be deleted from their list.
+        func patchgramReloadOtherData() {
+            guard let component = self.component, component.peer == nil else {
+                return
+            }
+            let accounts = component.isGlobalUsage ? component.availableAccounts : [component.context]
+            self.patchgramOtherDataDisposable.set((patchgramMeasureStorageOtherData(rootPath: component.context.sharedContext.basePath, accountBasePaths: accounts.map { $0.account.basePath })
+            |> deliverOnMainQueue).start(next: { [weak self] value in
+                guard let self, self.patchgramOtherData != value else {
+                    return
+                }
+                self.patchgramOtherData = value
+                if self.aggregatedData != nil {
+                    self.state?.updated(transition: .immediate)
+                }
+            }))
+        }
+
+        private func patchgramOpenExportedChats() {
+            guard let component = self.component, let controller = self.controller?(), let screen = patchgramStorageUsageMakeExportedChatsScreen?(component.context) else {
+                return
+            }
+            controller.push(screen)
+        }
+
         private func reloadStats(firstTime: Bool, completion: @escaping () -> Void) {
             guard let component = self.component else {
                 completion()
                 return
             }
+            self.patchgramReloadOtherData()
             
             // The per-chat screen stays inside the account it was opened from; only the top-level
             // one, which is what a person opens to reclaim space, counts every account.
@@ -3708,8 +3750,151 @@ public final class StorageUsageScreen: ViewControllerComponentContainer {
         self.updateComponent(component: AnyComponent(StorageUsageScreenComponent(context: account ?? self.context, makeStorageUsageExceptionsScreen: self.exceptionsFactory, peer: nil, ready: self.componentReady, availableAccounts: self.availableAccounts, isGlobalUsage: account == nil, globalExceptions: self.globalExceptionsFactory)), transition: .immediate)
     }
 
+    override public func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // Exported chats deleted from their list (pushed from this screen) are measured again on the way back.
+        (self.node.hostView.componentView as? StorageUsageScreenComponent.View)?.patchgramReloadOtherData()
+    }
+
     deinit { self.accountsDisposable?.dispose() }
     required public init(coder aDecoder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+}
+
+extension StorageUsageScreenComponent.View {
+    /// "Other data on this device": what the app keeps outside the cache index, shown and never cleared here.
+    /// Returns the content height after the section.
+    fileprivate func patchgramUpdateOtherDataSection(environment: ViewControllerComponentContainer.Environment, transition: ComponentTransition, availableSize: CGSize, sideInset: CGFloat, rightSideInset: CGFloat, body: MarkdownAttributeSet, bold: MarkdownAttributeSet, contentHeight: CGFloat) -> CGFloat {
+        var contentHeight = contentHeight
+        let languageCode = environment.strings.baseLanguageCode
+
+        struct Row {
+            let id: String
+            let icon: UIImage?
+            let title: String
+            let subtitle: String?
+            let size: Int64
+            let action: ((StoragePeerTypeItemComponent.View) -> Void)?
+        }
+        var rows: [Row] = []
+        if let data = self.patchgramOtherData {
+            let minimumSize: Int64 = 1024
+            if data.exportedChats >= minimumSize {
+                rows.append(Row(id: "exportedChats", icon: PresentationResourcesSettings.files, title: patchgramLocalized("Exported chats", languageCode: languageCode), subtitle: nil, size: data.exportedChats, action: { [weak self] _ in
+                    self?.patchgramOpenExportedChats()
+                }))
+            }
+            if data.animationCache >= minimumSize {
+                rows.append(Row(id: "animationCache", icon: PresentationResourcesSettings.emojiTeal, title: patchgramLocalized("Sticker and Emoji Animations", languageCode: languageCode), subtitle: String(format: patchgramLocalized("Cleared with “%@”", languageCode: languageCode), environment.strings.StorageManagement_SectionMiscellaneous), size: data.animationCache, action: nil))
+            }
+            if data.database >= minimumSize {
+                rows.append(Row(id: "database", icon: PresentationResourcesSettings.dataAndStorage, title: patchgramLocalized("Database", languageCode: languageCode), subtitle: patchgramLocalized("Messages and settings", languageCode: languageCode), size: data.database, action: nil))
+            }
+            if data.temporaryFiles >= minimumSize {
+                rows.append(Row(id: "temporaryFiles", icon: PresentationResourcesSettings.clock, title: patchgramLocalized("Temporary Files", languageCode: languageCode), subtitle: nil, size: data.temporaryFiles, action: nil))
+            }
+            if data.logs >= minimumSize {
+                rows.append(Row(id: "logs", icon: PresentationResourcesSettings.dataUsage, title: patchgramLocalized("Logs", languageCode: languageCode), subtitle: nil, size: data.logs, action: nil))
+            }
+            if data.otherAppData >= minimumSize {
+                rows.append(Row(id: "otherAppData", icon: PresentationResourcesSettings.storageUsage, title: patchgramLocalized("Other App Data", languageCode: languageCode), subtitle: nil, size: data.otherAppData, action: nil))
+            }
+        }
+
+        let validIds = Set(rows.map(\.id))
+        for (id, item) in self.patchgramOtherDataItems where !validIds.contains(id) {
+            item.view?.removeFromSuperview()
+            self.patchgramOtherDataItems[id] = nil
+        }
+
+        if rows.isEmpty {
+            self.patchgramOtherDataTitleView.view?.removeFromSuperview()
+            self.patchgramOtherDataDescriptionView.view?.removeFromSuperview()
+            self.patchgramOtherDataSectionContainerView.isHidden = true
+            return contentHeight
+        }
+        self.patchgramOtherDataSectionContainerView.isHidden = false
+
+        let textWidth = availableSize.width - sideInset - rightSideInset - 15.0 * 2.0
+        let titleSize = self.patchgramOtherDataTitleView.update(
+            transition: transition,
+            component: AnyComponent(MultilineTextComponent(
+                text: .markdown(text: patchgramLocalized("Other Data on This Device", languageCode: languageCode).uppercased(), attributes: MarkdownAttributes(body: body, bold: bold, link: body, linkAttribute: { _ in nil })),
+                maximumNumberOfLines: 0
+            )),
+            environment: {},
+            containerSize: CGSize(width: textWidth, height: 10000.0)
+        )
+        if let titleView = self.patchgramOtherDataTitleView.view {
+            if titleView.superview == nil {
+                titleView.accessibilityTraits = .header
+                self.scrollContainerView.addSubview(titleView)
+            }
+            transition.setFrame(view: titleView, frame: CGRect(origin: CGPoint(x: sideInset + 15.0, y: contentHeight), size: titleSize))
+        }
+        contentHeight += titleSize.height
+        contentHeight += 8.0
+
+        let sizeFormatting = DataSizeStringFormatting(strings: environment.strings, decimalSeparator: ".")
+        var sectionHeight: CGFloat = 0.0
+        for (index, row) in rows.enumerated() {
+            guard let icon = row.icon else {
+                continue
+            }
+            let item: ComponentView<Empty>
+            if let current = self.patchgramOtherDataItems[row.id] {
+                item = current
+            } else {
+                item = ComponentView<Empty>()
+                self.patchgramOtherDataItems[row.id] = item
+            }
+            let itemSize = item.update(
+                transition: transition,
+                component: AnyComponent(StoragePeerTypeItemComponent(
+                    theme: environment.theme,
+                    icon: icon,
+                    title: row.title,
+                    subtitle: row.subtitle,
+                    value: dataSizeString(Int(row.size), formatting: sizeFormatting),
+                    hasNext: index != rows.count - 1,
+                    accessory: row.action != nil ? .disclosure : StoragePeerTypeItemComponent.Accessory.none,
+                    action: row.action
+                )),
+                environment: {},
+                containerSize: CGSize(width: availableSize.width - sideInset - rightSideInset, height: 10000.0)
+            )
+            if let itemView = item.view {
+                if itemView.superview == nil {
+                    self.patchgramOtherDataSectionContainerView.addSubview(itemView)
+                }
+                transition.setFrame(view: itemView, frame: CGRect(origin: CGPoint(x: 0.0, y: sectionHeight), size: itemSize))
+            }
+            sectionHeight += itemSize.height
+        }
+        self.patchgramOtherDataSectionContainerView.backgroundColor = environment.theme.list.itemBlocksBackgroundColor
+        transition.setFrame(view: self.patchgramOtherDataSectionContainerView, frame: CGRect(origin: CGPoint(x: sideInset, y: contentHeight), size: CGSize(width: availableSize.width - sideInset - rightSideInset, height: sectionHeight)))
+        contentHeight += sectionHeight
+        contentHeight += 8.0
+
+        let descriptionSize = self.patchgramOtherDataDescriptionView.update(
+            transition: transition,
+            component: AnyComponent(MultilineTextComponent(
+                text: .markdown(text: patchgramLocalized("These files are not counted in the cache above and clearing the cache does not remove them. Exported chats can be deleted from their list.", languageCode: languageCode), attributes: MarkdownAttributes(body: body, bold: bold, link: body, linkAttribute: { _ in nil })),
+                maximumNumberOfLines: 0
+            )),
+            environment: {},
+            containerSize: CGSize(width: textWidth, height: 10000.0)
+        )
+        if let descriptionView = self.patchgramOtherDataDescriptionView.view {
+            if descriptionView.superview == nil {
+                self.scrollContainerView.addSubview(descriptionView)
+            }
+            transition.setFrame(view: descriptionView, frame: CGRect(origin: CGPoint(x: sideInset + 15.0, y: contentHeight), size: descriptionSize))
+        }
+        contentHeight += descriptionSize.height
+        contentHeight += 40.0
+
+        return contentHeight
+    }
 }
 
 private func patchgramStorageGlobalTitle(strings: PresentationStrings) -> String {

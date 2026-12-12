@@ -27,6 +27,7 @@ import LegacyUI
 import PassportUI
 import SettingsUI
 import PatchgramSettingsUI
+import StorageUsageScreen
 import AppBundle
 import UrlHandling
 import OpenSSLEncryptionProvider
@@ -1487,6 +1488,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             let sharedApplicationContext = SharedApplicationContext(sharedContext: sharedContext, notificationManager: notificationManager, wakeupManager: wakeupManager)
             // The dictation's speech models follow the accounts' stored lists (messages.getTranscriptionModels).
             ChatInputDictationModels.bind(sharedContext: sharedContext)
+            // Storage Usage shows the exported chats' size and opens their list, which lives in a module above it.
+            patchgramStorageUsageMakeExportedChatsScreen = { context in
+                return patchgramExportedChatsController(context: context)
+            }
             #if DEBUG
             ChatInputDictationModels.runBenchmarkIfAsked()
             #endif

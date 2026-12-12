@@ -14464,6 +14464,96 @@
           }
         }
       }
+    },
+    "Other Data on This Device": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другие данные на устройстве"
+          }
+        }
+      }
+    },
+    "Sticker and Emoji Animations": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Анимации стикеров и эмодзи"
+          }
+        }
+      }
+    },
+    "Cleared with “%@”": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очищаются вместе с «%@»"
+          }
+        }
+      }
+    },
+    "Database": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "База данных"
+          }
+        }
+      }
+    },
+    "Messages and settings": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сообщения и настройки"
+          }
+        }
+      }
+    },
+    "Temporary Files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Временные файлы"
+          }
+        }
+      }
+    },
+    "Logs": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Журналы"
+          }
+        }
+      }
+    },
+    "Other App Data": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прочие данные приложения"
+          }
+        }
+      }
+    },
+    "These files are not counted in the cache above. Exported chats can be deleted from their list.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эти файлы не входят в подсчёт кэша выше. Экспортированные чаты можно удалить в их списке."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

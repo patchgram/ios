@@ -20,6 +20,13 @@ final class StoragePeerTypeItemComponent: Component {
         case toggle
         case generic
     }
+
+    /// What the row's trailing edge shows. `nil` keeps the stock choice: up/down arrows for a row that
+    /// opens a menu of values, a disclosure arrow for one without a value.
+    enum Accessory: Equatable {
+        case disclosure
+        case none
+    }
     
     let theme: PresentationTheme
     let icon: UIImage
@@ -27,7 +34,8 @@ final class StoragePeerTypeItemComponent: Component {
     let subtitle: String?
     let value: String
     let hasNext: Bool
-    let action: (View) -> Void
+    let accessory: Accessory?
+    let action: ((View) -> Void)?
     
     init(
         theme: PresentationTheme,
@@ -36,7 +44,8 @@ final class StoragePeerTypeItemComponent: Component {
         subtitle: String?,
         value: String,
         hasNext: Bool,
-        action: @escaping (View) -> Void
+        accessory: Accessory? = nil,
+        action: ((View) -> Void)?
     ) {
         self.theme = theme
         self.icon = icon
@@ -44,6 +53,7 @@ final class StoragePeerTypeItemComponent: Component {
         self.subtitle = subtitle
         self.value = value
         self.hasNext = hasNext
+        self.accessory = accessory
         self.action = action
     }
     
@@ -64,6 +74,12 @@ final class StoragePeerTypeItemComponent: Component {
             return false
         }
         if lhs.hasNext != rhs.hasNext {
+            return false
+        }
+        if lhs.accessory != rhs.accessory {
+            return false
+        }
+        if (lhs.action == nil) != (rhs.action == nil) {
             return false
         }
         return true
@@ -99,7 +115,7 @@ final class StoragePeerTypeItemComponent: Component {
             self.addSubview(self.arrowIconView)
             
             self.highligthedChanged = { [weak self] isHighlighted in
-                guard let self, let component = self.component, let highlightBackgroundFrame = self.highlightBackgroundFrame else {
+                guard let self, let component = self.component, component.action != nil, let highlightBackgroundFrame = self.highlightBackgroundFrame else {
                     return
                 }
                 
@@ -137,7 +153,7 @@ final class StoragePeerTypeItemComponent: Component {
             guard let component = self.component else {
                 return
             }
-            component.action(self)
+            component.action?(self)
         }
         
         func setHasAssociatedMenu(_ hasAssociatedMenu: Bool) {
@@ -166,10 +182,11 @@ final class StoragePeerTypeItemComponent: Component {
             } else {
                 self.accessibilityValue = component.value
             }
-            self.accessibilityTraits = .button
+            self.accessibilityTraits = component.action != nil ? .button : .staticText
+            self.isUserInteractionEnabled = component.action != nil
             
             let leftInset: CGFloat = 62.0
-            let rightInset: CGFloat = 32.0
+            let rightInset: CGFloat = component.accessory == Accessory.none ? 16.0 : 32.0
             
             var availableWidth: CGFloat = availableSize.width - leftInset - rightInset
             
@@ -262,11 +279,13 @@ final class StoragePeerTypeItemComponent: Component {
                 labelView.bounds = CGRect(origin: CGPoint(), size: labelFrame.size)
             }
             
-            if themeUpdated || previousComponent?.icon !== component.icon {
+            if themeUpdated || previousComponent?.icon !== component.icon || previousComponent?.accessory != component.accessory {
                 self.separatorLayer.backgroundColor = component.theme.list.itemBlocksSeparatorColor.cgColor
                 self.iconView.image = component.icon
              
-                if component.value.isEmpty {
+                if component.accessory == Accessory.none {
+                    self.arrowIconView.image = nil
+                } else if component.accessory == .disclosure || component.value.isEmpty {
                     self.arrowIconView.image = PresentationResourcesItemList.disclosureArrowImage(component.theme)
                 } else {
                     self.arrowIconView.image = PresentationResourcesItemList.disclosureOptionArrowsImage(component.theme)
@@ -276,6 +295,7 @@ final class StoragePeerTypeItemComponent: Component {
             if let image = self.iconView.image {
                 transition.setFrame(view: self.iconView, frame: CGRect(origin: CGPoint(x: floor((leftInset - image.size.width) / 2.0), y: floor((height - image.size.height) / 2.0)), size: image.size))
             }
+            self.arrowIconView.isHidden = self.arrowIconView.image == nil
             if let image = self.arrowIconView.image {
                 transition.setFrame(view: self.arrowIconView, frame: CGRect(origin: CGPoint(x: availableSize.width - rightInset + 5.0, y: floor((height - image.size.height) / 2.0)), size: image.size))
             }
