@@ -127,6 +127,22 @@ private final class BrowserScreenComponent: CombinedComponent {
                 navigationRightItems = []
             } else {
                 switch context.component.toolbarMode {
+                case .webPage where isLegacyDesign:
+                    // The legacy bar draws the loading and reading progress itself.
+                    navigationContent = AnyComponentWithIdentity(
+                        id: "legacyAddressBar",
+                        component: AnyComponent(
+                            LegacyAddressBarContentComponent(
+                                theme: environment.theme,
+                                strings: environment.strings,
+                                metrics: environment.metrics,
+                                url: context.component.contentState?.url ?? "",
+                                isSecure: context.component.contentState?.isSecure ?? false,
+                                isExpanded: context.component.presentationState.addressFocused,
+                                performAction: performAction
+                            )
+                        )
+                    )
                 case .webPage:
                     navigationContent = AnyComponentWithIdentity(
                         id: "addressBar",
