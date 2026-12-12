@@ -118,6 +118,12 @@ public final class ChatInputDictationLiveCard: UIView {
     public var heightChanged: (() -> Void)?
     /// AI is available to this account: the Enhance button is there.
     public var isEnhanceAvailable = true
+    /// Old Design: the field's send button is 12.0's, a flat disc in the accent colour with no light on it.
+    public var usesFlatSendButton = false {
+        didSet {
+            self.textSendButton.isFlat = self.usesFlatSendButton
+        }
+    }
 
     /// As far from the input field as the field's controls are from each other.
     private static let fieldSpacing: CGFloat = 8.0
@@ -1810,6 +1816,8 @@ final class ChatInputDictationLiveTextSendButton: UIView {
     private let iconView: UIImageView
     private let button: HighlightTrackingButton
     private var theme: PresentationTheme?
+    /// 12.0's flat disc (Old Design): `panelControlAccentColor`, no light.
+    var isFlat = false
     private var isShown = false
     /// The voice's lines, over the glyph (hidden meanwhile), while the voice is heard and as they go back into it.
     private var waveView: ChatInputDictationSendWaveView?
@@ -1872,9 +1880,10 @@ final class ChatInputDictationLiveTextSendButton: UIView {
         let size = self.bounds.size
         self.glass.frame = CGRect(origin: CGPoint(), size: size)
         let isGlassVisible = isShown && !isGlassHidden
-        self.glass.backgroundColor = theme.chat.inputPanel.actionControlFillColor
-        self.glass.layer.cornerRadius = size.height * 0.5
+        self.glass.backgroundColor = self.isFlat ? theme.chat.inputPanel.panelControlAccentColor : theme.chat.inputPanel.actionControlFillColor
+        self.glass.layer.cornerRadius = min(size.width, size.height) * 0.5
         self.glass.isHidden = !isGlassVisible
+        self.glassHighlightLayer.isHidden = self.isFlat
         self.glassHighlightLayer.frame = CGRect(origin: CGPoint(), size: size)
         self.glassHighlightLayer.update(size: size, transition: .immediate)
         let iconSize = self.iconView.image?.size ?? CGSize()

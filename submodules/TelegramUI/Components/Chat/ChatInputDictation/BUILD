@@ -69,6 +69,7 @@ swift_library(
         "//submodules/TelegramUI/Components/GlassBackgroundComponent",
         "//submodules/TelegramUI/Components/EmojiStatusComponent",
         "//submodules/TelegramUI/Components/Chat/ChatInputDictationEngine",
+        "//submodules/PatchgramDesignCore:PatchgramDesignCore",
     ],
     visibility = [
         "//visibility:public",

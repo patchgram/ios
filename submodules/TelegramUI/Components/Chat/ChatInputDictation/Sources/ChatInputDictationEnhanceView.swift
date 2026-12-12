@@ -6,6 +6,7 @@ import TelegramCore
 import TelegramPresentationData
 import AccountContext
 import GlassBackgroundComponent
+import PatchgramDesignCore
 
 /// One entry of the style menu: one of the account's AI text styles.
 public struct ChatInputDictationStyleItem: Equatable {
@@ -72,6 +73,16 @@ public final class ChatInputDictationEnhanceView: UIView {
     private let separator: UIView
     private let enhanceButton: HighlightTrackingButton
     private let chevronIcon: UIImageView
+    /// Old Design's chevron: an image view in this control's flat glass drew nothing there (measured on the device: laid
+    /// out, opaque, on top, and blank, with symbol and plain bitmaps alike), while the shape layers of the AI glyph beside
+    /// it draw. So there the chevron is a stroked shape layer in a plain view.
+    private let chevronShapeView: UIView
+    private let chevronShapeLayer: SimpleShapeLayer
+    private static let chevronShapeSize = CGSize(width: 15.0, height: 9.0)
+    /// The chevron this design draws.
+    private var chevronView: UIView {
+        return PatchgramDesign.isLegacyDesignEnabled ? self.chevronShapeView : self.chevronIcon
+    }
     private let chevronButton: HighlightTrackingButton
 
     private var theme: PresentationTheme?
@@ -98,6 +109,9 @@ public final class ChatInputDictationEnhanceView: UIView {
         self.separator = UIView()
         self.enhanceButton = HighlightTrackingButton()
         self.chevronIcon = UIImageView()
+        self.chevronShapeView = UIView()
+        self.chevronShapeView.isUserInteractionEnabled = false
+        self.chevronShapeLayer = SimpleShapeLayer()
         self.chevronButton = HighlightTrackingButton()
 
         super.init(frame: frame)
@@ -112,6 +126,14 @@ public final class ChatInputDictationEnhanceView: UIView {
         self.contentContainer.addSubview(self.titleLabel)
         self.contentContainer.addSubview(self.separator)
         self.contentContainer.addSubview(self.chevronIcon)
+        self.chevronShapeLayer.frame = CGRect(origin: CGPoint(), size: ChatInputDictationEnhanceView.chevronShapeSize)
+        self.chevronShapeLayer.path = chatInputDictationChevronPath()
+        self.chevronShapeLayer.fillColor = nil
+        self.chevronShapeLayer.lineWidth = 2.0
+        self.chevronShapeLayer.lineCap = .round
+        self.chevronShapeLayer.lineJoin = .round
+        self.chevronShapeView.layer.addSublayer(self.chevronShapeLayer)
+        self.contentContainer.addSubview(self.chevronShapeView)
         self.background.contentView.addSubview(self.enhanceButton)
         self.background.contentView.addSubview(self.chevronButton)
 
@@ -133,7 +155,7 @@ public final class ChatInputDictationEnhanceView: UIView {
                 return
             }
             let transition: ContainedViewLayoutTransition = highlighted ? .immediate : .animated(duration: 0.2, curve: .easeInOut)
-            transition.updateAlpha(layer: self.chevronIcon.layer, alpha: highlighted ? 0.55 : 1.0)
+            transition.updateAlpha(layer: self.chevronView.layer, alpha: highlighted ? 0.55 : 1.0)
         }
         self.undoButton.highligthedChanged = { [weak self] highlighted in
             guard let self else {
@@ -188,7 +210,11 @@ public final class ChatInputDictationEnhanceView: UIView {
         // In the title's color.
         self.aiIcon.color = theme.chat.inputPanel.primaryTextColor
         self.chevronIcon.tintColor = foreground
+        self.chevronShapeLayer.strokeColor = foreground.cgColor
         self.undoIcon.tintColor = foreground
+        // One chevron per design; the other stays out of sight.
+        self.chevronIcon.isHidden = self.chevronView !== self.chevronIcon
+        self.chevronShapeView.isHidden = self.chevronView !== self.chevronShapeView
 
         let isProcessing = self.mode == .processing
         let title = isProcessing ? texts.enhancing : texts.enhance
@@ -261,23 +287,24 @@ public final class ChatInputDictationEnhanceView: UIView {
         // title would carry it out past the glass's edge); it comes back in its place without travelling.
         let chevronFrame = CGRect(x: enhanceWidth, y: 0.0, width: 38.0, height: height)
         let separatorFrame = CGRect(x: enhanceWidth - UIScreenPixel, y: 11.0, width: UIScreenPixel * 2.0, height: height - 22.0)
-        let chevronIconFrame = self.chevronIcon.image.flatMap { $0.size.centered(in: chevronFrame).offsetBy(dx: -2.0, dy: 0.0) }
+        let chevronSize: CGSize? = self.chevronView === self.chevronShapeView ? ChatInputDictationEnhanceView.chevronShapeSize : self.chevronIcon.image?.size
+        let chevronIconFrame = chevronSize.flatMap { $0.centered(in: chevronFrame).offsetBy(dx: -2.0, dy: 0.0) }
         if isProcessing || !self.showsMenu {
             transition.updateAlpha(layer: self.separator.layer, alpha: 0.0)
-            transition.updateAlpha(layer: self.chevronIcon.layer, alpha: 0.0)
-            transition.updateTransformScale(layer: self.chevronIcon.layer, scale: 0.6)
+            transition.updateAlpha(layer: self.chevronView.layer, alpha: 0.0)
+            transition.updateTransformScale(layer: self.chevronView.layer, scale: 0.6)
         } else {
-            let wasHidden = self.chevronIcon.alpha < 1.0
+            let wasHidden = self.chevronView.alpha < 1.0
             let placeTransition: ContainedViewLayoutTransition = wasHidden ? .immediate : transition
             placeTransition.updateFrame(view: self.separator, frame: separatorFrame)
             if let chevronIconFrame {
                 // By bounds and position: it may still be scaled down.
-                placeTransition.updateBounds(layer: self.chevronIcon.layer, bounds: CGRect(origin: CGPoint(), size: chevronIconFrame.size))
-                placeTransition.updatePosition(layer: self.chevronIcon.layer, position: CGPoint(x: chevronIconFrame.midX, y: chevronIconFrame.midY))
+                placeTransition.updateBounds(layer: self.chevronView.layer, bounds: CGRect(origin: CGPoint(), size: chevronIconFrame.size))
+                placeTransition.updatePosition(layer: self.chevronView.layer, position: CGPoint(x: chevronIconFrame.midX, y: chevronIconFrame.midY))
             }
             transition.updateAlpha(layer: self.separator.layer, alpha: 1.0)
-            transition.updateAlpha(layer: self.chevronIcon.layer, alpha: 1.0)
-            transition.updateTransformScale(layer: self.chevronIcon.layer, scale: 1.0)
+            transition.updateAlpha(layer: self.chevronView.layer, alpha: 1.0)
+            transition.updateTransformScale(layer: self.chevronView.layer, scale: 1.0)
         }
         self.chevronButton.frame = chevronFrame
         self.chevronButton.isUserInteractionEnabled = !isProcessing && self.showsMenu
@@ -591,4 +618,13 @@ private final class ChatInputDictationEnhanceAnimationCompletion: NSObject, CAAn
     func animationDidStop(_ anim: CAAnimation, finished flag: Bool) {
         self.completion()
     }
+}
+
+/// The style menu's chevron, an upward "^" (as `chevron.up` semibold 13), in its 15 x 9 box.
+private func chatInputDictationChevronPath() -> CGPath {
+    let path = CGMutablePath()
+    path.move(to: CGPoint(x: 1.75, y: 7.5))
+    path.addLine(to: CGPoint(x: 7.5, y: 1.75))
+    path.addLine(to: CGPoint(x: 13.25, y: 7.5))
+    return path
 }

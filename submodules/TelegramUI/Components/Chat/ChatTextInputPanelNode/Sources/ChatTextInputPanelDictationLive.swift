@@ -8,6 +8,7 @@ import TelegramPresentationData
 import AccountContext
 import TextFormat
 import AppBundle
+import PatchgramDesignCore
 import ChatPresentationInterfaceState
 import ChatInterfaceState
 import ChatInputDictation
@@ -323,6 +324,7 @@ extension ChatTextInputPanelDictation {
         }
         let card = live.card
         card.isEnhanceAvailable = panel.isDictationEnhanceEnabled
+        card.usesFlatSendButton = PatchgramDesign.isLegacyDesignEnabled
         // Nothing of it shows before the drop it comes out of.
         card.prepareForRise()
         overlay.addSubview(card)
@@ -2018,7 +2020,10 @@ extension ChatTextInputPanelDictation {
         if sendSize.width < 20.0 || sendSize.height < 20.0 {
             sendSize = CGSize(width: 40.0, height: 34.0)
         }
-        let sendInset = max(0.0, floor((inputFieldFrame.height - sendSize.height) * 0.5))
+        // Old Design's field is shorter than the card's one-line row (40), and its 33pt disc would sit in the row's top
+        // trailing corner: it is centred in that row instead, as 12.0's sits in its field.
+        let sendRowHeight = PatchgramDesign.isLegacyDesignEnabled ? max(40.0, inputFieldFrame.height) : inputFieldFrame.height
+        let sendInset = max(0.0, floor((sendRowHeight - sendSize.height) * 0.5))
         let sendColumnFrame = CGRect(x: inputFieldFrame.maxX - sendInset - sendSize.width, y: inputFieldFrame.maxY - sendInset - sendSize.height, width: sendSize.width, height: sendSize.height)
         // Its text is laid out at most as wide as the input field's over the voice draft, so that it reads there as it does
         // here. While the voice is heard the field is short of the blob, with its send button in its corner, so its lines
