@@ -5163,6 +5163,7 @@ extension ChatControllerImpl {
                     expandedAudioTranscriptionMessageIds.insert(messageId)
                 }
             }
+            let unreadMessageIds = self.chatDisplayNode.historyNode.patchgramUnreadMessageIdsInCurrentHistoryView(selectedIds)
             let _ = (self.context.engine.data.get(EngineDataMap(
                 selectedIds.map(TelegramEngine.EngineData.Item.Messages.Message.init)
             ))
@@ -5179,7 +5180,7 @@ extension ChatControllerImpl {
                 self.updateChatPresentationInterfaceState(animated: true, interactive: true, { $0.updatedInterfaceState({ $0.withoutSelectionState() }) })
                 self.chatDisplayNode.dismissInput()
                 let context = self.context
-                self.push(MessageShotScreen(context: context, messages: messages.map { $0._asMessage() }, expandedAudioTranscriptionMessageIds: expandedAudioTranscriptionMessageIds, sendToChat: patchgramSendImageToChat, openSettings: { [weak self] in
+                self.push(MessageShotScreen(context: context, messages: messages.map { $0._asMessage() }, expandedAudioTranscriptionMessageIds: expandedAudioTranscriptionMessageIds, unreadMessageIds: unreadMessageIds, sendToChat: patchgramSendImageToChat, openSettings: { [weak self] in
                     self?.push(patchgramShotSettingsController(context: context))
                 }))
             })

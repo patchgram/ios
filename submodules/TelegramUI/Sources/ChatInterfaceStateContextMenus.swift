@@ -37,6 +37,7 @@ import TextNodeWithEntities
 import ChatControllerInteraction
 import ChatMessageItemCommon
 import ChatMessageDateAndStatusNode
+import ChatMessageItem
 import ChatMessageItemView
 import ChatMessageBubbleItemNode
 import AdsInfoScreen
@@ -2116,7 +2117,21 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             }, action: { _, f in
                 f(.default)
                 let navigationController = controllerInteraction.navigationController()
-                navigationController?.pushViewController(MessageShotScreen(context: context, messages: messages, expandedAudioTranscriptionMessageIds: hasExpandedAudioTranscription ? Set(messages.map { $0.id }) : [], sendToChat: interfaceInteraction.patchgramSendImageToChat, openSettings: { [weak navigationController] in
+                // The ticks the chat draws on these messages (read or not), from the pressed item's own flags.
+                var unreadMessageIds = Set<EngineMessage.Id>()
+                switch messageNode?.item?.content {
+                case let .message(message, read, _, _, _):
+                    if !read {
+                        unreadMessageIds.insert(message.id)
+                    }
+                case let .group(groupMessages):
+                    for (message, read, _, _, _) in groupMessages where !read {
+                        unreadMessageIds.insert(message.id)
+                    }
+                case .none:
+                    break
+                }
+                navigationController?.pushViewController(MessageShotScreen(context: context, messages: messages, expandedAudioTranscriptionMessageIds: hasExpandedAudioTranscription ? Set(messages.map { $0.id }) : [], unreadMessageIds: unreadMessageIds, sendToChat: interfaceInteraction.patchgramSendImageToChat, openSettings: { [weak navigationController] in
                     navigationController?.pushViewController(patchgramShotSettingsController(context: context))
                 }))
             })))

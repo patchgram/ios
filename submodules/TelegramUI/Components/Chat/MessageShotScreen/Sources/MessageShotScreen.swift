@@ -922,9 +922,9 @@ public final class MessageShotScreen: ViewControllerComponentContainer {
     /// `sendToChat` is what turns the primary button into "Send to chat"; a surface that has no
     /// chat to send into leaves it nil and the sheet falls back to Save to Photos. `openSettings`
     /// opens Patchgram → Messages → Shot, which this module cannot build itself.
-    public init(context: AccountContext, messages: [EngineRawMessage], expandedAudioTranscriptionMessageIds: Set<EngineMessage.Id> = [], sendToChat: ((UIImage) -> Void)?, openSettings: (() -> Void)? = nil) {
+    public init(context: AccountContext, messages: [EngineRawMessage], expandedAudioTranscriptionMessageIds: Set<EngineMessage.Id> = [], unreadMessageIds: Set<EngineMessage.Id> = [], sendToChat: ((UIImage) -> Void)?, openSettings: (() -> Void)? = nil) {
         self.context = context
-        self.renderNode = MessageShotRenderNode(context: context, messages: messages, expandedAudioTranscriptionMessageIds: expandedAudioTranscriptionMessageIds)
+        self.renderNode = MessageShotRenderNode(context: context, messages: messages, expandedAudioTranscriptionMessageIds: expandedAudioTranscriptionMessageIds, unreadMessageIds: unreadMessageIds)
         self.sendToChat = sendToChat
         self.openSettingsImpl = openSettings
 

@@ -3418,9 +3418,9 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         return self.makeStandaloneChatMessageItem(context: context, messages: messages, theme: theme, strings: strings, wallpaper: wallpaper, fontSize: fontSize, chatBubbleCorners: chatBubbleCorners, dateTimeFormat: dateTimeFormat, nameOrder: nameOrder, forcedResourceStatus: forcedResourceStatus, tapMessage: tapMessage, clickThroughMessage: clickThroughMessage, backgroundNode: backgroundNode, availableReactions: availableReactions, accountPeer: accountPeer, isCentered: isCentered, isPreview: isPreview, isStandalone: isStandalone, rank: rank, rankRole: rankRole, showTextAsPlaceholder: showTextAsPlaceholder, expandPreviewText: expandPreviewText, isGiftMessageComposerPreview: isGiftMessageComposerPreview, activateGiftMessageInput: activateGiftMessageInput, feedActions: nil, viewerActions: nil, shotHooks: nil, requestUpdate: requestUpdate)
     }
 
-    public func makeChatMessageShotItem(context: AccountContext, messages: [EngineMessage], theme: PresentationTheme, strings: PresentationStrings, wallpaper: TelegramWallpaper, fontSize: PresentationFontSize, chatBubbleCorners: PresentationChatBubbleCorners, dateTimeFormat: PresentationDateTimeFormat, nameOrder: PresentationPersonNameOrder, availableReactions: AvailableReactions?, rank: String?, rankRole: ChatRankInfoScreenRole?, hooks: ChatMessageShotItemHooks) -> ListViewItem {
+    public func makeChatMessageShotItem(context: AccountContext, messages: [EngineMessage], theme: PresentationTheme, strings: PresentationStrings, wallpaper: TelegramWallpaper, fontSize: PresentationFontSize, chatBubbleCorners: PresentationChatBubbleCorners, dateTimeFormat: PresentationDateTimeFormat, nameOrder: PresentationPersonNameOrder, availableReactions: AvailableReactions?, rank: String?, rankRole: ChatRankInfoScreenRole?, unreadMessageIds: Set<EngineMessage.Id>, hooks: ChatMessageShotItemHooks) -> ListViewItem {
         // The Shot's preview contract (see `MessageShotRenderNode`): a preview item, no wallpaper node, the text drawn.
-        return self.makeStandaloneChatMessageItem(context: context, messages: messages, theme: theme, strings: strings, wallpaper: wallpaper, fontSize: fontSize, chatBubbleCorners: chatBubbleCorners, dateTimeFormat: dateTimeFormat, nameOrder: nameOrder, forcedResourceStatus: nil, tapMessage: nil, clickThroughMessage: nil, backgroundNode: nil, availableReactions: availableReactions, accountPeer: nil, isCentered: false, isPreview: true, isStandalone: false, rank: rank, rankRole: rankRole, showTextAsPlaceholder: false, expandPreviewText: false, isGiftMessageComposerPreview: false, activateGiftMessageInput: nil, feedActions: nil, viewerActions: nil, shotHooks: hooks, requestUpdate: nil)
+        return self.makeStandaloneChatMessageItem(context: context, messages: messages, theme: theme, strings: strings, wallpaper: wallpaper, fontSize: fontSize, chatBubbleCorners: chatBubbleCorners, dateTimeFormat: dateTimeFormat, nameOrder: nameOrder, forcedResourceStatus: nil, tapMessage: nil, clickThroughMessage: nil, backgroundNode: nil, availableReactions: availableReactions, accountPeer: nil, isCentered: false, isPreview: true, isStandalone: false, rank: rank, rankRole: rankRole, showTextAsPlaceholder: false, expandPreviewText: false, isGiftMessageComposerPreview: false, activateGiftMessageInput: nil, feedActions: nil, viewerActions: nil, shotHooks: hooks, unreadMessageIds: unreadMessageIds, requestUpdate: nil)
     }
 
     public func makeChatMessageFeedItem(context: AccountContext, messages: [EngineMessage], presentationData: PresentationData, accountPeer: EnginePeer?, actions: ChatMessageFeedItemActions) -> ListViewItem {
@@ -3447,7 +3447,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
 
     /// The item behind both the preview and the feed bubble; `feedActions` is set for the feed, which draws no
     /// bubble background or author line and routes its taps to the host.
-    private func makeStandaloneChatMessageItem(context: AccountContext, messages: [EngineMessage], theme: PresentationTheme, strings: PresentationStrings, wallpaper: TelegramWallpaper, fontSize: PresentationFontSize, chatBubbleCorners: PresentationChatBubbleCorners, dateTimeFormat: PresentationDateTimeFormat, nameOrder: PresentationPersonNameOrder, forcedResourceStatus: FileMediaResourceStatus?, tapMessage: ((EngineMessage) -> Void)?, clickThroughMessage: ((UIView?, CGPoint?) -> Void)?, backgroundNode: ASDisplayNode?, availableReactions: AvailableReactions?, accountPeer: EnginePeer?, isCentered: Bool, isPreview: Bool, isStandalone: Bool, rank: String?, rankRole: ChatRankInfoScreenRole?, showTextAsPlaceholder: Bool, expandPreviewText: Bool, isGiftMessageComposerPreview: Bool, activateGiftMessageInput: (() -> Void)?, feedActions: ChatMessageFeedItemActions?, viewerActions: ChatMessageViewerItemActions?, shotHooks: ChatMessageShotItemHooks?, requestUpdate: (() -> Void)?) -> ListViewItem {
+    private func makeStandaloneChatMessageItem(context: AccountContext, messages: [EngineMessage], theme: PresentationTheme, strings: PresentationStrings, wallpaper: TelegramWallpaper, fontSize: PresentationFontSize, chatBubbleCorners: PresentationChatBubbleCorners, dateTimeFormat: PresentationDateTimeFormat, nameOrder: PresentationPersonNameOrder, forcedResourceStatus: FileMediaResourceStatus?, tapMessage: ((EngineMessage) -> Void)?, clickThroughMessage: ((UIView?, CGPoint?) -> Void)?, backgroundNode: ASDisplayNode?, availableReactions: AvailableReactions?, accountPeer: EnginePeer?, isCentered: Bool, isPreview: Bool, isStandalone: Bool, rank: String?, rankRole: ChatRankInfoScreenRole?, showTextAsPlaceholder: Bool, expandPreviewText: Bool, isGiftMessageComposerPreview: Bool, activateGiftMessageInput: (() -> Void)?, feedActions: ChatMessageFeedItemActions?, viewerActions: ChatMessageViewerItemActions?, shotHooks: ChatMessageShotItemHooks?, unreadMessageIds: Set<EngineMessage.Id> = [], requestUpdate: (() -> Void)?) -> ListViewItem {
         let messages = messages.map { $0._asMessage() }
         let controllerInteraction: ChatControllerInteraction
 
@@ -3786,11 +3786,13 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         
         let content: ChatMessageItemContent
         let chatLocation: ChatLocation
+        // Read unless the caller says otherwise: the Shot passes the messages its chat draws unread (one tick), so
+        // the picture shows the same ticks as the chat.
         if messages.count > 1 {
-            content = .group(messages: messages.map { ($0, true, .none, entryAttributes, nil) })
+            content = .group(messages: messages.map { ($0, !unreadMessageIds.contains($0.id), .none, entryAttributes, nil) })
             chatLocation = .peer(id: messages.first!.id.peerId)
         } else {
-            content = .message(message: messages.first!, read: true, selection: .none, attributes: entryAttributes, location: nil)
+            content = .message(message: messages.first!, read: !unreadMessageIds.contains(messages.first!.id), selection: .none, attributes: entryAttributes, location: nil)
             chatLocation = .peer(id: messages.first!.id.peerId)
         }
         

@@ -312,6 +312,7 @@ public final class MessageShotRenderNode: ASDisplayNode {
             availableReactions: self.availableReactions,
             rank: groupRank?.rank,
             rankRole: groupRank?.role,
+            unreadMessageIds: self.unreadMessageIds,
             hooks: self.shotHooks
         )
     }
@@ -470,10 +471,14 @@ public final class MessageShotRenderNode: ASDisplayNode {
     public var contentInvalidated: ((Bool) -> Void)?
 
     private let expandedAudioTranscriptionMessageIds: Set<EngineMessage.Id>
+    /// The messages the chat draws unread (one tick). A preview item is not handed the chat's read state, so without
+    /// these every outgoing message showed two ticks in the shot whether the peer had read it or not.
+    private let unreadMessageIds: Set<EngineMessage.Id>
 
-    public init(context: AccountContext, messages: [EngineRawMessage], expandedAudioTranscriptionMessageIds: Set<EngineMessage.Id>) {
+    public init(context: AccountContext, messages: [EngineRawMessage], expandedAudioTranscriptionMessageIds: Set<EngineMessage.Id>, unreadMessageIds: Set<EngineMessage.Id> = []) {
         self.context = context
         self.expandedAudioTranscriptionMessageIds = expandedAudioTranscriptionMessageIds
+        self.unreadMessageIds = unreadMessageIds
         self.messageGroups = groupMessagesForShot(messages)
 
         self.containerNode = ASDisplayNode()

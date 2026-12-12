@@ -4332,6 +4332,29 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
         }
     }
     
+    /// Patchgram "Shot": which of `ids` the history draws unread (one tick), from the same flags the chat's items get,
+    /// so a thread's or a discussion's own read state is already applied. A message not in the view is not included.
+    public func patchgramUnreadMessageIdsInCurrentHistoryView(_ ids: Set<EngineMessage.Id>) -> Set<EngineMessage.Id> {
+        var result = Set<EngineMessage.Id>()
+        guard let historyView = self.historyView else {
+            return result
+        }
+        for entry in historyView.filteredEntries {
+            if case let .MessageEntry(message, _, isRead, _, _, _) = entry {
+                if !isRead && ids.contains(message.id) {
+                    result.insert(message.id)
+                }
+            } else if case let .MessageGroupEntry(_, messages, _) = entry {
+                for (message, isRead, _, _, _) in messages {
+                    if !isRead && ids.contains(message.id) {
+                        result.insert(message.id)
+                    }
+                }
+            }
+        }
+        return result
+    }
+    
     public func latestMessageInCurrentHistoryView() -> EngineMessage? {
         if let historyView = self.historyView {
             if historyView.originalView.laterId == nil, let firstEntry = historyView.filteredEntries.last {

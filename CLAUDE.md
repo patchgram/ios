@@ -496,6 +496,10 @@ avatar too); userpics are simply not added by the render node, and its crop clos
 sit in the status corner and so show only with the time. Share goes through `makeShareScreen`
 (upstream 13.5's `ShareScreen`, or the 12.0 sheet under Old Design, below).
 
+The ticks are the chat's: a preview item is not handed the chat's read state, so both entry points pass the ids
+the chat draws unread (`unreadMessageIds`: the selection panel from the history view's entries, the message menu from
+the pressed item) and every other message is drawn read.
+
 A shot leaves the app it was taken in, so it renders more than the chat does:
 `PresentationTheme.patchgramForceMessageAuthorInfo` puts the sender's avatar and name on every
 incoming bubble, including the two the chat deliberately leaves bare — a one-to-one conversation
