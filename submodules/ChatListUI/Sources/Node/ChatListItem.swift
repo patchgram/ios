@@ -4065,6 +4065,11 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
             if case let .chatList(index) = item.index, index.messageIndex.id.peerId == item.context.account.peerId {
                 isAccountPeer = true
             }
+            // A picker (the forward sheet) lists Saved Messages first under a synthetic index whose message
+            // index names no peer, so the row's own peer decides there: no status or badges on Saved Messages.
+            if case let .peer(peerData) = item.content, !peerData.displayAsMessage, case .chatList = item.chatListLocation, peerData.peer.peerId == item.context.account.peerId {
+                isAccountPeer = true
+            }
             
             if !isPeerGroup && !isAccountPeer && threadInfo == nil {
                 if displayAsMessage {
