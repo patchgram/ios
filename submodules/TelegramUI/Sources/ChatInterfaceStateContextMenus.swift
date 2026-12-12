@@ -499,7 +499,7 @@ private func patchgramMessageIdsFromAuthor(
             return true
         })
         messages.sort(by: { $0.index > $1.index })
-        return messages.prefix(500).map(\.id)
+        return messages.map(\.id)
     }
 }
 
