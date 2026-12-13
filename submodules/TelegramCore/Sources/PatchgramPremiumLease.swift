@@ -43,9 +43,9 @@ public enum PatchgramPremiumLeaseClock {
 
 /// The public trust anchor is shared by the app and extensions. It is never loaded from cache.
 public enum PatchgramPremiumTrust {
-    /// Ed25519 public key the backend signs Premium responses with (raw 32 bytes, base64).
-    /// Replace it with your own backend's key.
-    public static let rootPublicKey: Data = Data(base64Encoded: "mkmbrYle3cD10413TWo1fqynuYwkwE6kM1fUqS34sqU=") ?? Data()
+    /// Ed25519 public key the backend signs Premium responses with (raw 32 bytes, base64), from the
+    /// build configuration's "patchgram" object.
+    public static let rootPublicKey: Data = Data(base64Encoded: PatchgramBuildConfiguration.premiumRootPublicKey) ?? Data()
 }
 
 /// Original server evidence plus an authenticated local request anchor. Reading never renews it.

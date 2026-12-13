@@ -3,7 +3,7 @@ import TelegramCore
 
 // The posts behind the settings' "Show example usage" icons and the Patchgram features channel.
 // They used to be hardcoded t.me links; the Patchgram backend now serves them
-// (GET /v1/examples, edited on the admin panel's Settings page), so a post can be replaced
+// (GET PatchgramConst.API.usageExamplesSuffix, edited on the admin panel's Settings page), so a post can be replaced
 // without shipping a build.
 //
 // The last answer is cached in UserDefaults and applied at launch, and the built-in defaults are

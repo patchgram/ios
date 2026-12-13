@@ -54,7 +54,7 @@ public enum PatchgramNotificationSoundCatalogStore {
     private static let cacheDefaultsKey = "patchgram.notificationSounds.catalog"
     private static let maxItems = 200
 
-    // GET /v1/sounds/alerts/snapshot, derived from the verification snapshot URL so every
+    // GET PatchgramConst.API.notificationSoundsSnapshotSuffix, derived from the verification snapshot URL so every
     // Patchgram endpoint shares one host and one client-key gate.
     public static var catalogURLString: String {
         let snapshot = PatchgramVerificationConfiguration.snapshotURLString

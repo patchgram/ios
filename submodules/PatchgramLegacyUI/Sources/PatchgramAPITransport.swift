@@ -254,8 +254,8 @@ public final class PatchgramAPITransport {
     private func isAPI(_ request: URLRequest) -> Bool {
         guard let url = request.url, url.scheme == self.origin.scheme, url.host == self.origin.host,
               url.port == self.origin.port, url.user == nil, url.password == nil, url.fragment == nil,
-              !url.path.hasPrefix("/v1/stream/"),
-              !url.path.hasPrefix("/v1/moderation/"), request.httpBodyStream == nil else { return false }
+              !url.path.hasPrefix(PatchgramConst.API.transportPrefix),
+              !url.path.hasPrefix(PatchgramConst.API.reviewPrefix), request.httpBodyStream == nil else { return false }
         let method = request.httpMethod ?? "GET"
         if URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath == PatchgramConst.API.feedSnapshotSuffix {
             return method == "GET"

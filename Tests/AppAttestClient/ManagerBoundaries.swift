@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import TelegramCore
 
 let testRoot = Curve25519.Signing.PrivateKey()
 let testEnvelopeKey = Curve25519.KeyAgreement.PrivateKey()
@@ -8,14 +9,14 @@ enum PatchgramVerificationConfiguration {
     static let apiRequestHeaders: [String: String]? = nil
     static let premiumAppStoreRedeemURLString = "https://premium.test/redeem"
     static func premiumAppStoreClaimURLString(_ id: String) -> String { "https://premium.test/claim/\(id)" }
-    static let premiumChallengesURLString = "https://premium.test/v1/plus/device/challenges"
+    static let premiumChallengesURLString = "https://premium.test" + String(PatchgramConst.Premium.challengePathPrefix.dropLast())
     static let premiumManifestURLString = "https://premium.test/manifest"
     static let premiumRegistrationURLString = "https://premium.test/registration"
     static let premiumBadgesURLString = "https://premium.test/badges"
     static func premiumEntitlementURLString(telegramId: Int64) -> String { "https://premium.test/entitlement/\(telegramId)" }
-    static func premiumSessionRefreshURLString(_ id: String) -> String { "https://premium.test/v1/plus/device/sessions/\(id)/refresh" }
-    static func premiumSessionRevokeURLString(_ id: String) -> String { "https://premium.test/v1/plus/device/sessions/\(id)/revoke" }
-    static func premiumChallengePollURLString(_ id: String) -> String { "https://premium.test/v1/plus/device/challenges/\(id)/poll" }
+    static func premiumSessionRefreshURLString(_ id: String) -> String { "https://premium.test" + PatchgramConst.Premium.sessionPathPrefix + "\(id)/refresh" }
+    static func premiumSessionRevokeURLString(_ id: String) -> String { "https://premium.test" + PatchgramConst.Premium.sessionPathPrefix + "\(id)/revoke" }
+    static func premiumChallengePollURLString(_ id: String) -> String { "https://premium.test" + PatchgramConst.Premium.challengePathPrefix + "\(id)/poll" }
 }
 enum PatchgramDeviceDescription { static let current = "Test device" }
 public enum PatchgramRegistrationDateOutcome { case unavailable, notFound, resolved(month: Int32, year: Int32, accuracyPercent: Int32) }

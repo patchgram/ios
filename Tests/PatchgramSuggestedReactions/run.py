@@ -10,7 +10,11 @@ with tempfile.TemporaryDirectory(prefix="patchgram-suggested-reactions-") as d:
     end = production.index("\npublic func effectMessageReactions", start)
     helper = build / "ReactionOrdering.swift"
     helper.write_text(production[start:end].replace("private func", "func", 1))
+    configuration = build / "PatchgramBuildConfiguration.swift"
+    subprocess.run(["python3", str(root / "build-system/Make/PatchgramConfiguration.py"), str(root / "build-system/template_minimal_development_configuration.json"), str(configuration)], check=True)
     sources = [
+        str(configuration),
+        "submodules/TelegramCore/Sources/PatchgramConst.swift",
         "submodules/TelegramCore/Sources/PatchgramPremiumLease.swift",
         "submodules/TelegramCore/Sources/PatchgramNotificationCleanup.swift",
         "submodules/TelegramCore/Sources/PatchgramRuntime.swift",

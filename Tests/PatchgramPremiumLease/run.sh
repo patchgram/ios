@@ -4,7 +4,9 @@ cd "$(dirname "$0")/../.."
 BUILD_DIR=$(mktemp -d /tmp/patchgram-premium-lease-tests.XXXXXX)
 trap 'rm -rf "$BUILD_DIR"' EXIT
 swiftc -emit-library -emit-module -module-name SwiftSignalKit submodules/SSignalKit/SwiftSignalKit/Source/*.swift -o "$BUILD_DIR/libSwiftSignalKit.dylib" -emit-module-path "$BUILD_DIR/SwiftSignalKit.swiftmodule"
-CONSTANTS="submodules/TelegramCore/Sources/PatchgramConst.swift"
+# The backend's routes and keys come from the build configuration; tests use the template's placeholders.
+python3 build-system/Make/PatchgramConfiguration.py build-system/template_minimal_development_configuration.json "$BUILD_DIR/PatchgramBuildConfiguration.swift"
+CONSTANTS="submodules/TelegramCore/Sources/PatchgramConst.swift $BUILD_DIR/PatchgramBuildConfiguration.swift"
 run() { codesign -f -s - "$1" 2>/dev/null; DYLD_LIBRARY_PATH="$BUILD_DIR" "$1"; }
 swiftc -DDEBUG -I "$BUILD_DIR" -L "$BUILD_DIR" -lSwiftSignalKit $CONSTANTS submodules/TelegramCore/Sources/PatchgramPremiumLease.swift submodules/TelegramCore/Sources/PatchgramNotificationCleanup.swift submodules/TelegramCore/Sources/PatchgramRuntime.swift submodules/TelegramCore/Sources/PatchgramPremiumOperationScope.swift Tests/PatchgramPremiumLease/TelegramTypesStub.swift Tests/PatchgramPremiumLease/main.swift -o "$BUILD_DIR/tests"
 run "$BUILD_DIR/tests"

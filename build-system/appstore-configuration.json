@@ -9,5 +9,40 @@
 	"app_specific_url_scheme": "pg",
 	"premium_iap_product_id": "",
 	"enable_siri": true,
-	"enable_icloud": false
+	"enable_icloud": false,
+	"patchgram": {
+		"api_origin": "https://api.example.com",
+		"api_client_key": "",
+		"api_pinned_domains": [
+			"example.com"
+		],
+		"website_url": "https://example.com",
+		"downloader_url": "https://downloader.example.com/",
+		"downloader_api_key": "",
+		"premium_root_public_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+		"ws_proxy_domains": [],
+		"routes": {
+			"verification_snapshot": "/catalog/snapshot",
+			"transport_socket": "/v1/stream/ws",
+			"review_prefix": "/v1/moderation/",
+			"crash_devices": "/diagnostics/devices",
+			"usage_examples": "/examples",
+			"settings_profiles": "/presets",
+			"proxy_domains": "/network/domains",
+			"hidden_gifts": "/collectibles/hidden",
+			"premium_plans": "/plus/plans",
+			"premium_badges": "/plus/badges",
+			"premium_challenges": "/plus/device/challenges",
+			"premium_sessions": "/plus/device/sessions",
+			"premium_manifest": "/plus/keys/manifest",
+			"premium_entitlement_prefix": "/plus/access/",
+			"premium_redo_layout": "/plus/layout",
+			"premium_registration": "/plus/accounts/registration",
+			"premium_appstore_redeem": "/plus/store/redeem",
+			"premium_appstore_claims_prefix": "/plus/store/claims/",
+			"call_sounds_snapshot": "/sounds/calls/snapshot",
+			"notification_sounds_snapshot": "/sounds/alerts/snapshot",
+			"redo_models_granted_prefix": "/models/granted/"
+		}
+	}
 }

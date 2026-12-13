@@ -12,6 +12,7 @@ import glob
 from BuildEnvironment import resolve_executable, call_executable, run_executable_with_output, BuildEnvironmentVersions, BuildEnvironment
 from ProjectGeneration import generate
 from BazelLocation import locate_bazel
+from PatchgramConfiguration import PatchgramConfigurationError, write_patchgram_configuration
 from BuildConfiguration import CodesigningSource, GitCodesigningSource, DirectoryCodesigningSource, XcodeManagedCodesigningSource, BuildConfiguration, build_configuration_from_json
 import RemoteBuild
 import TartBuild
@@ -544,7 +545,15 @@ def resolve_configuration(base_path, bazel_command_line: BazelCommandLine, argum
         file.write('module(\n    name = "build_configuration",\n)\n')
 
     with open(configuration_repository_path + '/BUILD', 'w+') as file:
-        pass
+        file.write('exports_files(["PatchgramBuildConfiguration.swift"])\n')
+
+    # The Patchgram backend's endpoints and keys, from the configuration's "patchgram" object
+    # (PatchgramConfiguration.py). TelegramCore compiles the generated file as one of its sources.
+    try:
+        write_patchgram_configuration(arguments.configurationPath, configuration_repository_path + '/PatchgramBuildConfiguration.swift')
+    except PatchgramConfigurationError as error:
+        print(error)
+        sys.exit(1)
 
     provisioning_path = '{}/provisioning'.format(configuration_repository_path)
     if os.path.exists(provisioning_path):

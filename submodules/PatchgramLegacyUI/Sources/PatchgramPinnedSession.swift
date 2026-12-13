@@ -40,18 +40,17 @@ public enum PatchgramEndpointPolicy {
         0x06, 0x05, 0x2B, 0x81, 0x04, 0x00, 0x22, 0x03, 0x62, 0x00,
     ]
 
-    // Placeholder hosts: replace with your own backend's hosts.
-    private static let apiHost = "api.example.com"
-    private static let legacyHost = "example.net"
-    private static let legacyHostSuffix = ".example.net"
-    private static let originHost = "api.example.net"
+    // The backend's domains (each with its subdomains) and the API host, from the build
+    // configuration's "patchgram" object.
+    private static let pinnedDomains = PatchgramBuildConfiguration.apiPinnedDomains
+    private static let originHost = URLComponents(string: PatchgramBuildConfiguration.apiOrigin)?.host?.lowercased() ?? ""
 
     /// Whether requests to `host` are subject to this policy.
     public static func shouldValidate(host: String?) -> Bool {
         guard let host = host?.lowercased() else {
             return false
         }
-        return host == apiHost || host == legacyHost || host.hasSuffix(legacyHostSuffix)
+        return self.pinnedDomains.contains { host == $0 || host.hasSuffix("." + $0) }
     }
 
     /// Evaluate a server-trust challenge. **Fail-closed** for in-scope hosts: the disposition is

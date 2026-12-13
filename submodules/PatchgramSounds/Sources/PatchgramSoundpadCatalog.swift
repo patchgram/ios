@@ -57,7 +57,7 @@ public struct PatchgramSoundpadCatalog: Codable, Equatable {
 public enum PatchgramSoundpadCatalogStore {
     private static let cacheDefaultsKey = "patchgram.soundpad.catalog"
 
-    // GET /v1/sounds/calls/snapshot, derived from the verification snapshot URL like every other
+    // GET PatchgramConst.API.callSoundsSnapshotSuffix, derived from the verification snapshot URL like every other
     // Patchgram endpoint.
     public static var catalogURLString: String {
         let snapshot = PatchgramVerificationConfiguration.snapshotURLString

@@ -343,10 +343,10 @@ public func patchgramPremiumController(context: AccountContext) -> ViewControlle
             }
         },
         openPrivacyPolicy: {
-            openUrl("https://example.com/privacy")
+            openUrl(PatchgramBuildConfiguration.websiteURL + "/privacy")
         },
         openTermsOfUse: {
-            openUrl("https://example.com/terms")
+            openUrl(PatchgramBuildConfiguration.websiteURL + "/terms")
         },
         openSupport: {
             openUrl(PatchgramVerificationConfiguration.supportURL)

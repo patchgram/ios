@@ -2,7 +2,7 @@ import Foundation
 import TelegramCore
 import PatchgramLegacyUI
 
-// Fetches the WS-proxy Cloudflare domain list from the Patchgram backend (GET /v1/network/domains) and
+// Fetches the WS-proxy Cloudflare domain list from the Patchgram backend (PatchgramConst.API.proxyDomainsSuffix) and
 // pushes it into `PatchgramRuntime.wsProxyCloudflareDomains`, so a domain that stops working can be
 // swapped from the bot admin panel without shipping a new build.
 //

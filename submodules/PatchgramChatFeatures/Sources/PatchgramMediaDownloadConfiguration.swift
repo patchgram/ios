@@ -2,11 +2,12 @@ import Foundation
 import TelegramCore
 
 public enum PatchgramMediaDownloadConfiguration {
-    // A Cobalt (https://github.com/imputnet/cobalt) instance the Downloader talks to. Placeholder
-    // values: point `apiURLString` at your own instance and set `apiKey` to its API key (or leave
-    // it empty for an instance that does not require one).
-    public static let apiURLString = "https://downloader.example.net/"
-    static let apiKey = ""
+    // The Cobalt (https://github.com/imputnet/cobalt) instance links are downloaded through, and its
+    // API key, from the build configuration's "patchgram" object. The key is a client-side
+    // rate-limit credential, not a secret that could stay secret on a device; an empty one is not
+    // sent (an instance that requires none).
+    public static let apiURLString = PatchgramBuildConfiguration.downloaderURL
+    static let apiKey = PatchgramBuildConfiguration.downloaderAPIKey
     static let userAgent = "Patchgram-iOS/1"
 
     public static var requestHeaders: [String: String] {

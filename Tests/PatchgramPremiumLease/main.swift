@@ -26,7 +26,7 @@ print("Pending gates passed")
 
 let signingKey = Curve25519.Signing.PrivateKey()
 let testRoot = signingKey.publicKey.rawRepresentation
-let fixturePath = "/v1/plus/device/sessions/session-1/refresh"
+let fixturePath = PatchgramConst.Premium.sessionPathPrefix + "session-1/refresh"
 func base64URL(_ data: Data) -> String { data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
 func fixture(requestId: String = "request-1", path: String = fixturePath, claimsOverrides: [String: Any] = [:], payloadOverrides: [String: Any] = [:], key: Curve25519.Signing.PrivateKey = signingKey) -> Data {
     var claims: [String: Any] = ["iss": "patchgram", "sub": "42", "deviceSessionId": "session-1", "iat": 1000, "exp": 1120]
@@ -51,7 +51,7 @@ expect(!lease.isValid(now: 100, bootIdentity: "boot-B", rootPublicKey: testRoot)
 expect(!lease.isValid(now: 99, bootIdentity: "boot-A", rootPublicKey: testRoot), "monotonic rollback rejected")
 expect(verify(response, now: 220) == nil, "delayed response never revives expired access")
 expect(verify(response, requestId: "other-request") == nil, "signed request binding")
-expect(verify(response, path: "/v1/plus/device/sessions/other/refresh") == nil, "signed path binding")
+expect(verify(response, path: PatchgramConst.Premium.sessionPathPrefix + "other/refresh") == nil, "signed path binding")
 expect(verify(response, sessionId: "other-session") == nil, "signed device session binding")
 expect(verify(response, root: Curve25519.Signing.PrivateKey().publicKey.rawRepresentation) == nil, "wrong root rejected")
 expect(verify(fixture(claimsOverrides: ["iat": true])) == nil, "boolean iat rejected")
@@ -69,12 +69,12 @@ expect(verify(try! JSONSerialization.data(withJSONObject: alteredWrapper)) == ni
 alteredWrapper = try! JSONSerialization.jsonObject(with: response) as! [String: Any]
 alteredWrapper["signature"] = Data(repeating: 0, count: 64).base64EncodedString()
 expect(verify(try! JSONSerialization.data(withJSONObject: alteredWrapper)) == nil, "invalid signature rejected")
-let pollPath = "/v1/plus/device/challenges/challenge-1/poll"
+let pollPath = PatchgramConst.Premium.challengePathPrefix + "challenge-1/poll"
 let pollResponse = fixture(path: pollPath, payloadOverrides: ["status": "bound", "challengeId": "challenge-1"])
 expect(verify(pollResponse, path: pollPath, sessionId: nil) != nil, "bound activation poll can infer signed session")
 expect(verify(fixture(path: pollPath, payloadOverrides: ["status": "pending", "challengeId": "challenge-1"]), path: pollPath) == nil, "pending poll cannot authorize")
 expect(verify(fixture(path: pollPath, payloadOverrides: ["status": "bound", "challengeId": "other"]), path: pollPath) == nil, "cross-challenge poll rejected")
-let arbitraryPath = "/v1/plus/device/sessions/session-1/attest/repair"
+let arbitraryPath = PatchgramConst.Premium.sessionPathPrefix + "session-1/attest/repair"
 expect(verify(fixture(path: arbitraryPath), path: arbitraryPath) == nil, "repair and other routes never grant")
 print("Signed response adversarial tests passed")
 

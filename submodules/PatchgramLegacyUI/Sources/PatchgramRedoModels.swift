@@ -156,7 +156,7 @@ private struct PatchgramRedoGrantedResponse: Decodable {
 
 /// Granted Redo models per Telegram user, and their downloaded recipes.
 ///
-/// An administrator grants models to a Telegram user (GET /v1/models/granted/<telegram id>);
+/// An administrator grants models to a Telegram user (GET PatchgramConst.API.redoModelsGrantedPrefix + <telegram id>);
 /// they are gifts in that user's profile, so the list is fetched for the signed-in accounts and for
 /// every profile opened. A model counts as available once its recipe is on disk, matches the
 /// advertised size and SHA-256 and decodes. The last confirmed list of a signed-in account is kept

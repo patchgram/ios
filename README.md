@@ -25,11 +25,19 @@ placeholder you fill in yourself.
   your Apple team id and bundle id, into
   `build-system/appstore-configuration.json`.
 
+- **Backend.** The Patchgram backend's endpoints and keys are not in the source:
+  they come from the `"patchgram"` object of the same configuration file. It
+  holds the API origin and client key, the domains whose certificates are
+  pinned, the website (privacy policy and terms), the
+  [Cobalt](https://github.com/imputnet/cobalt) instance the link downloader
+  uses and its key, the Ed25519 public key Premium responses are signed with,
+  the built-in WS-proxy domains and every API route. The shipped values are
+  neutral placeholders (`example.com`); `build-system/Make/PatchgramConfiguration.py`
+  checks them at build time and stops the build if the object is missing or
+  malformed.
+
 **Optional**
 
-- **Link downloader.** Point
-  `submodules/PatchgramChatFeatures/Sources/PatchgramMediaDownloadConfiguration.swift`
-  at your own [Cobalt](https://github.com/imputnet/cobalt) instance.
 - **Apple Watch app.** Set its team id and API credentials in
   `Telegram/WatchApp/project.yml`.
 

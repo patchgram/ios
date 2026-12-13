@@ -430,6 +430,22 @@ Read the settings through `patchgramSettingsSignal(accountManager:)`, not `share
 the ~300-field struct once per write for the whole process and passes on only changed values. Map the fields
 a subscriber reads and keep a `distinctUntilChanged` after the map.
 
+## Patchgram backend endpoints and keys: build configuration
+
+No backend host, key or API route is written in the source. The build configuration JSON
+(`--configurationPath`) carries a `"patchgram"` object beside `api_id`/`api_hash`: the API origin and client key, the
+pinned domains, the website (privacy/terms), the Cobalt downloader URL and key, the Premium root public key, the
+built-in WS-proxy domains and every API route (`routes`). `Make.py` (`resolve_configuration`) renders it with
+`build-system/Make/PatchgramConfiguration.py`, which validates every value, into
+`build-input/configuration-repository/PatchgramBuildConfiguration.swift`, compiled as one of TelegramCore's sources
+(`@build_configuration//:PatchgramBuildConfiguration.swift`); a configuration without the object stops the build.
+Code reads it through `PatchgramBuildConfiguration` or the names derived from it (`PatchgramConst.API`,
+`PatchgramVerificationConfiguration`, `PatchgramPremiumTrust`, `PatchgramMediaDownloadConfiguration`). A new endpoint
+is a new route key in the generator, in `build-system/appstore-configuration.json`, the local
+`development-configuration.json` and `template_minimal_development_configuration.json` (neutral placeholders, which
+the host tests render too), never a string literal. Changing a value rebuilds TelegramCore. The embedded watch app
+(`Telegram/WatchApp`) still carries its own snapshot URL and key.
+
 ## Deep links for new functions
 
 Whenever adding a new Patchgram function, also register its navigation deep link in

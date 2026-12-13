@@ -2,7 +2,7 @@ import Foundation
 import SwiftSignalKit
 
 // A user's account creation month, as resolved by the Patchgram backend's DateReg
-// proxy (POST /v1/plus/accounts/registration).
+// proxy (POST PatchgramConst.API.registrationSuffix).
 public struct PatchgramRegistrationDate: Codable, Equatable {
     // 1-12; the upstream has month precision only, there is no day component.
     public let month: Int32

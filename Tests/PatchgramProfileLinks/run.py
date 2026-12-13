@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Run the production Foundation-only link parsing and entity matching on macOS."""
 from pathlib import Path
+import json
 import subprocess
+import sys
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
@@ -14,11 +16,16 @@ regex = next(line for line in entities.splitlines() if line.startswith("private 
 scan = entities.split("    if enabledTypes.contains(.appScheme), let appSchemeRegex", 1)[1].split("    if enabledTypes.contains(.ipAddress)", 1)[0]
 configuration = (root / "submodules/PatchgramLegacyUI/Sources/PatchgramVerificationConfiguration.swift").read_text().replace("import TelegramCore\n", "")
 constants = (root / "submodules/TelegramCore/Sources/PatchgramConst.swift").read_text().replace("import Foundation\n", "")
+# The backend's endpoints come from the build configuration; this test uses the template's placeholders.
+sys.path.insert(0, str(root / "build-system/Make"))
+from PatchgramConfiguration import patchgram_configuration_from_dict, render_swift
+template = root / "build-system/template_minimal_development_configuration.json"
+build_configuration = render_swift(patchgram_configuration_from_dict(json.loads(template.read_text()), str(template)))
 # Only the unrelated manifest key getter is stubbed; URLs and cached-link migration are production code.
 source = '''import Foundation
 enum PatchgramPremiumTrust { static let rootPublicKey = Data() }
 func patchgramLocalized(_ value: String) -> String { value }
-''' + constants + configuration + '''
+''' + build_configuration + constants + configuration + '''
 enum PatchgramSettingsProfileService {
 ''' + links + "}\npublic func isPatchgramUrlScheme" + schemes + "\n" + regex + '''
 struct EnabledEntityTypes: OptionSet {
@@ -40,9 +47,10 @@ var failures = 0
 func check(_ passed: Bool, _ description: String) {
     if !passed { print("FAIL: " + description); failures += 1 }
 }
-check(PatchgramVerificationConfiguration.snapshotURLString == "https://api.example.com/v1/catalog/snapshot", "v1 services use the new API origin")
-check(PatchgramVerificationConfiguration.publicFeedURLString == "https://api.example.com/v2/catalog/snapshot", "public badges use the new API origin")
-check(PatchgramVerificationConfiguration.premiumAppStoreClaimURLString("claim") == "https://api.example.com/v1/plus/store/claims/claim", "purchase claim paths remain compatible")
+check(PatchgramVerificationConfiguration.snapshotURLString == "https://api.example.com/v1/catalog/snapshot", "v1 services use the configured API origin")
+check(PatchgramVerificationConfiguration.publicFeedURLString == "https://api.example.com/v2/catalog/snapshot", "public badges use the configured API origin")
+check(PatchgramVerificationConfiguration.premiumAppStoreClaimURLString("claim") == "https://api.example.com/v1/plus/store/claims/claim", "purchase claim paths follow the configured routes")
+check(PatchgramVerificationConfiguration.premiumSessionRefreshURLString("s") == "https://api.example.com/v1/plus/device/sessions/s/refresh", "session paths follow the configured routes")
 for (old, current) in [
     ("https://t.me/PatchgramBot?start=activate_ABC%2B123", "https://t.me/patchgrambot?start=activate_ABC%2B123"),
     ("https://telegram.me/patchgrambot?start=pgprofile_ABC", "https://telegram.me/patchgrambot?start=pgprofile_ABC"),

@@ -3,7 +3,7 @@ import PatchgramLegacyUI
 import SwiftSignalKit
 import TelegramCore
 
-// Decodes GET /v1/collectibles/hidden. Gift and emoji ids are Telegram document ids that exceed
+// Decodes the hidden-gifts list (PatchgramConst.API.hiddenGiftsSuffix). Gift and emoji ids are Telegram document ids that exceed
 // 2^53, so the backend serves them as JSON strings; we tolerate both string and integer.
 private struct PatchgramHiddenGiftsResponse: Decodable {
     fileprivate struct Item: Decodable {

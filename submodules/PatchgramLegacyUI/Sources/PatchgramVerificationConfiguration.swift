@@ -8,9 +8,9 @@ public enum PatchgramVerificationConfiguration {
 
     /// Opaque public badges use v2. Purchases, signed owner editing and device
     /// registration retain their v1 paths on the same API origin.
-    /// Placeholder API origin: replace it with your own backend's. Every path below is
-    /// derived from it.
-    public static let apiBaseURLString = "https://api.example.com"
+    /// Every path below is derived from the API origin, which comes from the build configuration's
+    /// "patchgram" object (`PatchgramBuildConfiguration`).
+    public static let apiBaseURLString = PatchgramBuildConfiguration.apiOrigin
     public static let publicFeedURLString = apiBaseURLString + PatchgramConst.API.feedSnapshotSuffix
 
     public static let snapshotURLString: String = apiBaseURLString + PatchgramConst.API.snapshotSuffix
@@ -40,27 +40,27 @@ public enum PatchgramVerificationConfiguration {
         return String(self.snapshotURLString.dropLast(suffix.count)) + PatchgramConst.API.crashDevicesSuffix
     }
 
-    // Shared settings profiles (POST /v1/presets, GET /v1/presets/<code>). Same /v1 base as the
+    // Shared settings profiles (POST and GET <code> under the profiles route). Same /v1 base as the
     // rest, so one host change moves every endpoint at once.
     public static var profilesURLString: String {
         let suffix = PatchgramConst.API.verificationSuffix
         guard self.snapshotURLString.hasSuffix(suffix) else {
             return ""
         }
-        return String(self.snapshotURLString.dropLast(suffix.count)) + "/presets"
+        return String(self.snapshotURLString.dropLast(suffix.count)) + PatchgramConst.API.settingsProfilesSuffix
     }
 
-    // WS-proxy Cloudflare domains served by the backend (GET /v1/network/domains). Derived from the same
-    // /v1 API base as the verification endpoints so a single host change updates both.
+    // WS-proxy Cloudflare domains served by the backend. Derived from the same /v1 API base as the
+    // verification endpoints so a single host change updates both.
     public static var proxyDomainsURLString: String {
         let verificationsSuffix = PatchgramConst.API.verificationSuffix
         guard self.snapshotURLString.hasSuffix(verificationsSuffix) else {
             return ""
         }
-        return String(self.snapshotURLString.dropLast(verificationsSuffix.count)) + "/network/domains"
+        return String(self.snapshotURLString.dropLast(verificationsSuffix.count)) + PatchgramConst.API.proxyDomainsSuffix
     }
 
-    // The "Show example usage" links (GET /v1/examples), edited on the admin panel.
+    // The "Show example usage" links, edited on the admin panel.
     public static var usageExamplesURLString: String {
         let suffix = PatchgramConst.API.verificationSuffix
         guard self.snapshotURLString.hasSuffix(suffix) else { return "" }
@@ -70,7 +70,7 @@ public enum PatchgramVerificationConfiguration {
     public static var premiumPlansURLString: String {
         let suffix = PatchgramConst.API.verificationSuffix
         guard self.snapshotURLString.hasSuffix(suffix) else { return "" }
-        return String(self.snapshotURLString.dropLast(suffix.count)) + "/plus/plans"
+        return String(self.snapshotURLString.dropLast(suffix.count)) + PatchgramConst.API.premiumPlansSuffix
     }
 
     public static var premiumChallengesURLString: String {
@@ -102,7 +102,7 @@ public enum PatchgramVerificationConfiguration {
     public static var premiumBadgesURLString: String {
         let suffix = PatchgramConst.API.verificationSuffix
         guard self.snapshotURLString.hasSuffix(suffix) else { return "" }
-        return String(self.snapshotURLString.dropLast(suffix.count)) + "/plus/badges"
+        return String(self.snapshotURLString.dropLast(suffix.count)) + PatchgramConst.API.premiumBadgesSuffix
     }
 
     // Where the owner keeps their Redo gifts on their profile. Device-signed like the badge editor,
@@ -127,12 +127,18 @@ public enum PatchgramVerificationConfiguration {
         return self.premiumChallengesURLString + "/" + challengeId + "/poll"
     }
 
+    public static var premiumSessionsURLString: String {
+        let suffix = PatchgramConst.API.verificationSuffix
+        guard self.snapshotURLString.hasSuffix(suffix) else { return "" }
+        return String(self.snapshotURLString.dropLast(suffix.count)) + PatchgramConst.API.sessionsSuffix
+    }
+
     public static func premiumSessionRefreshURLString(_ sessionId: String) -> String {
-        return self.premiumChallengesURLString.replacingOccurrences(of: "/challenges", with: "/sessions/\(sessionId)/refresh")
+        return self.premiumSessionsURLString + "/" + sessionId + "/refresh"
     }
 
     public static func premiumSessionRevokeURLString(_ sessionId: String) -> String {
-        return self.premiumChallengesURLString.replacingOccurrences(of: "/challenges", with: "/sessions/\(sessionId)/revoke")
+        return self.premiumSessionsURLString + "/" + sessionId + "/revoke"
     }
 
     // Redeeming an App Store purchase. Unsigned, unlike the endpoints above: a first-time buyer has

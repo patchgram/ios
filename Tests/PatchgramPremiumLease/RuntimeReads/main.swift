@@ -31,7 +31,7 @@ func lease(id: String, start: Double, now: Double) -> PatchgramPremiumLease {
     let claims: [String: Any] = ["iss": "patchgram", "sub": "42", "deviceSessionId": "session", "iat": 1000, "exp": 1120]
     let encoded = try! JSONSerialization.data(withJSONObject: claims).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     let payload = String(data: try! JSONSerialization.data(withJSONObject: ["premium": ["active": true], "token": "e30.\(encoded).sig"]), encoding: .utf8)!
-    let path = "/v1/plus/device/sessions/session/refresh"
+    let path = PatchgramConst.Premium.sessionPathPrefix + "session/refresh"
     let canonical = ["PATCHGRAM_PREMIUM_RESPONSE_V1", "POST", path, id, payload].joined(separator: "\n")
     let response = try! JSONSerialization.data(withJSONObject: ["requestId": id, "payload": payload, "signature": signingKey.signature(for: Data(canonical.utf8)).base64EncodedString()])
     return PatchgramPremiumLease.verified(responseData: response, requestId: id, method: "POST", path: path, sessionId: "session", requestStartedAt: start, now: now, bootIdentity: boot, rootPublicKey: signingKey.publicKey.rawRepresentation)!

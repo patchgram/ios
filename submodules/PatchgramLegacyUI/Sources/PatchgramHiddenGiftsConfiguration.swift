@@ -47,7 +47,7 @@ public enum PatchgramHiddenGiftsConfiguration {
         guard snapshot.hasSuffix(suffix) else {
             return ""
         }
-        return String(snapshot.dropLast(suffix.count)) + "/collectibles/hidden"
+        return String(snapshot.dropLast(suffix.count)) + PatchgramConst.API.hiddenGiftsSuffix
     }
 
     // The shared client key gate is identical to the verification API.

@@ -509,13 +509,13 @@ public final class PatchgramRuntime {
     public static var wsProxyPreferCloudflare: Bool = true
 
     // Cloudflare-fronted fallback domains the WS-proxy transport connects through as `kws{dc}.<domain>`.
-    // No domains are built in: the client fetches the list from your backend (GET /v1/network/domains)
-    // and caches it, so a domain that stops working can be swapped without shipping a new build. Add
-    // your own defaults here if you run such domains. Read on the network queue and written from the
-    // main queue, so — unlike the Bool flags above — it is guarded by a lock (array reads/writes are
-    // not atomic). An empty override falls back to the built-in defaults; with none, only Telegram's
-    // own WebSocket endpoints are used.
-    public static let wsProxyCloudflareDomainsDefault: [String] = []
+    // The built-in defaults come from the build configuration's "patchgram" object; the client fetches
+    // an updated list from the Patchgram backend and caches it, so a domain that stops working can be
+    // swapped from the bot admin panel without shipping a new build. Read on the network queue and
+    // written from the main queue, so — unlike the Bool flags above — it is guarded by a lock (array
+    // reads/writes are not atomic). An empty override falls back to the built-in defaults; with none,
+    // only Telegram's own WebSocket endpoints are used.
+    public static let wsProxyCloudflareDomainsDefault: [String] = PatchgramBuildConfiguration.wsProxyDomains
 
     private static let wsProxyDomainsLock = NSLock()
     private static var wsProxyCloudflareDomainsValue: [String] = PatchgramRuntime.wsProxyCloudflareDomainsDefault
