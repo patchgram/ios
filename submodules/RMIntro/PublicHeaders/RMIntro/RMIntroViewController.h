@@ -50,8 +50,11 @@
 @interface RMIntroViewController : UIViewController<UIScrollViewDelegate, GLKViewDelegate>
 {
     EAGLContext *_context;
-    
+
     GLKView *_glkView;
+    // Shown in place of _glkView when OpenGL ES is not usable (no context, or a context that cannot create
+    // shaders, as under an emulated GPU stack); _glkView is nil then.
+    UIView *_staticLogoView;
 #endif
     
     NSArray *_headlines;

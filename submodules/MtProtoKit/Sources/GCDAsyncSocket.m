@@ -2425,14 +2425,19 @@ enum GCDAsyncSocketConfig
             bool isWifi = true;
             
             struct sockaddr_in addr;
-            struct ifaddrs* ifaddr;
+            struct ifaddrs* ifaddr = NULL;
             struct ifaddrs* ifa;
             socklen_t addr_len;
-            
+
             addr_len = sizeof(addr);
+            memset(&addr, 0, sizeof(addr));
             getsockname(socketFD, (struct sockaddr*)&addr, &addr_len);
-            getifaddrs(&ifaddr);
-            
+            // getifaddrs can fail (an emulated kernel without NET_RT_IFLIST, for one) and then leaves
+            // ifaddr untouched: walking it would read whatever was on the stack.
+            if (getifaddrs(&ifaddr) != 0) {
+                ifaddr = NULL;
+            }
+
             // look which interface contains the wanted IP.
             // When found, ifa->ifa_name contains the name of the interface (eth0, eth1, ppp0...)
             for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next)
@@ -2455,8 +2460,10 @@ enum GCDAsyncSocketConfig
                     }
                 }
             }
-            freeifaddrs(ifaddr);
-            
+            if (ifaddr != NULL) {
+                freeifaddrs(ifaddr);
+            }
+
             if (MTLogEnabled()) {
                 MTLogWithPrefix(_getLogPrefix, @"Connection time: %f ms, interface: %@", (CFAbsoluteTimeGetCurrent() - startTime) * 1000.0f, isWifi ? @"Wifi" : @"WAN");
             }

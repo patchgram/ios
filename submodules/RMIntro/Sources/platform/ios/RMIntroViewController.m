@@ -279,6 +279,17 @@ typedef enum {
 
     self.view.backgroundColor = backgroundColor;
     _glkView.backgroundColor = backgroundColor;
+#if !TARGET_OS_MACCATALYST
+    if (_staticLogoView != nil) {
+        _staticLogoView.backgroundColor = backgroundColor;
+        UIImage *logoImage = [UIImage imageNamed:@"PatchgramLogo"];
+        for (UIView *subview in _staticLogoView.subviews) {
+            if (logoImage != nil && [subview isKindOfClass:[UIImageView class]]) {
+                ((UIImageView *)subview).image = [logoImage imageWithTintColor:primaryColor renderingMode:UIImageRenderingModeAlwaysOriginal];
+            }
+        }
+    }
+#endif
     _pageControl.pageIndicatorTintColor = regularDotColor;
     _pageControl.currentPageIndicatorTintColor = highlightedDotColor;
     for (RMIntroPageView *pageView in _pageViews) {
@@ -290,7 +301,7 @@ typedef enum {
         }
     }
 
-    if (_isOpenGLLoaded) {
+    if (_isOpenGLLoaded && _glkView != nil) {
         [EAGLContext setCurrentContext:_glkView.context];
         [self setupGL];
         [_glkView display];
@@ -303,6 +314,8 @@ typedef enum {
     // Catalyst: the intro logo is static (no GL animation), so there is no render loop to drive.
     return;
 #endif
+    if (_glkView == nil)
+        return; // no GL view yet, or the static logo: nothing to render
     if (_updateAndRenderTimer == nil)
     {
         _updateAndRenderTimer = [NSTimer timerWithTimeInterval:1.0f / 60.0f target:self selector:@selector(updateAndRender) userInfo:nil repeats:true];
@@ -320,8 +333,9 @@ typedef enum {
 }
 
 - (void)animateIn {
-    CGPoint logoTargetPosition = _glkView.center;
-    _glkView.center = CGPointMake(self.view.bounds.size.width / 2.0, self.view.bounds.size.height / 2.0);
+    UIView *logoView = [self introLogoView];
+    CGPoint logoTargetPosition = logoView.center;
+    logoView.center = CGPointMake(self.view.bounds.size.width / 2.0, self.view.bounds.size.height / 2.0);
     
     RMIntroPageView *firstPage = (RMIntroPageView *)[_pageViews firstObject];
     CGPoint headerTargetPosition = firstPage.headerLabel.center;
@@ -336,24 +350,24 @@ typedef enum {
     CGPoint buttonTargetPosition = _startButton.center;
     _startButton.center = CGPointMake(buttonTargetPosition.x, buttonTargetPosition.y + 220.0);
     
-    _glkView.transform = CGAffineTransformMakeScale(0.66, 0.66);
+    logoView.transform = CGAffineTransformMakeScale(0.66, 0.66);
         
     [UIView animateWithDuration:0.65 delay:0.15 usingSpringWithDamping:1.2f initialSpringVelocity:0.0 options:kNilOptions animations:^{
-        _glkView.center = logoTargetPosition;
+        logoView.center = logoTargetPosition;
         firstPage.headerLabel.center = headerTargetPosition;
         firstPage.descriptionLabel.center = descriptionTargetPosition;
         _pageControl.center = pageControlTargetPosition;
         _startButton.center = buttonTargetPosition;
-        _glkView.transform = CGAffineTransformIdentity;
+        logoView.transform = CGAffineTransformIdentity;
     } completion:nil];
     
-    _glkView.alpha = 0.0;
+    logoView.alpha = 0.0;
     _pageScrollView.alpha = 0.0;
     _pageControl.alpha = 0.0;
     _startButton.alpha = 0.0;
     
     [UIView animateWithDuration:0.3 delay:0.15 options:kNilOptions animations:^{
-        _glkView.alpha = 1.0;
+        logoView.alpha = 1.0;
         _pageScrollView.alpha = 1.0;
         _pageControl.alpha = 1.0;
         _startButton.alpha = 1.0;
@@ -408,9 +422,14 @@ typedef enum {
     if (/*[[UIApplication sharedApplication] applicationState] != UIApplicationStateBackground*/true && !_isOpenGLLoaded)
     {
         _context = [[EAGLContext alloc] initWithAPI:kEAGLRenderingAPIOpenGLES2];
-        if (!_context)
-            NSLog(@"Failed to create ES context");
-        
+        if (![self isOpenGLUsable:_context])
+        {
+            NSLog(@"OpenGL ES is unavailable, showing the static intro logo");
+            _context = nil;
+            [self loadStaticLogo];
+            return;
+        }
+
         bool isIpad = ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad);
         
         CGFloat size = 200;
@@ -439,18 +458,88 @@ typedef enum {
 #endif
 }
 
+// The view that shows the logo: the GL view, or the static logo that replaces it when GL is unusable.
+- (UIView *)introLogoView
+{
+#if TARGET_OS_MACCATALYST
+    return _glkView;
+#else
+    return _glkView != nil ? _glkView : _staticLogoView;
+#endif
+}
+
+#if !TARGET_OS_MACCATALYST
+// An EAGLContext can be missing, or exist without being able to create shaders (iOS run on an
+// emulated GPU stack, such as iDroid). setupGL asserts on a zero shader, so ask before drawing.
+- (BOOL)isOpenGLUsable:(EAGLContext *)context
+{
+    if (context == nil)
+        return false;
+
+    EAGLContext *previousContext = [EAGLContext currentContext];
+    if (![EAGLContext setCurrentContext:context])
+        return false;
+
+    GLuint probeShader = glCreateShader(GL_VERTEX_SHADER);
+    if (probeShader != 0)
+        glDeleteShader(probeShader);
+
+    [EAGLContext setCurrentContext:previousContext];
+    return probeShader != 0;
+}
+
+// The first page's logo as a plain image, laid out where the GL view draws it (a 148x148 logo centred
+// in the 200x200 view).
+- (void)loadStaticLogo
+{
+    bool isIpad = ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad);
+
+    CGFloat size = 200;
+    if (isIpad)
+        size *= 1.2;
+
+    int height = 50;
+    if (isIpad)
+        height += 138 / 2;
+
+    _staticLogoView = [[UIView alloc] initWithFrame:CGRectMake(self.view.bounds.size.width / 2 - size / 2, height, size, size)];
+    _staticLogoView.backgroundColor = _backgroundColor;
+    _staticLogoView.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+    _staticLogoView.userInteractionEnabled = false;
+
+    UIImage *logoImage = [UIImage imageNamed:@"PatchgramLogo"];
+    CGFloat logoSize = floor(size * 148.0 / 200.0);
+    if (logoImage != nil) {
+        logoImage = [logoImage imageWithTintColor:_primaryColor renderingMode:UIImageRenderingModeAlwaysOriginal];
+    } else {
+        logoImage = [UIImage imageNamed:@"telegram_sphere.png"];
+        logoSize = size;
+    }
+    UIImageView *logoView = [[UIImageView alloc] initWithFrame:CGRectMake(floor((size - logoSize) / 2.0), floor((size - logoSize) / 2.0), logoSize, logoSize)];
+    logoView.image = logoImage;
+    logoView.contentMode = UIViewContentModeScaleAspectFit;
+    logoView.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin;
+    [_staticLogoView addSubview:logoView];
+
+    [self.view addSubview:_staticLogoView];
+    _isOpenGLLoaded = true;
+}
+#endif
+
 - (void)freeGL
 {
     if (!_isOpenGLLoaded)
         return;
 
     [self stopTimer];
-    
+
 #if !TARGET_OS_MACCATALYST // Catalyst: no EAGLContext; _glkView is a plain UIView
-    if ([EAGLContext currentContext] == _glkView.context)
+    if (_glkView != nil && [EAGLContext currentContext] == _glkView.context)
         [EAGLContext setCurrentContext:nil];
 
     _context = nil;
+    [_staticLogoView removeFromSuperview];
+    _staticLogoView = nil;
 #endif
     [_glkView removeFromSuperview];
     _glkView = nil;
@@ -539,6 +628,11 @@ typedef enum {
     snapshotView.frame = _glkView.frame;
     return snapshotView;
 #else
+    if (_glkView == nil) {
+        UIView *snapshotView = [_staticLogoView snapshotViewAfterScreenUpdates:false];
+        snapshotView.frame = _staticLogoView.frame;
+        return snapshotView;
+    }
     UIImage *image = _glkView.snapshot;
     UIImageView *imageView = [[UIImageView alloc] initWithFrame:_glkView.frame];
     imageView.image = image;
@@ -700,7 +794,8 @@ typedef enum {
     }
     
     _pageControl.frame = CGRectMake(0, pageControlY, self.view.bounds.size.width, 7);
-    _glkView.frame = CGRectChangedOriginY(_glkView.frame, glViewY - statusBarHeight);
+    UIView *logoView = [self introLogoView];
+    logoView.frame = CGRectChangedOriginY(logoView.frame, glViewY - statusBarHeight);
     
     CGFloat startButtonWidth = MIN(430.0 - 48.0, self.view.bounds.size.width - 48.0f);
     UIView *startButton = self.createStartButton(startButtonWidth);
@@ -767,6 +862,9 @@ typedef enum {
 #if TARGET_OS_MACCATALYST
     // Catalyst: OpenGL ES is unavailable on Mac Catalyst; the GL intro renderer is compiled out (see loadGL).
 #else
+    if (_glkView == nil)
+        return; // static logo (see loadStaticLogo): nothing to set up
+
     [EAGLContext setCurrentContext:_glkView.context];
     
     UIColor *color = _backgroundColor;
