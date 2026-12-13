@@ -9975,6 +9975,16 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             isScheduledMessages = true
         }
 
+        // "Send Without via @bot" never applies to the whisper bot: a whisper is the bot's own message, whose
+        // button the bot answers, so a plain copy of it shows the recipient nothing.
+        // Read now: the sending below may wait for a schedule or price prompt, by which time the panel is gone.
+        let sendsThroughBot = self.presentationInterfaceState.inputQueryResults.values.contains(where: { queryResult in
+            if case let .contextRequestResult(botPeer, _) = queryResult, let botPeer, botPeer.id == results.botId {
+                return botPeer.addressName?.lowercased() == patchgramWhisperBotUsername
+            }
+            return false
+        })
+
         let sendMessage: (Int32?, Bool) -> Void = { [weak self] scheduleTime, silentPosting in
             guard let self else {
                 return
@@ -9986,7 +9996,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             // about a bot some time after it is used — and until then a bot you just used is not
             // offered. Record it here, where the use actually happens.
             let _ = self.context.engine.peers.patchgramAddLocalRecentInlineBot(peerId: results.botId).start()
-            if self.context.engine.messages.enqueueOutgoingMessageWithChatContextResult(to: peerId, threadId: self.chatLocation.threadId, botId: results.botId, result: result, replyToMessageId: replyMessageSubject?.subjectModel, hideVia: hideVia, silentPosting: silentPosting, scheduleTime: scheduleTime, sendPaidMessageStars: sendPaidMessageStars, postpone: postpone) {
+            if self.context.engine.messages.enqueueOutgoingMessageWithChatContextResult(to: peerId, threadId: self.chatLocation.threadId, botId: results.botId, result: result, replyToMessageId: replyMessageSubject?.subjectModel, hideVia: hideVia, silentPosting: silentPosting, scheduleTime: scheduleTime, sendPaidMessageStars: sendPaidMessageStars, postpone: postpone, patchgramSendsThroughBot: sendsThroughBot) {
                 self.chatDisplayNode.setupSendActionOnViewUpdate({ [weak self] in
                     if let strongSelf = self {
                         strongSelf.chatDisplayNode.collapseInput()

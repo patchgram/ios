@@ -2,8 +2,8 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 
-func _internal_enqueueOutgoingMessageWithChatContextResult(account: Account, to peerId: PeerId, threadId: Int64?, botId: PeerId, result: ChatContextResult, replyToMessageId: EngineMessageReplySubject?, replyToStoryId: StoryId?, hideVia: Bool, silentPosting: Bool, scheduleTime: Int32?, sendPaidMessageStars: StarsAmount?, postpone: Bool, correlationId: Int64?) -> Bool {
-    guard let message = _internal_outgoingMessageWithChatContextResult(to: peerId, threadId: threadId, botId: botId, result: result, replyToMessageId: replyToMessageId, replyToStoryId: replyToStoryId, hideVia: hideVia, silentPosting: silentPosting, scheduleTime: scheduleTime, sendPaidMessageStars: sendPaidMessageStars, postpone: postpone, correlationId: correlationId) else {
+func _internal_enqueueOutgoingMessageWithChatContextResult(account: Account, to peerId: PeerId, threadId: Int64?, botId: PeerId, result: ChatContextResult, replyToMessageId: EngineMessageReplySubject?, replyToStoryId: StoryId?, hideVia: Bool, silentPosting: Bool, scheduleTime: Int32?, sendPaidMessageStars: StarsAmount?, postpone: Bool, correlationId: Int64?, patchgramSendsThroughBot: Bool = false) -> Bool {
+    guard let message = _internal_outgoingMessageWithChatContextResult(to: peerId, threadId: threadId, botId: botId, result: result, replyToMessageId: replyToMessageId, replyToStoryId: replyToStoryId, hideVia: hideVia, silentPosting: silentPosting, scheduleTime: scheduleTime, sendPaidMessageStars: sendPaidMessageStars, postpone: postpone, correlationId: correlationId, patchgramSendsThroughBot: patchgramSendsThroughBot) else {
         return false
     }
     // "Send Without via @bot": a cloud photo or document is written over Postbox's stored copy first, so the message
@@ -17,16 +17,18 @@ func _internal_enqueueOutgoingMessageWithChatContextResult(account: Account, to 
     return true
 }
 
-func _internal_outgoingMessageWithChatContextResult(to peerId: PeerId, threadId: Int64?, botId: PeerId, result: ChatContextResult, replyToMessageId: EngineMessageReplySubject?, replyToStoryId: StoryId?, hideVia: Bool, silentPosting: Bool, scheduleTime: Int32?, sendPaidMessageStars: StarsAmount?, postpone: Bool, correlationId: Int64?) -> EnqueueMessage? {
+func _internal_outgoingMessageWithChatContextResult(to peerId: PeerId, threadId: Int64?, botId: PeerId, result: ChatContextResult, replyToMessageId: EngineMessageReplySubject?, replyToStoryId: StoryId?, hideVia: Bool, silentPosting: Bool, scheduleTime: Int32?, sendPaidMessageStars: StarsAmount?, postpone: Bool, correlationId: Int64?, patchgramSendsThroughBot: Bool = false) -> EnqueueMessage? {
     var replyToMessageId = replyToMessageId
     if replyToMessageId == nil, let threadId = threadId {
         replyToMessageId = EngineMessageReplySubject(messageId: MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: MessageId.Id(clamping: threadId)), quote: nil, innerSubject: nil)
     }
     
     // "Send Without via @bot": a secret chat already sends the content itself, so only the bot's name is left out
-    // there; elsewhere the content goes out as an ordinary message when it can be rebuilt.
+    // there; elsewhere the content goes out as an ordinary message when it can be rebuilt. A caller passes
+    // `patchgramSendsThroughBot` for a bot whose message only works when the bot sent it (the whisper bot: its
+    // button is answered by the bot, which a copy without `inline_message_id` and without buttons cannot reach).
     var patchgramOmitsVia = false
-    if !hideVia && PatchgramRuntime.sendInlineResultsWithoutVia {
+    if !hideVia && !patchgramSendsThroughBot && PatchgramRuntime.sendInlineResultsWithoutVia {
         if peerId.namespace == Namespaces.Peer.SecretChat {
             patchgramOmitsVia = true
         } else if let message = patchgramPlainMessageWithChatContextResult(threadId: threadId, result: result, replyToMessageId: replyToMessageId, replyToStoryId: replyToStoryId, silentPosting: silentPosting, scheduleTime: scheduleTime, sendPaidMessageStars: sendPaidMessageStars, postpone: postpone, correlationId: correlationId) {

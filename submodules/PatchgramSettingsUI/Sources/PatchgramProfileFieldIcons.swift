@@ -495,6 +495,9 @@ enum PatchgramProfileFieldIcons {
             ("system:play.rectangle", [
                 "openVideoFilesInGallery",
             ]),
+            ("system:at", [
+                "sendInlineResultsWithoutVia",
+            ]),
             ("PatchgramChatLink", [
                 "chatLinksEnabled",
             ]),

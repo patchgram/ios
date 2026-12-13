@@ -444,6 +444,7 @@ public enum PatchgramSettingsProfile {
         fields.append(patchgramProfileBoolField("hidePreviewLinks", .messages, "Hide Preview Links", reader: { $0.hidePreviewLinks }, writer: { $0.hidePreviewLinks = $1 }))
         fields.append(patchgramProfileBoolField("disableWidgets", .messages, "Disable Widgets", reader: { $0.disableWidgets }, writer: { $0.disableWidgets = $1 }))
         fields.append(patchgramProfileBoolField("doubleTapToEditMessages", .messages, "Double-tap to edit messages", reader: { $0.doubleTapToEditMessages }, writer: { $0.doubleTapToEditMessages = $1 }))
+        fields.append(patchgramProfileBoolField("sendInlineResultsWithoutVia", .messages, "Send Without via @bot", reader: { $0.sendInlineResultsWithoutVia }, writer: { $0.sendInlineResultsWithoutVia = $1 }))
         fields.append(patchgramProfileBoolField("openMessageMenuOnTap", .messages, "Open menu on tap", reader: { $0.openMessageMenuOnTap }, writer: { $0.openMessageMenuOnTap = $1 }))
         fields.append(patchgramProfileBoolField("openVideoFilesInGallery", .messages, "Video files in gallery", reader: { $0.openVideoFilesInGallery }, writer: { $0.openVideoFilesInGallery = $1 }))
         fields.append(patchgramProfileBoolField("voiceRecordingButton", .appearance, "Recording Button", reader: { $0.voiceRecordingButton }, writer: { $0.voiceRecordingButton = $1 }))
