@@ -157,7 +157,14 @@ final class PatchgramLogoItemNode: ListViewItemNode {
                 strongSelf.item = item
 
                 if imageUpdated || themeUpdated || strongSelf.iconNode.image == nil {
-                    let image = UIImage(named: item.imageName, in: getAppBundle(), compatibleWith: UIScreen.main.traitCollection)
+                    var traits = UIScreen.main.traitCollection
+                    if #available(iOS 13.0, *) {
+                        traits = UITraitCollection(traitsFrom: [
+                            traits,
+                            UITraitCollection(userInterfaceStyle: item.presentationData.theme.overallDarkAppearance ? .dark : .light)
+                        ])
+                    }
+                    let image = UIImage(named: item.imageName, in: getAppBundle(), compatibleWith: traits)
                     if item.tintImage {
                         strongSelf.iconNode.image = generateTintedImage(image: image, color: item.presentationData.theme.list.itemPrimaryTextColor)
                     } else {
