@@ -1355,17 +1355,11 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                             
                             let accountDisposables = DisposableSet()
                             accountDisposables.add(self.updateAccountBackupData(account: account).start())
-                            // Patchgram: only the primary account's ApplicationContext reacts to
-                            // `loggedOut` (the server rejecting the auth key). A non-primary account
-                            // whose session is dead — typically one restored from a keychain backup
-                            // after the session was revoked — would otherwise linger as a record
-                            // forever, invisible in every account list yet blocking a re-restore of
-                            // the same peer. Marking it logged out here hands it to the ordinary
-                            // cleanup machinery instead.
+                            // Handle server revocation for primary and background accounts alike.
                             accountDisposables.add((account.loggedOut
                             |> filter { $0 }
                             |> take(1)).start(next: { _ in
-                                let _ = logoutFromAccount(id: account.id, accountManager: accountManager, alreadyLoggedOutRemotely: false).start()
+                                let _ = patchgramRemoveRevokedAccount(accountManager: accountManager, id: account.id).start()
                             }))
                             self.managedAccountDisposables.set(accountDisposables, forKey: account.id)
                             account.resetStateManagement()

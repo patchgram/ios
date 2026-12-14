@@ -9789,12 +9789,12 @@
         }
       }
     },
-    "These sessions are already on this device.": {
+    "No new sessions could be restored. Check your connection or sign in again.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Эти сессии уже есть на этом устройстве."
+            "value": "Не удалось восстановить новые сессии. Проверьте подключение или войдите заново."
           }
         }
       }

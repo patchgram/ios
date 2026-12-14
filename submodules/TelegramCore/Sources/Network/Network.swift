@@ -1251,6 +1251,12 @@ public final class Network: NSObject {
         super.init()
         
         mainSessionDelegate.network = self
+        self.requestGate.onDuplicatedKey = { [weak self] service in
+            guard let self, service === self.requestService else {
+                return
+            }
+            self.loggedOut?()
+        }
         
         let _contextProxyId = self._contextProxyId
         let networkHelper = NetworkHelper(requestPublicKeys: { [weak self] id in

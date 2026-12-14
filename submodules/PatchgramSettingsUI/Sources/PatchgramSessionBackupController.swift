@@ -12,6 +12,7 @@ import ItemListPeerItem
 import PresentationDataUtils
 import AccountContext
 import AlertUI
+import OverlayStatusController
 import PatchgramDesignCore
 import UndoUI
 
@@ -261,9 +262,19 @@ public func patchgramSessionBackupController(context: AccountContext) -> ViewCon
             })
         },
         restore: {
-            let _ = (patchgramRestoreSessions(accountManager: context.sharedContext.accountManager)
+            let progress = OverlayStatusController(theme: context.sharedContext.currentPresentationData.with { $0 }.theme, type: .loading(cancelled: nil))
+            presentControllerImpl?(progress)
+            let _ = (patchgramRestoreSessions(accountManager: context.sharedContext.accountManager, networkArguments: context.sharedContext.networkArguments)
             |> deliverOnMainQueue).start(next: { count in
+                progress.dismiss()
+                sessionsPromise.set(.single(patchgramBackedUpSessions()))
                 let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                guard count > 0 else {
+                    presentControllerImpl?(textAlertController(context: context, title: nil, text: patchgramLocalized("No new sessions could be restored. Check your connection or sign in again."), actions: [
+                        TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})
+                    ]))
+                    return
+                }
                 presentControllerImpl?(UndoOverlayController(presentationData: presentationData, content: .succeed(text: patchgramLocalizedFormat("Restored %d session(s)", count), timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return false }))
             })
         },

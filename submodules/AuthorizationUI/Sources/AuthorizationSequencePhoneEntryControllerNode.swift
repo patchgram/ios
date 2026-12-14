@@ -344,7 +344,7 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
     private let restoreBackupNode: HighlightableButtonNode
     // Read once: the keychain query decodes every backup, and layout runs on every keyboard and
     // rotation change. A backup appearing while this screen is open has no way to matter anyway.
-    private let hasSessionBackups: Bool
+    private var hasSessionBackups: Bool
     var restoreSessionsRequested: (() -> Void)?
     // Patchgram: shown at the bottom centre only when logging in against the test server.
     private let testModeNode: ImmediateTextNode
@@ -543,7 +543,17 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
         }
     }
     
+    func refreshSessionBackups() {
+        self.hasSessionBackups = patchgramHasSessionBackups()
+        if !self.hasSessionBackups {
+            self.restoreBackupNode.isHidden = true
+        }
+    }
+
     @objc private func restoreBackupPressed() {
+        guard !self.inProgress else {
+            return
+        }
         self.restoreSessionsRequested?()
     }
     

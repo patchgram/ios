@@ -215,16 +215,15 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
                         return
                     }
                     strongSelf.inProgress = true
-                    let _ = (patchgramRestoreSessions(accountManager: strongSelf.sharedContext.accountManager)
+                    let _ = (patchgramRestoreSessions(accountManager: strongSelf.sharedContext.accountManager, networkArguments: strongSelf.sharedContext.networkArguments)
                     |> deliverOnMainQueue).startStandalone(next: { count in
                         guard let strongSelf = self else {
                             return
                         }
                         strongSelf.inProgress = false
                         if count == 0 {
-                            // Everything in the keychain is already present as an account record;
-                            // there is nothing to switch to, so say so instead of doing nothing.
-                            strongSelf.present(standardTextAlertController(theme: AlertControllerTheme(presentationData: presentationData), title: nil, text: patchgramLocalized("These sessions are already on this device."), actions: [
+                            strongSelf.controllerNode.refreshSessionBackups()
+                            strongSelf.present(standardTextAlertController(theme: AlertControllerTheme(presentationData: presentationData), title: nil, text: patchgramLocalized("No new sessions could be restored. Check your connection or sign in again."), actions: [
                                 TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})
                             ]), in: .window(.root))
                         }

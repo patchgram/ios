@@ -11,6 +11,9 @@ import MtProtoKit
 /// waiting for an authorization export) kept detached work alive, and with it the `Network`, which that work captures, and
 /// the account's Postbox, until the process ended.
 final class NetworkRequestGate {
+    // A duplicated key (406) bypasses the 401 delegate, including during the first chat-list batch.
+    var onDuplicatedKey: ((NetworkEngineRequestService) -> Void)?
+
     /// The error a request pending when the gate closed fails with.
     static let closedError: MTRpcError = MTRpcError(errorCode: 400, errorDescription: "ACCOUNT_REMOVED")
 
@@ -100,9 +103,13 @@ final class NetworkRequestGate {
             dependsOn: request.dependsOn,
             acknowledged: request.acknowledged,
             progress: request.progress,
-            completed: { [weak self] result in
+            completed: { [weak self, weak service] result in
                 if entry.claim().claimed {
                     self?.remove(id)
+                    if case let .failure(failure) = result, failure.error.errorCode == 406,
+                       failure.error.errorDescription == "AUTH_KEY_DUPLICATED", let service {
+                        self?.onDuplicatedKey?(service)
+                    }
                     request.completed(result)
                 }
             }

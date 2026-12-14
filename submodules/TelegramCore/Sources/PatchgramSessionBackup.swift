@@ -1,7 +1,9 @@
 import Foundation
+import MtProtoKit
 import Postbox
-import SwiftSignalKit
 import Security
+import SwiftSignalKit
+internal import TelegramApi
 
 // Patchgram: account sessions backed up to the keychain, after Swiftgram's session backup.
 //
@@ -242,102 +244,231 @@ public func patchgramBackupSession(accountManager: AccountManager<TelegramAccoun
     }
 }
 
-/// Re-create the account records for every backed-up session not already present. Restored records
-/// go to the end of the account order; the account machinery notices the new records on its own,
-/// and when anything was imported the in-progress auth record is dropped, which is what dismisses
-/// the login screen (mirroring `switchToAuthorizedAccount`).
-///
-/// Returns how many were imported.
-public func patchgramRestoreSessions(accountManager: AccountManager<TelegramAccountManagerTypes>) -> Signal<Int, NoError> {
-    let backups = patchgramBackedUpSessions()
-    if backups.isEmpty {
-        return .single(0)
+private extension PatchgramSessionBackup {
+    var credentials: AccountBackupData? {
+        for attribute in self.accountRecord.attributes {
+            if case let .backupData(value) = attribute {
+                return value.data
+            }
+        }
+        return nil
     }
-    return accountManager.transaction { transaction -> Int in
-        // A record marked loggedOut is an account on its way out, not one that is present: it is
-        // hidden from every account list and only waits for the server-side revoke to go through
-        // before being deleted. It must not count as "already restored" — and, worse, that pending
-        // revoke targets the very auth key the backup carries, so restoring the peer deletes the
-        // record instead, which also cancels the in-flight revoke request.
-        var existingPeerIds = Set<Int64>()
-        var loggedOutRecordIdsByPeerId: [Int64: [AccountRecordId]] = [:]
-        for record in transaction.getRecords() {
-            var peerId: Int64 = 0
-            var isLoggedOut = false
-            for attribute in record.attributes {
-                if case let .backupData(backupData) = attribute, let value = backupData.data?.peerId {
-                    peerId = value
-                } else if case .loggedOut = attribute {
-                    isLoggedOut = true
+}
+
+// Compare the key itself because a later sign-in can replace the backup for the same peer.
+private func removeMatchingBackup(_ data: AccountBackupData) {
+    guard patchgramBackedUpSessions().contains(where: {
+        $0.internalPeerId == data.peerId && $0.credentials?.masterDatacenterKey == data.masterDatacenterKey
+    }) else {
+        return
+    }
+    do {
+        try PatchgramSessionBackupKeychain.shared.deleteSession(for: String(data.peerId))
+    } catch {
+        Logger.shared.log("SessionBackup", "Failed to remove revoked session")
+    }
+}
+
+/// Remove a server-revoked account without issuing another logout request.
+public func patchgramRemoveRevokedAccount(accountManager: AccountManager<TelegramAccountManagerTypes>, id: AccountRecordId) -> Signal<Void, NoError> {
+    return accountManager.transaction { transaction in
+        transaction.updateRecord(id, { record in
+            if let record, let data = PatchgramSessionBackup(name: nil, accountRecord: record).credentials {
+                removeMatchingBackup(data)
+            }
+            return nil
+        })
+    }
+}
+
+private enum BackupCheck {
+    case valid
+    case revoked
+    case unavailable
+}
+
+// Never publish a temporary account. Only the probe's in-memory keychain sees the credentials.
+private func checkBackup(_ backup: PatchgramSessionBackup, arguments: NetworkInitializationArguments, proxy: ProxySettings?, engine: NetworkEngineInputs) -> Signal<BackupCheck, NoError> {
+    guard let data = backup.credentials, data.peerId != 0, data.masterDatacenterId > 0,
+          data.masterDatacenterKey.count == 256,
+          let info = MTDatacenterAuthInfo(authKey: data.masterDatacenterKey, authKeyId: data.masterDatacenterKeyId, validUntilTimestamp: Int32.max, saltSet: [], authKeyAttributes: [:]),
+          let archive = try? NSKeyedArchiver.archivedData(withRootObject: [NSNumber(value: data.masterDatacenterId): info], requiringSecureCoding: false) else {
+        return .single(.unavailable)
+    }
+    let entries = Atomic<[String: Data]>(value: ["persistent:datacenterAuthInfoById": archive])
+    let keychain = Keychain(get: { key in entries.with { $0[key] } }, set: { key, value in
+        _ = entries.modify { current in
+            var updated = current
+            updated[key] = value
+            return updated
+        }
+    }, remove: { key in
+        _ = entries.modify { current in
+            var updated = current
+            updated[key] = nil
+            return updated
+        }
+    })
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    do {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    } catch {
+        return .single(.unavailable)
+    }
+    return initializedNetwork(accountId: generateAccountRecordId(), arguments: arguments, supplementary: true, datacenterId: Int(data.masterDatacenterId), keychain: keychain, basePath: directory.path, testingEnvironment: backup.isTestingEnvironment, languageCode: nil, proxySettings: proxy, networkSettings: nil, networkEngine: engine, phoneNumber: nil, useRequestTimeoutTimers: true, appConfiguration: .defaultValue, awaitsLaunchLead: false)
+    |> mapToSignal { network -> Signal<BackupCheck, NoError> in
+        return Signal { subscriber in
+            network.loggedOut = { subscriber.putNext(.revoked) }
+            network.shouldKeepConnection.set(.single(true))
+            let request = network.request(Api.functions.users.getUsers(id: [.inputUserSelf]), automaticFloodWait: false, failOnServerErrors: true).start(next: { users in
+                guard let user = users.first, case let .user(profile) = user, user.peerId.toInt64() == data.peerId, (profile.flags & (1 << 13)) == 0 else {
+                    subscriber.putNext(.unavailable)
+                    return
                 }
-            }
-            guard peerId != 0 else {
-                continue
-            }
-            if isLoggedOut {
-                loggedOutRecordIdsByPeerId[peerId, default: []].append(record.id)
-            } else {
-                existingPeerIds.insert(peerId)
+                subscriber.putNext(.valid)
+            }, error: { error in
+                switch error.errorDescription {
+                case "AUTH_KEY_UNREGISTERED", "AUTH_KEY_INVALID", "AUTH_KEY_DUPLICATED", "SESSION_EXPIRED", "SESSION_REVOKED", "USER_DEACTIVATED", "USER_DEACTIVATED_BAN":
+                    subscriber.putNext(.revoked)
+                default:
+                    subscriber.putNext(.unavailable)
+                }
+            })
+            return ActionDisposable {
+                request.dispose()
+                network.closeForRemovedAccount()
             }
         }
-        var nextSortOrder = (transaction.getRecords().map { record -> Int32 in
+    }
+    |> take(1)
+    |> timeout(20.0, queue: .concurrentDefaultQueue(), alternate: .single(.unavailable))
+    |> afterDisposed {
+        try? FileManager.default.removeItem(at: directory)
+    }
+}
+
+/// Check the saved credentials before creating any records or dismissing the login screen.
+public func patchgramRestoreSessions(accountManager: AccountManager<TelegramAccountManagerTypes>, networkArguments: NetworkInitializationArguments) -> Signal<Int, NoError> {
+    return accountManager.transaction { transaction -> ([PatchgramSessionBackup], ProxySettings?, NetworkEngineInputs) in
+        let existing = Set(transaction.getRecords().compactMap { record -> Int64? in
             for attribute in record.attributes {
-                if case let .sortOrder(sortOrder) = attribute {
-                    return sortOrder.order
-                }
+                if case .loggedOut = attribute { return nil }
             }
-            return 0
-        }.max() ?? 0) + 1
-        var imported = 0
-        var firstImportedId: AccountRecordId?
-        for backup in backups {
-            let peerId = backup.internalPeerId
-            guard peerId != 0, !existingPeerIds.contains(peerId) else {
-                continue
-            }
-            for recordId in loggedOutRecordIdsByPeerId[peerId] ?? [] {
-                transaction.updateRecord(recordId, { _ in
-                    return nil
-                })
-            }
-            // The saved sort order belonged to the device the backup was made on; this device
-            // assigns its own.
-            var attributes = backup.accountRecord.attributes.filter { attribute in
-                if case .sortOrder = attribute {
-                    return false
-                }
-                return true
-            }
-            attributes.append(.sortOrder(AccountSortOrderAttribute(order: nextSortOrder)))
-            nextSortOrder += 1
-            let recordId = transaction.createRecord(attributes)
-            if firstImportedId == nil {
-                firstImportedId = recordId
-            }
-            existingPeerIds.insert(peerId)
-            imported += 1
-        }
-        // Mirror what completing a login does (`switchToAuthorizedAccount`): point the manager at
-        // a restored record when it has no usable current account, and drop the in-progress auth
-        // record. The latter is not cosmetic — the app dismisses the login screen when the auth
-        // record disappears, so without `removeAuth()` a restore performed there leaves the login
-        // UI covering the freshly restored account forever. A current record that is itself marked
-        // loggedOut counts as unusable: it is invisible and about to be deleted.
-        if imported > 0 {
-            var currentIsUsable = false
-            if let current = transaction.getCurrent() {
-                currentIsUsable = !current.1.contains(where: { attribute in
-                    if case .loggedOut = attribute {
-                        return true
+            return PatchgramSessionBackup(name: nil, accountRecord: record).credentials?.peerId
+        })
+        let candidates = patchgramBackedUpSessions().filter { !existing.contains($0.internalPeerId) }
+        return (candidates, transaction.getSharedData(SharedDataKeys.proxySettings)?.get(ProxySettings.self), networkEngineInputs(transaction: transaction))
+    }
+    |> mapToSignal { candidates, proxy, engine -> Signal<Int, NoError> in
+        guard !candidates.isEmpty else { return .single(0) }
+        return combineLatest(candidates.map { checkBackup($0, arguments: networkArguments, proxy: proxy, engine: engine) })
+        |> mapToSignal { checks -> Signal<Int, NoError> in
+            return accountManager.transaction { transaction -> Int in
+                // A user can delete or replace a backup while the request is in flight.
+                let current = patchgramBackedUpSessions()
+                var backups: [PatchgramSessionBackup] = []
+                for (backup, check) in zip(candidates, checks) {
+                    switch check {
+                    case .valid:
+                        if current.contains(where: { $0.credentials == backup.credentials && $0.isTestingEnvironment == backup.isTestingEnvironment }) {
+                            backups.append(backup)
+                        }
+                    case .revoked:
+                        if let data = backup.credentials { removeMatchingBackup(data) }
+                    case .unavailable:
+                        break
                     }
-                    return false
-                })
+                }
+                return restoreValidatedBackups(backups, transaction: transaction)
             }
-            if !currentIsUsable, let firstImportedId {
-                transaction.setCurrentId(firstImportedId)
-            }
-            transaction.removeAuth()
         }
-        return imported
     }
+}
+
+private func restoreValidatedBackups(_ backups: [PatchgramSessionBackup], transaction: AccountManagerModifier<TelegramAccountManagerTypes>) -> Int {
+    // A record marked loggedOut is an account on its way out, not one that is present: it is
+    // hidden from every account list and only waits for the server-side revoke to go through
+    // before being deleted. It must not count as "already restored" — and, worse, that pending
+    // revoke targets the very auth key the backup carries, so restoring the peer deletes the
+    // record instead, which also cancels the in-flight revoke request.
+    var existingPeerIds = Set<Int64>()
+    var loggedOutRecordIdsByPeerId: [Int64: [AccountRecordId]] = [:]
+    for record in transaction.getRecords() {
+        var peerId: Int64 = 0
+        var isLoggedOut = false
+        for attribute in record.attributes {
+            if case let .backupData(backupData) = attribute, let value = backupData.data?.peerId {
+                peerId = value
+            } else if case .loggedOut = attribute {
+                isLoggedOut = true
+            }
+        }
+        guard peerId != 0 else {
+            continue
+        }
+        if isLoggedOut {
+            loggedOutRecordIdsByPeerId[peerId, default: []].append(record.id)
+        } else {
+            existingPeerIds.insert(peerId)
+        }
+    }
+    var nextSortOrder = (transaction.getRecords().map { record -> Int32 in
+        for attribute in record.attributes {
+            if case let .sortOrder(sortOrder) = attribute {
+                return sortOrder.order
+            }
+        }
+        return 0
+    }.max() ?? 0) + 1
+    var imported = 0
+    var firstImportedId: AccountRecordId?
+    for backup in backups {
+        let peerId = backup.internalPeerId
+        guard peerId != 0, !existingPeerIds.contains(peerId) else {
+            continue
+        }
+        for recordId in loggedOutRecordIdsByPeerId[peerId] ?? [] {
+            transaction.updateRecord(recordId, { _ in
+                return nil
+            })
+        }
+        // The saved sort order belonged to the device the backup was made on; this device
+        // assigns its own.
+        var attributes = backup.accountRecord.attributes.filter { attribute in
+            if case .sortOrder = attribute {
+                return false
+            }
+            return true
+        }
+        attributes.append(.sortOrder(AccountSortOrderAttribute(order: nextSortOrder)))
+        nextSortOrder += 1
+        let recordId = transaction.createRecord(attributes)
+        if firstImportedId == nil {
+            firstImportedId = recordId
+        }
+        existingPeerIds.insert(peerId)
+        imported += 1
+    }
+    // Mirror what completing a login does (`switchToAuthorizedAccount`): point the manager at
+    // a restored record when it has no usable current account, and drop the in-progress auth
+    // record. The latter is not cosmetic — the app dismisses the login screen when the auth
+    // record disappears, so without `removeAuth()` a restore performed there leaves the login
+    // UI covering the freshly restored account forever. A current record that is itself marked
+    // loggedOut counts as unusable: it is invisible and about to be deleted.
+    if imported > 0 {
+        var currentIsUsable = false
+        if let current = transaction.getCurrent() {
+            currentIsUsable = !current.1.contains(where: { attribute in
+                if case .loggedOut = attribute {
+                    return true
+                }
+                return false
+            })
+        }
+        if !currentIsUsable, let firstImportedId {
+            transaction.setCurrentId(firstImportedId)
+        }
+        transaction.removeAuth()
+    }
+    return imported
 }
