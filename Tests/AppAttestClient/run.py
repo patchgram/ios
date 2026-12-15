@@ -9,6 +9,7 @@ with tempfile.TemporaryDirectory(prefix='patchgram-app-attest-') as directory:
     sources = [str(root / 'submodules/PatchgramLegacyUI/Sources/PatchgramAppAttest.swift')]
     helper = root / 'submodules/PatchgramLegacyUI/Sources/PatchgramPremiumRequestQueue.swift'
     if helper.exists(): sources.append(str(helper))
+    sources.append(str(root / 'submodules/PatchgramLegacyUI/Sources/PatchgramPremiumIdleCheck.swift'))
     configuration = build / 'PatchgramBuildConfiguration.swift'
     subprocess.run(['python3', str(root / 'build-system/Make/PatchgramConfiguration.py'), str(root / 'build-system/template_minimal_development_configuration.json'), str(configuration)], check=True)
     for module in ['SwiftSignalKit', 'TelegramCore']:

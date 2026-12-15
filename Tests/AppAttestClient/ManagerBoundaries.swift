@@ -13,11 +13,14 @@ enum PatchgramVerificationConfiguration {
     static let premiumManifestURLString = "https://premium.test/manifest"
     static let premiumRegistrationURLString = "https://premium.test/registration"
     static let premiumBadgesURLString = "https://premium.test/badges"
+    static let premiumRedoLayoutURLString = "https://premium.test/redo-layout"
     static func premiumEntitlementURLString(telegramId: Int64) -> String { "https://premium.test/entitlement/\(telegramId)" }
     static func premiumSessionRefreshURLString(_ id: String) -> String { "https://premium.test" + PatchgramConst.Premium.sessionPathPrefix + "\(id)/refresh" }
     static func premiumSessionRevokeURLString(_ id: String) -> String { "https://premium.test" + PatchgramConst.Premium.sessionPathPrefix + "\(id)/revoke" }
+    static func premiumChallengeURLString(_ id: String) -> String { "https://premium.test" + PatchgramConst.Premium.challengePathPrefix + id }
     static func premiumChallengePollURLString(_ id: String) -> String { "https://premium.test" + PatchgramConst.Premium.challengePathPrefix + "\(id)/poll" }
 }
+public struct PatchgramRedoLayoutEntry: Codable, Equatable { public let id: String; public let after: Int }
 enum PatchgramDeviceDescription { static let current = "Test device" }
 public enum PatchgramRegistrationDateOutcome { case unavailable, notFound, resolved(month: Int32, year: Int32, accuracyPercent: Int32) }
 final class PatchgramEndpointSession {

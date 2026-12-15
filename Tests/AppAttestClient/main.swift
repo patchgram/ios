@@ -483,4 +483,116 @@ do {
     check(f.attest.pendingRepair(sessionId: "session") == nil && network.tasks.isEmpty && service.assertionCalls.isEmpty && service.generatedKeys == generatedBefore, "Repair conflict cannot bypass fresh-key cooldown through repeated refreshes")
     check(!f.manager.currentState.active && f.manager.currentState.sessionId == "session", "Conflicting repair preserves session metadata while access remains denied")
 }
+// The 30-second check on a device without a session. `clear()` used to rewrite the stored state and the revocation on
+// every tick; it runs once per launch and then only while there is something to revoke.
+func freeFixture() -> Fixture {
+    PatchgramRuntime.currentPremiumLeaseDeadline = nil
+    PatchgramRuntime.premiumOfflineGrantSessionId = nil
+    PatchgramRuntime.premiumDeviceSessionPresent = false
+    PatchgramRuntime.revocationReachesDisk = true
+    network.tasks.removeAll(); service.assertionCalls.removeAll(); service.attestCalls.removeAll()
+    return Fixture(boundKey: false, boundSession: false)
+}
+do {
+    let f = freeFixture()
+    // The manager's own init clears the runtime once; the first check is the launch's full clear.
+    let start = PatchgramRuntime.revocationCount
+    f.manager.refreshNow()
+    check(PatchgramRuntime.revocationCount == start + 1, "First check without a session clears")
+    for _ in 0 ..< 20 { f.manager.refreshNow() }
+    check(PatchgramRuntime.revocationCount == start + 1, "Later idle checks do not clear again")
+    f.defaults.set(Data([1]), forKey: "patchgram.premium.state")
+    f.manager.refreshNow()
+    check(f.defaults.data(forKey: "patchgram.premium.state") == Data([1]), "Idle checks write nothing to the defaults")
+
+    PatchgramRuntime.currentPremiumLeaseDeadline = PatchgramPremiumLeaseClock.now + 60
+    f.manager.refreshNow()
+    check(PatchgramRuntime.currentPremiumLeaseDeadline == nil && PatchgramRuntime.revocationCount == start + 2, "Access that appears without a session is revoked")
+    f.manager.refreshNow()
+    check(PatchgramRuntime.revocationCount == start + 2, "And then left alone again")
+
+    PatchgramRuntime.premiumDeviceSessionPresent = true
+    f.manager.refreshNow()
+    check(PatchgramRuntime.revocationCount == start + 3, "A session mark without a session is cleared")
+    PatchgramRuntime.premiumDeviceSessionPresent = false
+
+    PatchgramRuntime.revocationReachesDisk = false
+    PatchgramRuntime.currentPremiumLeaseDeadline = PatchgramPremiumLeaseClock.now + 60
+    f.manager.refreshNow(); f.manager.refreshNow()
+    check(PatchgramRuntime.revocationCount == start + 5, "A revocation that did not reach the disk is retried on every check")
+    PatchgramRuntime.revocationReachesDisk = true
+    f.manager.refreshNow(); f.manager.refreshNow()
+    check(PatchgramRuntime.revocationCount == start + 6, "Retries stop once it did")
+}
+do {
+    // A new process clears again, whatever the last one did.
+    let f = freeFixture()
+    f.manager.refreshNow(); f.manager.refreshNow()
+    let start = PatchgramRuntime.revocationCount
+    let key = f.signingKey
+    let restarted = PatchgramPremiumManager(defaults: f.defaults, appAttest: PatchgramAppAttest(defaults: f.defaults), deviceSigningKeyProvider: { _ in .legacy(key) })
+    let afterInit = PatchgramRuntime.revocationCount
+    restarted.refreshNow(); restarted.refreshNow()
+    check(afterInit == start + 1 && PatchgramRuntime.revocationCount == afterInit + 1, "Each launch clears once")
+}
+do {
+    // An activation in flight is never cut off, and what it leaves behind is cleared.
+    let f = freeFixture()
+    f.manager.refreshNow()
+    let start = PatchgramRuntime.revocationCount
+    f.manager.beginActivation { _ in }
+    f.manager.refreshNow()
+    check(PatchgramRuntime.revocationCount == start, "Minting a challenge postpones the clear")
+    service.attestCalls.removeFirst().2(Data([40]), nil)
+    let enrollment = network.tasks.removeFirst()
+    let challengeId = envelope(enrollment)["requestId"] as! String
+    enrollment.respond(["challengeId": challengeId, "activationUrl": "https://t.me/test?start=activate", "expiresAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(300)), "status": "pending"]); drain()
+    let pending = PatchgramRuntime.revocationCount
+    f.manager.refreshNow()
+    check(PatchgramRuntime.revocationCount == pending && f.manager.currentState.activationURL != nil, "A pending activation survives the check")
+    check(service.assertionCalls.count == 1, "Pending activation polls its challenge")
+    service.assertionCalls.removeFirst().2(Data([41]), nil)
+    network.tasks.removeFirst().respond(["challengeId": challengeId, "activationUrl": "https://t.me/test?start=activate", "expiresAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(300)), "status": "expired"]); drain()
+    check(f.manager.currentState.activationURL == nil && f.manager.currentState != .inactive, "Expired activation leaves its key version behind")
+    f.manager.refreshNow()
+    check(f.manager.currentState == .inactive, "The next check clears what an abandoned activation left")
+    let cleared = PatchgramRuntime.revocationCount
+    f.manager.refreshNow()
+    check(PatchgramRuntime.revocationCount == cleared, "And later checks are idle")
+}
+do {
+    // A challenge prepared by the Premium screen is dropped by the next check, as before.
+    let f = freeFixture()
+    f.manager.refreshNow()
+    f.manager.prewarmActivation(); drain()
+    service.attestCalls.removeFirst().2(Data([42]), nil)
+    let enrollment = network.tasks.removeFirst()
+    enrollment.respond(["challengeId": envelope(enrollment)["requestId"] as! String, "activationUrl": "https://t.me/test?start=activate", "expiresAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(300)), "status": "pending"]); drain()
+    let start = PatchgramRuntime.revocationCount
+    f.manager.refreshNow(); f.manager.refreshNow()
+    check(PatchgramRuntime.revocationCount == start + 1, "A prepared challenge is cleared once")
+}
+do {
+    // Deactivation and a signed rejection go through `clear()` itself, never through the idle check.
+    let f = Fixture()
+    f.beginRefresh().respond(grant()); drain()
+    check(f.manager.currentState.active, "Fixture is active")
+    let start = PatchgramRuntime.revocationCount
+    f.beginRefresh().respond(["error": "gone", "code": PatchgramConst.Premium.sessionInactiveCode], status: 401); drain()
+    check(f.manager.currentState == .inactive && PatchgramRuntime.currentPremiumLeaseDeadline == nil && PatchgramRuntime.revocationCount > start, "Signed rejection revokes at once")
+    let rejected = PatchgramRuntime.revocationCount
+    f.manager.refreshNow()
+    check(PatchgramRuntime.revocationCount == rejected, "Nothing is left for the idle check after it")
+}
+do {
+    // Every combination: the clear is redundant only when all seven hold.
+    var redundant = 0
+    for bits in 0 ..< 128 {
+        let flag = { (index: Int) -> Bool in bits & (1 << index) != 0 }
+        let value = PatchgramPremiumIdleCheck(clearedThisLaunch: flag(0), stateIsInactive: flag(1), hasPendingActivation: !flag(2), hasRequestInFlight: !flag(3), deviceSessionPresent: !flag(4), runtimeGrantsAccess: !flag(5), revocationIsPersisted: flag(6)).clearIsRedundant
+        if value { redundant += 1 }
+        if value != (bits == 127) { failures += 1; print("FAIL: combination \(bits)") }
+    }
+    check(redundant == 1, "Only one of the 128 combinations skips the clear")
+}
 exit(failures == 0 ? 0 : 1)

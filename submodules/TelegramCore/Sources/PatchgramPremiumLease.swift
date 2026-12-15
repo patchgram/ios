@@ -203,6 +203,32 @@ enum PatchgramPremiumBootMarker {
     }
 }
 
+/// What this process last did to the shared evidence: `isComplete` only after a confirmed revocation of both the lease and
+/// the saved subscription, with nothing saved since. Everything that did not verifiably reach the disk leaves it false.
+enum PatchgramPremiumRevocationRecord {
+    private static let lock = NSLock()
+    private static var leaseRevoked = false
+    private static var offlineGrantRemoved = false
+
+    static func noteLease(revoked: Bool) {
+        self.lock.lock()
+        self.leaseRevoked = revoked
+        self.lock.unlock()
+    }
+
+    static func noteOfflineGrant(removed: Bool) {
+        self.lock.lock()
+        self.offlineGrantRemoved = removed
+        self.lock.unlock()
+    }
+
+    static var isComplete: Bool {
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return self.leaseRevoked && self.offlineGrantRemoved
+    }
+}
+
 /// The existing protected app-group database key authenticates local timing metadata. The
 /// server signature remains mandatory. Cross-process locking prevents an in-flight old request
 /// from overwriting a revocation. A missing/corrupt file authorizes nothing.
@@ -324,12 +350,17 @@ final class PatchgramPremiumLeaseStore {
         // Independent tombstone: a writer already past its validation cannot erase a
         // concurrent revocation by renaming its old snapshot after this point.
         let marker = State(bootIdentity: bootIdentity, revokedAt: now, lease: nil, bootMarkerName: self.bootMarkerName ?? self.read()?.bootMarkerName)
-        guard self.write(marker, to: self.revocationURL) else { return false }
+        guard self.write(marker, to: self.revocationURL) else {
+            PatchgramPremiumRevocationRecord.noteLease(revoked: false)
+            return false
+        }
         let _ = self.locked { self.write(marker) }
+        PatchgramPremiumRevocationRecord.noteLease(revoked: true)
         return true
     }
 
     func save(_ lease: PatchgramPremiumLease, now: Double, bootIdentity: String) -> Bool {
+        PatchgramPremiumRevocationRecord.noteLease(revoked: false)
         return self.locked {
             guard self.hasBegunSession, lease.isValid(now: now, bootIdentity: bootIdentity, rootPublicKey: self.rootPublicKey),
                   let revokedAt = self.revokedAt(bootIdentity: bootIdentity), lease.requestStartedAt > revokedAt else { return false }
@@ -385,6 +416,7 @@ extension PatchgramPremiumLeaseStore {
 
     /// Main process only. Keeps the device's highest calendar time seen, whatever the grant.
     func saveOfflineGrant(_ grant: PatchgramPremiumOfflineGrant, wallNow: Double) -> Bool {
+        PatchgramPremiumRevocationRecord.noteOfflineGrant(removed: false)
         return self.locked {
             guard self.hasBegunSession, grant.reverified(rootPublicKey: self.rootPublicKey) else { return false }
             let previous = (try? self.readData(self.offlineURL)).flatMap(self.unsealedOffline)
@@ -399,6 +431,7 @@ extension PatchgramPremiumLeaseStore {
     /// Never waits on the lock: a revocation must land even while a write is stuck.
     func removeOfflineGrant() {
         try? FileManager.default.removeItem(at: self.offlineURL)
+        PatchgramPremiumRevocationRecord.noteOfflineGrant(removed: !FileManager.default.fileExists(atPath: self.offlineURL.path))
         self.readCacheLock.lock()
         self.offlineSnapshotData = nil
         self.offlineSnapshot = nil
@@ -447,4 +480,10 @@ public extension PatchgramRuntime {
     /// background task named by the argument and returns the closure that ends it, or nil when the
     /// system grants no background time. Extensions leave it nil.
     static var premiumLeaseBackgroundAssertion: ((String) -> (() -> Void)?)?
+
+    /// Whether the last full revocation (`clearPremiumAccess` without keeping the saved subscription) is confirmed on disk
+    /// and nothing was saved after it. False until this process has revoked once, and without a lease store.
+    static var premiumRevocationIsPersisted: Bool {
+        return PatchgramPremiumRevocationRecord.isComplete
+    }
 }

@@ -217,3 +217,46 @@ expect(markerApp.save(afterCalendarChange, now: 105, bootIdentity: "boot-B"), "f
 let newCalendarExtension = PatchgramPremiumLeaseStore(rootPath: markerDirectory.path, authenticationKey: authKey, appGroupIdentifier: "pgtests", rootPublicKey: testRoot)
 expect(newCalendarExtension.load(now: 106, bootIdentity: "boot-B")?.requestId == "after-calendar-change", "new extension sees renewed lease after calendar adjustment without main restart")
 print("Calendar adjustment followed by fresh shared confirmation passed")
+
+// PatchgramRuntime.premiumRevocationIsPersisted: the manager stops repeating an idle clear only when this holds, so it
+// must be false whenever anything could still be on disk.
+do {
+    let recordDirectory = directory.appendingPathComponent("revocation-record")
+    try! FileManager.default.createDirectory(at: recordDirectory, withIntermediateDirectories: true)
+    PatchgramPremiumRevocationRecord.noteLease(revoked: false)
+    PatchgramPremiumRevocationRecord.noteOfflineGrant(removed: false)
+    let store = PatchgramPremiumLeaseStore(rootPath: recordDirectory.path, authenticationKey: authKey, appGroupIdentifier: "pgtests", rootPublicKey: testRoot)
+    defer { store.endSession() }
+    let grant = PatchgramPremiumOfflineGrant.verified(responseData: response, requestId: "request-1", method: "POST", path: fixturePath, sessionId: "session-1", rootPublicKey: testRoot)!
+    func fullRevoke(_ now: Double) { store.removeOfflineGrant(); store.revoke(now: now, bootIdentity: "boot-A") }
+
+    expect(!PatchgramRuntime.premiumRevocationIsPersisted, "unknown until this process revokes")
+    expect(store.beginSession(now: 90, bootIdentity: "boot-A"), "session begins")
+    expect(!PatchgramRuntime.premiumRevocationIsPersisted, "a cold launch keeps the saved subscription, so it is not a full revocation")
+    fullRevoke(91)
+    expect(PatchgramRuntime.premiumRevocationIsPersisted, "confirmed full revocation")
+    expect(store.save(lease, now: 101, bootIdentity: "boot-A"), "lease saved")
+    expect(!PatchgramRuntime.premiumRevocationIsPersisted, "a saved lease reopens the question")
+    store.revoke(now: 102, bootIdentity: "boot-A")
+    expect(PatchgramRuntime.premiumRevocationIsPersisted, "lease revoked again")
+    expect(store.saveOfflineGrant(grant, wallNow: 1001), "subscription saved")
+    expect(!PatchgramRuntime.premiumRevocationIsPersisted, "a saved subscription reopens it too")
+    store.revoke(now: 103, bootIdentity: "boot-A")
+    expect(!PatchgramRuntime.premiumRevocationIsPersisted, "revoking the lease alone does not remove the subscription")
+    fullRevoke(104)
+    expect(PatchgramRuntime.premiumRevocationIsPersisted && store.loadOfflineGrant() == nil, "both gone")
+
+    expect(store.saveOfflineGrant(grant, wallNow: 1002), "subscription saved again")
+    try! FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: recordDirectory.path)
+    fullRevoke(105)
+    expect(!PatchgramRuntime.premiumRevocationIsPersisted && store.loadOfflineGrant() != nil, "a revocation that could not be written is not recorded")
+    try! FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: recordDirectory.path)
+    fullRevoke(106)
+    expect(PatchgramRuntime.premiumRevocationIsPersisted && store.loadOfflineGrant() == nil, "and the retry is")
+    expect(!store.save(lease, now: 107, bootIdentity: "boot-A"), "revoked response rejected")
+    expect(!PatchgramRuntime.premiumRevocationIsPersisted, "even a refused save counts as unknown")
+    fullRevoke(108)
+    let clearStart = PatchgramPremiumLeaseClock.now
+    for index in 0 ..< 100 { fullRevoke(109 + Double(index)) }
+    print("Revocation record tests passed; one redundant revocation costs \(String(format: "%.2f", (PatchgramPremiumLeaseClock.now - clearStart) * 10)) ms of file work on this Mac")
+}

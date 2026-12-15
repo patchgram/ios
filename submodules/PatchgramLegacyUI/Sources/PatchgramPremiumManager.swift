@@ -251,6 +251,8 @@ public final class PatchgramPremiumManager {
     private let accountEntitlementPromise: ValuePromise<Bool>
     private var accountEntitlementGeneration = 0
     private var started = false
+    // Set by `clear()` only: the launch's own clear always runs (PatchgramPremiumIdleCheck).
+    private var clearedThisLaunch = false
     private var pollGeneration = 0
     private var localAccountIds = Set<Int64>()
     private var entitledAccountIds = Set<Int64>()
@@ -1686,6 +1688,7 @@ public final class PatchgramPremiumManager {
         self.stateGeneration += 1
         self.pollGeneration += 1
         self.save(.inactive)
+        self.clearedThisLaunch = true
     }
 
     private func applyRuntime(_ state: PatchgramPremiumState) {
@@ -1721,7 +1724,23 @@ public final class PatchgramPremiumManager {
         // learn about the session the server creates for it, because there is no
         // lookup-by-account path to recover one.
         guard self.pendingActivationSigningKey == nil, !self.isMintingChallenge, !self.isPrewarming else { return }
+        // On a device without Premium this runs every 30 seconds for the life of the process, and a clear rewrites the
+        // stored state and the revocation files each time. Once one has landed there is nothing to take away until
+        // something below changes.
+        guard !self.idleCheck().clearIsRedundant else { return }
         self.clear()
+    }
+
+    private func idleCheck() -> PatchgramPremiumIdleCheck {
+        return PatchgramPremiumIdleCheck(
+            clearedThisLaunch: self.clearedThisLaunch,
+            stateIsInactive: self.currentState == .inactive,
+            hasPendingActivation: self.pendingActivationChallengeId != nil || self.pendingActivationSigningKey != nil || self.prewarmedChallenge != nil || self.isMintingChallenge || self.isPrewarming,
+            hasRequestInFlight: self.refreshInFlight != nil || self.repairInFlight != nil,
+            deviceSessionPresent: PatchgramRuntime.premiumDeviceSessionPresent,
+            runtimeGrantsAccess: PatchgramRuntime.currentPremiumLeaseDeadline != nil,
+            revocationIsPersisted: PatchgramRuntime.premiumRevocationIsPersisted
+        )
     }
 
     enum DeviceSigningKey {
