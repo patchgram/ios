@@ -30,6 +30,45 @@ import ButtonComponent
 import ContextUI
 import DustEffect
 
+private func giftSearchVariants(title: String, number: Int32) -> [String] {
+    let titleWords = title.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+    let normalizedTitle = titleWords.joined(separator: " ")
+    let compactTitle = titleWords.joined()
+    let numberString = String(number)
+    return [
+        "\(compactTitle)\(numberString)",
+        "\(compactTitle)-\(numberString)",
+        "\(normalizedTitle) \(numberString)",
+        "\(normalizedTitle) #\(numberString)"
+    ]
+}
+
+private func giftSearchData(for product: ProfileGiftsContext.State.StarGift) -> (text: String, number: Int32?) {
+    var components: [String] = []
+    var number: Int32?
+    switch product.gift {
+    case let .generic(gift):
+        if let title = gift.title {
+            components.append(title)
+        }
+    case let .unique(gift):
+        components.append(gift.title)
+        components.append(String(gift.number))
+        components.append(contentsOf: giftSearchVariants(title: gift.title, number: gift.number))
+        components.append(gift.slug)
+        number = gift.number
+        for attribute in gift.attributes {
+            switch attribute {
+            case let .model(name, _, _, _), let .backdrop(name, _, _, _, _, _, _):
+                components.append(name)
+            case .pattern, .originalInfo:
+                break
+            }
+        }
+    }
+    return (text: components.joined(separator: " ").lowercased(), number: number)
+}
+
 final class GiftsListView: UIView, UIGestureRecognizerDelegate {
     /// v2: the page's colour around the tiles (the pane's, `PeerInfoIslandPane`), which a Sale ribbon's outline takes; nil:
     /// the grouped colour (today's).
@@ -87,7 +126,7 @@ final class GiftsListView: UIView, UIGestureRecognizerDelegate {
     private let searchState = EmptyComponentState()
     private var searchQuery = ""
     private var searchProducts: [ProfileGiftsContext.State.StarGift]?
-    private var searchIndex: [(index: Int, text: String, number: Int32?)] = []
+    private var searchIndex = GiftSearchIndex<ProfileGiftsContext.State.StarGift>(describe: { giftSearchData(for: $0) })
     private var searchWorkItem: DispatchWorkItem?
     private var searchGeneration: Int = 0
     private var searchIsProcessing = false
@@ -272,7 +311,7 @@ final class GiftsListView: UIView, UIGestureRecognizerDelegate {
             let conceptCount = Int32(self.starsProducts?.filter { PatchgramRedoConcept.isGift($0.gift) }.count ?? 0)
             self.statusPromise.set(.single(PeerInfoStatusData(text: presentationData.strings.SharedMedia_GiftCount((self.conceptsOnly ? 0 : (state.count ?? 0)) + conceptCount), isActivity: true, key: self.conceptsOnly ? .concepts : .gifts)))
             self.resultsAreEmpty = state.filter == .All && (self.starsProducts ?? []).isEmpty && state.dataState != .loading
-            self.rebuildSearchIndex(stateItems: self.starsProducts ?? [])
+            self.searchIndex.setItems(self.starsProducts ?? [])
             if self.searchIsSupported && !self.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 self.scheduleSearch()
             } else {
@@ -585,7 +624,7 @@ final class GiftsListView: UIView, UIGestureRecognizerDelegate {
                 self.saveRedoLayout(layout)
             }
             self.refreshConceptGift()
-            self.rebuildSearchIndex(stateItems: self.starsProducts ?? [])
+            self.searchIndex.setItems(self.starsProducts ?? [])
             
             self.reorderRecognizer?.isEnabled = isReordering
             
@@ -778,52 +817,6 @@ final class GiftsListView: UIView, UIGestureRecognizerDelegate {
         self.profileGifts.loadMore()
     }
 
-    private func giftSearchVariants(title: String, number: Int32) -> [String] {
-        let titleWords = title.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-        let normalizedTitle = titleWords.joined(separator: " ")
-        let compactTitle = titleWords.joined()
-        let numberString = String(number)
-        return [
-            "\(compactTitle)\(numberString)",
-            "\(compactTitle)-\(numberString)",
-            "\(normalizedTitle) \(numberString)",
-            "\(normalizedTitle) #\(numberString)"
-        ]
-    }
-
-    private func searchData(for product: ProfileGiftsContext.State.StarGift) -> (text: String, number: Int32?) {
-        var components: [String] = []
-        var number: Int32?
-        switch product.gift {
-        case let .generic(gift):
-            if let title = gift.title {
-                components.append(title)
-            }
-        case let .unique(gift):
-            components.append(gift.title)
-            components.append(String(gift.number))
-            components.append(contentsOf: self.giftSearchVariants(title: gift.title, number: gift.number))
-            components.append(gift.slug)
-            number = gift.number
-            for attribute in gift.attributes {
-                switch attribute {
-                case let .model(name, _, _, _), let .backdrop(name, _, _, _, _, _, _):
-                    components.append(name)
-                case .pattern, .originalInfo:
-                    break
-                }
-            }
-        }
-        return (text: components.joined(separator: " ").lowercased(), number: number)
-    }
-
-    private func rebuildSearchIndex(stateItems: [ProfileGiftsContext.State.StarGift]) {
-        self.searchIndex = stateItems.enumerated().map { index, product in
-            let data = self.searchData(for: product)
-            return (index: index, text: data.text, number: data.number)
-        }
-    }
-
     private func scheduleSearch() {
         let query = self.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard self.searchIsSupported, !query.isEmpty else {
@@ -837,23 +830,9 @@ final class GiftsListView: UIView, UIGestureRecognizerDelegate {
 
         self.searchGeneration += 1
         let generation = self.searchGeneration
-        let searchIndex = self.searchIndex
+        let searchEntries = self.searchIndex.entries()
         let workItem = DispatchWorkItem { [weak self] in
-            let numberQuery: Int32? = {
-                let value = query.hasPrefix("#") ? String(query.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines) : query
-                return Int32(value)
-            }()
-            let matchingIndices = searchIndex.compactMap { item -> (index: Int, exactNumber: Bool)? in
-                guard item.text.contains(query) else {
-                    return nil
-                }
-                return (index: item.index, exactNumber: numberQuery != nil && item.number == numberQuery)
-            }.sorted { lhs, rhs in
-                if lhs.exactNumber != rhs.exactNumber {
-                    return lhs.exactNumber
-                }
-                return lhs.index < rhs.index
-            }.map { $0.index }
+            let matchingIndices = GiftSearchIndex<ProfileGiftsContext.State.StarGift>.matches(searchEntries, query: query)
             DispatchQueue.main.async {
                 guard let self, self.searchGeneration == generation else {
                     return

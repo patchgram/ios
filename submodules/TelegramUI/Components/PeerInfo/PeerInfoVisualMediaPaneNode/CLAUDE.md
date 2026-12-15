@@ -75,3 +75,11 @@ profile chains them like the Media tab.
   2026-11-18). A touch on a list gliding inside its range stays with the grid, whose engine catches its own motion: on
   K2 (2026-11-16, killswitch forced) a pinned Files tab scrolls and a touch landing on the gliding list stops it and
   opens nothing; the list background's rounded top rides the first row through the bounce at the top.
+
+## Gift search (`GiftsListView`)
+
+The gift grid's search looks through `GiftSearchIndex`: each gift's text and number in grid order. Every change of the
+gifts only hands it the new list (`setItems`); the texts are made when a query is searched, once per list, so a profile
+nobody searches pays nothing. The entries are of the list as it was set, not of `starsProducts` at that moment:
+`refreshConceptGift` also changes `starsProducts` between sets, and the search has never followed those changes.
+Tests: `:GiftSearchIndexTests` (host `swift_test`).

@@ -85,3 +85,14 @@ swift_test(
         "-warnings-as-errors",
     ],
 )
+
+swift_test(
+    name = "GiftSearchIndexTests",
+    srcs = [
+        "Sources/GiftSearchIndex.swift",
+        "Tests/GiftSearchIndexTests.swift",
+    ],
+    copts = [
+        "-warnings-as-errors",
+    ],
+)
