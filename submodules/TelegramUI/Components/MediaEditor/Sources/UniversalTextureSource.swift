@@ -25,6 +25,7 @@ final class UniversalTextureSource: TextureSource {
     
     private weak var renderTarget: RenderTarget?
     private var displayLink: CADisplayLink?
+    private var isInvalidated = false
     private let queue: DispatchQueue
     
     private var mainInputContext: InputContext?
@@ -45,6 +46,19 @@ final class UniversalTextureSource: TextureSource {
             autoreleaseFrequency: .workItem,
             target: nil
         )
+    }
+    
+    deinit {
+        // The run loop keeps an added display link, so it would go on firing without the source.
+        if let displayLink = self.displayLink {
+            if Thread.isMainThread {
+                displayLink.invalidate()
+            } else {
+                DispatchQueue.main.async {
+                    displayLink.invalidate()
+                }
+            }
+        }
     }
     
     var mainImage: UIImage? {
@@ -93,7 +107,7 @@ final class UniversalTextureSource: TextureSource {
             }
         }
         
-        let needsDisplayLink = (self.mainInputContext?.needsDisplayLink ?? false) || additionalsNeedDisplayLink
+        let needsDisplayLink = !self.isInvalidated && ((self.mainInputContext?.needsDisplayLink ?? false) || additionalsNeedDisplayLink)
         if needsDisplayLink {
             if self.displayLink == nil {
                 let displayLink = CADisplayLink(target: DisplayLinkTarget({ [weak self] in
@@ -160,7 +174,11 @@ final class UniversalTextureSource: TextureSource {
         self.update(forced: true)
     }
     
+    /// Final: the inputs give no frames afterwards.
     func invalidate() {
+        self.isInvalidated = true
+        self.displayLink?.invalidate()
+        self.displayLink = nil
         self.mainInputContext?.invalidate()
         self.additionalInputContexts.forEach { $0.invalidate() }
     }
