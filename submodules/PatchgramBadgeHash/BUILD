@@ -14,6 +14,8 @@ objc_library(
     ] + glob(["Vendor/argon2/**/*.h"]),
     hdrs = glob(["PublicHeaders/**/*.h"]),
     includes = ["PublicHeaders", "Vendor/argon2/include", "Vendor/argon2/src"],
-    copts = ["-DARGON2_NO_THREADS"],
+    # Optimized in every configuration: each of the account's peers is hashed through 8 MiB of memory, 7x slower at the
+    # -O0 of debug_* (20 ms against 2.9 ms on an M5).
+    copts = ["-DARGON2_NO_THREADS", "-O2"],
     visibility = ["//visibility:public"],
 )

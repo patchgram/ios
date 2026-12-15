@@ -10,3 +10,6 @@ Source: https://github.com/P-H-C/phc-winner-argon2/tree/62358ba2123abd17fccf2a10
 License: CC0 or Apache-2.0 (upstream full license retained in Vendor/argon2/LICENSE).
 Uses portable reference implementation and ARGON2_NO_THREADS. Only the small
 fixed-parameter wrapper is exposed to Swift; no server-controlled resource settings.
+Built with `-O2` in every configuration: at the `-O0` of `debug_*` one hash takes
+20 ms instead of 2.6 (M5). Derived keys are stored per account, see
+`docs/patchgram/public-badge-feed.md`.

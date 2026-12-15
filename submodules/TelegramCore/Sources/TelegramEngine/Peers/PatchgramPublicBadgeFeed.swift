@@ -109,6 +109,10 @@ struct PatchgramPublicBadgeFeed: Decodable {
                   data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") == salt else { return nil }
             return data
         }
+        /// Everything a key depends on besides the peer's id: keys stored under one tag are never used under another.
+        var keyTag: String {
+            return [algorithm, "\(version)", "\(memoryKiB)", "\(iterations)", "\(parallelism)", "\(outputBytes)", salt, domain].joined(separator: "|")
+        }
         var valid: Bool {
             return algorithm == "argon2id" && version == 19 && memoryKiB == 8192 && iterations == 1 && parallelism == 1 && outputBytes == 32 && domain == "patchgram:badge:v2:prod:" && decodedSalt?.count == 16
         }
@@ -240,6 +244,17 @@ func patchgramPublicBadgeFeedEntryId() -> ItemCacheEntryId {
     return ItemCacheEntryId(collectionId: Namespaces.CachedItemCollection.patchgramVerification, key: key)
 }
 
+/// The account's badge keys (`PatchgramBadgeKeyStore`), beside the feed and the snapshot in its own encrypted Postbox.
+struct PatchgramBadgeKeyCache: Codable {
+    let data: Data
+}
+
+func patchgramBadgeKeyCacheEntryId() -> ItemCacheEntryId {
+    let key = ValueBoxKey(length: 1)
+    key.setUInt8(0, value: 3)
+    return ItemCacheEntryId(collectionId: Namespaces.CachedItemCollection.patchgramVerification, key: key)
+}
+
 private let patchgramBadgeObservationLock = NSLock()
 private var patchgramBadgeObservers: [UUID: (Int64) -> Void] = [:]
 private var patchgramBadgeFeedObservers: [UUID: (Data) -> Void] = [:]
@@ -255,6 +270,7 @@ func _internal_observePatchgramBadgePeer(_ telegramId: Int64) {
 /// is serialized across accounts and never runs on a rendering or Postbox transaction queue.
 public final class PatchgramBadgeFeedSession {
     private static let queue = Queue(name: "PatchgramBadgeFeed")
+    private static let keyMemo = PatchgramBadgeKeyMemo()
     private let account: Account
     private let observerId = UUID()
     private let lifetime = MetaDisposable()
@@ -263,6 +279,15 @@ public final class PatchgramBadgeFeedSession {
     private var feedData: Data?
     private var entries: [String: PatchgramPublicBadgeFeed.Badge] = [:]
     private var hashes: [Int64: String] = [:]
+    // Keys derived by this launch or an earlier one, made with the current feed's derivation. It only spares the
+    // derivation: a peer still goes through the same checks before its key counts.
+    private var keyStore: PatchgramBadgeKeyStore?
+    private var loadedKeyData: Data?
+    private var keyStoreChanged = false
+    private var keyWriteScheduled = false
+    private var didWriteKeys = false
+    private let firstKeyWriteDelay: Double
+    private let keyWriteInterval: Double
     private var matches: [Int64: PatchgramVerification] = [:]
     private var pending: [Int64] = []
     private var pendingSet = Set<Int64>()
@@ -283,17 +308,24 @@ public final class PatchgramBadgeFeedSession {
     private var observations = Set<Int64>()
     private var observationScheduled = false
 
-    public init(engine: TelegramEngine) {
+    public convenience init(engine: TelegramEngine) {
+        self.init(engine: engine, firstKeyWriteDelay: 10.0, keyWriteInterval: 60.0)
+    }
+
+    init(engine: TelegramEngine, firstKeyWriteDelay: Double, keyWriteInterval: Double) {
         self.account = engine.account
+        self.firstKeyWriteDelay = firstKeyWriteDelay
+        self.keyWriteInterval = keyWriteInterval
         if !self.account.testingEnvironment {
             patchgramBadgeObservationLock.lock()
             patchgramBadgeObservers[self.observerId] = { [weak self] id in self?.observe(id) }
             patchgramBadgeFeedObservers[self.observerId] = { [weak self] data in self?.receive(data: data) }
             patchgramBadgeObservationLock.unlock()
         }
-        self.lifetime.set((self.account.postbox.transaction { transaction -> (Data?, [PatchgramVerification], [Int64]) in
+        self.lifetime.set((self.account.postbox.transaction { transaction -> (Data?, Data?, [PatchgramVerification], [Int64]) in
             let snapshot = patchgramVerificationSnapshot(transaction: transaction)
             let data = transaction.retrieveItemCacheEntry(id: patchgramPublicBadgeFeedEntryId())?.get(PatchgramPublicBadgeFeedCache.self)?.data
+            let keyData = transaction.retrieveItemCacheEntry(id: patchgramBadgeKeyCacheEntryId())?.get(PatchgramBadgeKeyCache.self)?.data
             var peers = transaction.getContactPeerIds()
             peers.formUnion(transaction.chatListGetAllPeerIds())
             peers.insert(engine.account.peerId)
@@ -302,8 +334,8 @@ public final class PatchgramBadgeFeedSession {
                 guard let peerId = PatchgramVerification.peerId(forBotApiId: badge.telegramId) else { return false }
                 return transaction.getPeer(peerId) != nil
             }
-            return (data, localBadges, ids)
-        } |> deliverOn(Self.queue)).start(next: { [weak self] data, badges, ids in
+            return (data, keyData, localBadges, ids)
+        } |> deliverOn(Self.queue)).start(next: { [weak self] data, keyData, badges, ids in
             guard let self else { return }
             self.loaded = true
             if self.account.testingEnvironment {
@@ -313,9 +345,11 @@ public final class PatchgramBadgeFeedSession {
                 return
             }
             self.migrating = data == nil
+            self.loadedKeyData = keyData
             if let data, let feed = PatchgramPublicBadgeFeed.decode(data) {
                 self.feed = feed
                 self.feedData = data
+                self.prepareKeyStore(for: feed.keyDerivation)
                 self.entries = Dictionary(uniqueKeysWithValues: feed.badges.map { ($0.key, $0) })
                 // The opaque feed and matched snapshot are persisted in one transaction.
                 // Retain these matches while rebuilding the in-memory hash memo after launch.
@@ -361,6 +395,14 @@ public final class PatchgramBadgeFeedSession {
             let ids = Array(Set(self.matches.keys).union(self.hashes.keys).union(self.checked))
             self.hashes.removeAll()
             self.checked.removeAll()
+            // A reset derives everything again, so a wrong stored key cannot outlive it.
+            Self.keyMemo.remove(ids: ids)
+            if let keyStore = self.keyStore {
+                Self.keyMemo.remove(ids: keyStore.keys.keys)
+                self.keyStore = PatchgramBadgeKeyStore(derivation: keyStore.derivation)
+                self.scheduleKeyWrite()
+            }
+            self.loadedKeyData = nil
             self.feedData = nil
             self.enqueue(ids)
             self.resetCacheOnUpdate = false
@@ -424,6 +466,7 @@ public final class PatchgramBadgeFeedSession {
         }
         let previousIds = Array(Set(self.matches.keys).union(self.hashes.keys).union(self.checked))
         if self.feed?.keyDerivation != feed.keyDerivation { self.hashes.removeAll() }
+        self.prepareKeyStore(for: feed.keyDerivation)
         self.feed = feed
         self.feedData = data
         self.generation += 1
@@ -470,7 +513,7 @@ public final class PatchgramBadgeFeedSession {
             guard generation == self.generation else { self.enqueue(batch); self.process(); return }
             var changed = false
             for id in known {
-                guard let key = self.hashes[id] ?? feed.key(telegramId: id) else { continue }
+                guard let key = self.hashes[id] ?? self.derivedKey(id, feed) else { continue }
                 // Keep memory bounded; evicted hash results can be recomputed on observation.
                 if self.hashes.count < 100_000 { self.hashes[id] = key }
                 if self.checked.count < 100_000 { self.checked.insert(id) }
@@ -481,6 +524,50 @@ public final class PatchgramBadgeFeedSession {
             // Yield between batches so feed revocations/rotation can supersede queued work.
             Self.queue.async { [weak self] in self?.process() }
         }))
+    }
+
+    /// Keys made with other parameters are dropped here, in memory at once and on disk by the next write.
+    private func prepareKeyStore(for derivation: PatchgramPublicBadgeFeed.Derivation) {
+        let tag = derivation.keyTag
+        guard self.keyStore?.derivation != tag else { return }
+        self.keyStore = self.loadedKeyData.flatMap { PatchgramBadgeKeyStore(data: $0, derivation: tag) } ?? PatchgramBadgeKeyStore(derivation: tag)
+        self.loadedKeyData = nil
+    }
+
+    private func derivedKey(_ id: Int64, _ feed: PatchgramPublicBadgeFeed) -> String? {
+        guard let derivation = self.keyStore?.derivation else { return feed.key(telegramId: id) }
+        if let key = self.keyStore?.keys[id] {
+            Self.keyMemo.insert(key, id: id, derivation: derivation)
+            return key.hex
+        }
+        let key: PatchgramBadgeKey
+        if let shared = Self.keyMemo.key(id: id, derivation: derivation) {
+            key = shared
+        } else {
+            guard let derived = feed.key(telegramId: id).flatMap(PatchgramBadgeKey.init(hex:)) else { return nil }
+            key = derived
+            Self.keyMemo.insert(key, id: id, derivation: derivation)
+        }
+        if self.keyStore?.insert(key, id: id) == true { self.scheduleKeyWrite() }
+        return key.hex
+    }
+
+    /// One write for everything derived since the last: the whole store is one value.
+    private func scheduleKeyWrite() {
+        self.keyStoreChanged = true
+        guard !self.keyWriteScheduled else { return }
+        self.keyWriteScheduled = true
+        Self.queue.after(self.didWriteKeys ? self.keyWriteInterval : self.firstKeyWriteDelay) { [weak self] in
+            guard let self else { return }
+            self.keyWriteScheduled = false
+            guard self.keyStoreChanged, let keyStore = self.keyStore else { return }
+            self.keyStoreChanged = false
+            self.didWriteKeys = true
+            guard let entry = CodableEntry(PatchgramBadgeKeyCache(data: keyStore.encoded())) else { return }
+            let _ = self.account.postbox.transaction { transaction -> Void in
+                transaction.putItemCacheEntry(id: patchgramBadgeKeyCacheEntryId(), entry: entry)
+            }.start()
+        }
     }
 
     private func persist() {
