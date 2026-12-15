@@ -372,6 +372,10 @@ after it (emoji status or Premium star). A name too long for the row is not trun
 the badge keeping its place after the longest name that fits; a right-to-left one keeps its start next to the badge and
 fades out on the left. A name that fits has no fade.
 
+`//submodules/TelegramUI/Components/DCTAnimationCacheImpl:DCTAnimationCacheImplTests` pins the animation cache's reused
+decode buffers: a frame already returned (RGBA or YUVA planes) never changes, and every pass, jump and repeat decodes the
+same bytes, over keyframes, delta frames and several sizes.
+
 `//submodules/TelegramUI/Components/DCTMultiAnimationRendererImpl:DCTMultiAnimationRendererImplTests` covers
 `itemFrameAdvance`, how the emoji and sticker keyboard's renderer moves an animation on per tick of its fixed 60 Hz (30
 Hz in Low Power Mode or on two cores) timer: it plays at the item's own frame rate, also when a frame's end falls

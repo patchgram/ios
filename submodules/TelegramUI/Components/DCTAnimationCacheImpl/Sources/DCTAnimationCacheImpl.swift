@@ -556,9 +556,12 @@ private final class AnimationCacheItemAccessor {
     
     private var currentFrame: CurrentFrame?
     
-    private var currentYUVASurface: ImageYUVA420?
+    // The surface the next frame is decoded into. Only a surface nothing outside this object has seen is kept here: an
+    // RGBA frame is a copy made from it, but a YUVA frame hands its planes out, and then it is given up.
+    private var reusableYUVASurface: ImageYUVA420?
     private var currentCoefficients: DctCoefficientsYUVA420?
     private let currentDctData: DctData
+    // Never leaves loadNextFrame, and every frame overwrites all of it or fails before anything reads it.
     private var sharedDctCoefficients: DctCoefficientsYUVA420?
     private var deltaCoefficients: DctCoefficientsYUVA420?
     
@@ -614,7 +617,7 @@ private final class AnimationCacheItemAccessor {
             let frameType = Int(try compressedDataReader.readUInt32())
             
             let dctCoefficients: DctCoefficientsYUVA420
-            if let sharedDctCoefficients = self.sharedDctCoefficients, sharedDctCoefficients.yPlane.width == self.width, sharedDctCoefficients.yPlane.height == self.height, !"".isEmpty {
+            if let sharedDctCoefficients = self.sharedDctCoefficients, sharedDctCoefficients.yPlane.width == self.width, sharedDctCoefficients.yPlane.height == self.height {
                 dctCoefficients = sharedDctCoefficients
             } else {
                 dctCoefficients = DctCoefficientsYUVA420(width: self.width, height: self.height)
@@ -657,10 +660,15 @@ private final class AnimationCacheItemAccessor {
             }
             
             let yuvaSurface: ImageYUVA420
-            if let currentYUVASurface = self.currentYUVASurface {
-                yuvaSurface = currentYUVASurface
+            if let reusableYUVASurface = self.reusableYUVASurface {
+                yuvaSurface = reusableYUVASurface
             } else {
                 yuvaSurface = ImageYUVA420(width: dctCoefficients.yPlane.width, height: dctCoefficients.yPlane.height, rowAlignment: nil)
+                // The transform writes whole 8x8 blocks of every plane, so it covers sizes the writer makes (multiples of
+                // 16). A surface of any other size would keep pixels of the previous frame at its edges.
+                if self.width % 16 == 0 && self.height % 16 == 0 {
+                    self.reusableYUVASurface = yuvaSurface
+                }
             }
             
             let currentCoefficients: DctCoefficientsYUVA420
@@ -748,6 +756,7 @@ private final class AnimationCacheItemAccessor {
                 didLoop: didLoop
             )
         case .yuva:
+            self.reusableYUVASurface = nil
             return AnimationCacheItem.AdvanceResult(
                 frame: AnimationCacheItemFrame(
                     format: .yuva(

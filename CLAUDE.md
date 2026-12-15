@@ -163,6 +163,7 @@ in a test process: [`docs/app-unit-tests.md`](docs/app-unit-tests.md)): `//submo
 `//submodules/TelegramUI/Components/MediaGrid:MediaGridAccessibilityTests`,
 `//submodules/SparseItemGrid:SparseItemGridTests`,
 `//submodules/TelegramUI/Components/DCTMultiAnimationRendererImpl:DCTMultiAnimationRendererImplTests`,
+`//submodules/TelegramUI/Components/DCTAnimationCacheImpl:DCTAnimationCacheImplTests`,
 `//submodules/TelegramPresentationData:TelegramPresentationDataTests`,
 `//submodules/TranslateUI:TranslateUITests`,
 `//submodules/TelegramUI/Components/TextProcessingScreen:TextProcessingScreenTests`,
