@@ -41,6 +41,7 @@ swift_library(
     ]),
     deps = [
         ":TelegramPresentationData",
+        "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/TelegramUIPreferences:TelegramUIPreferences",
         "//submodules/TelegramCore:TelegramCore",
         "//submodules/Display:Display",

@@ -469,6 +469,9 @@ so the picker-on-screen case has no test.
 `MediaChromeLayout`, where the article editor's glass media buttons go: a tile's "…" keeps clear of the
 container's "+" and layout toggle (#28), checked over the real album layouts (`MosaicCellFrames`).
 
+`AutomaticThemeSwitchTests` in the target below pins that only the time and brightness auto-night triggers poll: "System"
+answers once, and a style change makes a new signal.
+
 `//submodules/TelegramPresentationData:TelegramPresentationDataTests` covers the theme settings' storage and the
 bubble-free mode's themes. With bubbles on, the stored bytes are master's (captured before the bubble-free fields
 existed). No builtin raw value an older build does not know reaches `"t"` or `"theme_v2"`, which older builds and both

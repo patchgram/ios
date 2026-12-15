@@ -552,11 +552,15 @@ private func automaticThemeShouldSwitchNow(_ parameters: AutomaticThemeSwitchPar
     }
 }
 
-private func automaticThemeShouldSwitch(_ settings: AutomaticThemeSwitchSetting, systemUserInterfaceStyle: WindowUserInterfaceStyle) -> Signal<Bool, NoError> {
+func automaticThemeShouldSwitch(_ settings: AutomaticThemeSwitchSetting, systemUserInterfaceStyle: WindowUserInterfaceStyle) -> Signal<Bool, NoError> {
     if settings.force {
         return .single(true)
     } else if case .explicitNone = settings.trigger {
         return .single(false)
+    } else if case .system = settings.trigger {
+        // The style is a constant here: updatedPresentationData makes a new signal when the system changes it. Only the
+        // time of day and the brightness below change without telling anyone, and have to be polled.
+        return .single(systemUserInterfaceStyle == .dark)
     } else {
         return Signal { subscriber in
             let parameters = AutomaticThemeSwitchParameters(settings: settings)
