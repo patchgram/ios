@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix="patchgram-suggested-reactions-") as d:
         "Tests/PatchgramSuggestedReactions/main.swift",
     ]
     subprocess.run(["swiftc", "-I", d, "-L", d, "-lSwiftSignalKit", *[str(root / s) for s in sources], str(helper), "-o", str(build / "test")], check=True)
-    subprocess.run([str(build / "test")], check=True)
+    subprocess.run([str(build / "test"), str(root)], check=True)
 
 # Message reactions may update Telegram's recent history, but may not author Patchgram settings.
 shared = (root / "submodules/TelegramUI/Sources/SharedAccountContext.swift").read_text()

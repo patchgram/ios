@@ -22,8 +22,8 @@ func barItem(_ value: MessageReaction.Reaction) -> ReactionItem {
 let barAvailable = AvailableReactions(reactions: available.map { value in
     AvailableReactions.Item(value: value, isEnabled: true, appearAnimation: animation, selectAnimation: animation, centerAnimation: animation, aroundAnimation: animation, activateAnimation: nil, effectAnimation: nil)
 })
-func reorderedBar(_ values: [MessageReaction.Reaction], allowed: AllowedReactions) -> [MessageReaction.Reaction] {
-    patchgramApplySuggestedReactions(to: values.map(barItem), availableReactions: barAvailable, allowedReactions: allowed, suggestedFiles: [42: TelegramMediaFile(id: 42)], topReactions: []).map { $0.reaction.rawValue }
+func reorderedBar(_ values: [MessageReaction.Reaction], allowed: AllowedReactions, files: [Int64: TelegramMediaFile] = [42: TelegramMediaFile(id: 42)]) -> [MessageReaction.Reaction] {
+    patchgramApplySuggestedReactions(to: values.map(barItem), availableReactions: barAvailable, allowedReactions: allowed, suggestedFiles: files, topReactions: []).map { $0.reaction.rawValue }
 }
 PatchgramRuntime.suggestReactions = ["b", "a"]
 assert(reorderedBar([.stars, .builtin("a"), .builtin("b")], allowed: .set([.builtin("a"), .builtin("b")])) == [.stars, .builtin("b"), .builtin("a")])
@@ -45,3 +45,13 @@ assert(reorderedBar([.builtin("c"), .builtin("a")], allowed: .set([.builtin("a")
 assert(reorderedBar([.builtin("c"), .builtin("b"), .builtin("a")], allowed: .set([.builtin("a"), .builtin("c")])) == [.builtin("a"), .builtin("c")])
 assert(PatchgramRuntime.suggestReactions == configured, "filtering a restricted chat must not change preferences")
 print("PASS: configured order survives selection; restricted chats offer allowed favorites followed by the remaining allowed reactions")
+
+// A custom emoji is drawn from its file. Without one the bar leaves it out, and the reaction it replaced moves back into
+// its place, which looks like the old choice; hence the picker and the account store the file ahead of the menu.
+PatchgramRuntime.suggestReactions = ["a", "custom:42"]
+assert(reorderedBar([.builtin("a"), .builtin("b")], allowed: .all) == [.builtin("a"), .custom(42), .builtin("b")])
+assert(reorderedBar([.builtin("a"), .builtin("b")], allowed: .all, files: [:]) == [.builtin("a"), .builtin("b")])
+let picker = try! String(contentsOfFile: CommandLine.arguments[1] + "/submodules/TelegramUI/Components/EmojiStatusSelectionComponent/Sources/EmojiStatusSelectionComponent.swift", encoding: .utf8)
+let chosen = picker.components(separatedBy: "case let .patchgramReactionSelection(completion):")[1].components(separatedBy: "completion(selectedReaction)")[0]
+assert(chosen.contains("patchgramStoreChosenEmoji(file:"), "the picker must store the file of the emoji it hands back")
+print("PASS: a chosen custom emoji needs its file, and the picker stores it")

@@ -29,6 +29,7 @@ import AppBundle
 import DirectMediaImageCache
 import PatchgramDesignCore
 import PatchgramChatFeatures
+import PatchgramPreferences
 import WalletContext
 import WalletConnectScreen
 import AlertUI
@@ -207,6 +208,7 @@ public final class AccountContextImpl: AccountContext {
     private var patchgramNotificationSoundsSync: PatchgramNotificationSoundsSync?
     private var patchgramSoundpadSync: PatchgramSoundpadSync?
     private var patchgramRedoModelsSync: PatchgramRedoModelsSync?
+    private var patchgramSuggestedReactionFilesDisposable: Disposable?
     
     public let cachedGroupCallContexts: AccountGroupCallContextCache
     
@@ -703,6 +705,23 @@ public final class AccountContextImpl: AccountContext {
             self.patchgramNotificationSoundsSync = PatchgramNotificationSoundsSync(engine: self.engine)
             self.patchgramSoundpadSync = PatchgramSoundpadSync(engine: self.engine)
             self.patchgramRedoModelsSync = PatchgramRedoModelsSync(accountId: account.peerId.id._internalGetInt64Value())
+            // "Suggest Reaction" is shared by all accounts and travels in settings profiles as emoji ids: each account
+            // gets the files it does not have yet before a message menu needs them. Stored ones ask the server nothing.
+            let stickers = self.engine.stickers
+            self.patchgramSuggestedReactionFilesDisposable = (patchgramSettingsSignal(accountManager: sharedContext.accountManager)
+            |> map { settings -> [Int64] in
+                return settings.suggestReactions.compactMap { value -> Int64? in
+                    guard case let .custom(fileId) = PatchgramRuntime.parseSuggestedReaction(value) else {
+                        return nil
+                    }
+                    return fileId
+                }
+            }
+            |> distinctUntilChanged
+            |> mapToSignal { fileIds -> Signal<Never, NoError> in
+                return stickers.resolveInlineStickers(fileIds: fileIds)
+                |> ignoreValues
+            }).start()
         }
         self.twoStepAuthData.set(
             .single(nil)
@@ -781,6 +800,7 @@ public final class AccountContextImpl: AccountContext {
         self.patchgramNotificationSoundsSync = nil
         self.patchgramSoundpadSync = nil
         self.patchgramRedoModelsSync = nil
+        self.patchgramSuggestedReactionFilesDisposable?.dispose()
         self.animatedEmojiStickersDisposable?.dispose()
         self.premiumGiftStickersDisposable?.dispose()
         self.tonGiftStickersDisposable?.dispose()

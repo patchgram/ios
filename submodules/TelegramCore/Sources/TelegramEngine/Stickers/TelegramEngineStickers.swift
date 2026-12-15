@@ -313,6 +313,16 @@ public extension TelegramEngine {
             return _internal_resolveInlineStickersLocal(postbox: self.account.postbox, fileIds: fileIds)
         }
         
+        /// Keeps the file of a custom emoji the user chose for a setting that stores only its id, so that
+        /// `resolveInlineStickersLocal` finds it from now on. The picker shows emoji from their packs, which that lookup
+        /// does not read.
+        public func patchgramStoreChosenEmoji(file: TelegramMediaFile) -> Signal<Never, NoError> {
+            return self.account.postbox.transaction { transaction -> Void in
+                transaction.storeMediaIfNotPresent(media: file)
+            }
+            |> ignoreValues
+        }
+        
         public func searchEmoji(query: String?, emoticon: [String], inputLanguageCode: String = "") -> Signal<(items: [TelegramMediaFile], isFinalResult: Bool), NoError> {
             return _internal_searchEmoji(account: self.account, query: query, emoticon: emoticon, inputLanguageCode: inputLanguageCode)
             |> map { items, isFinalResult -> (items: [TelegramMediaFile], isFinalResult: Bool) in

@@ -1492,6 +1492,9 @@ public final class EmojiStatusSelectionController: ViewController {
                         }
                         if selectedReaction == nil {
                             selectedReaction = .custom(itemFile.fileId.id)
+                            // Only the id is stored with the setting; without its file the menu could not show the
+                            // emoji until the server sent it.
+                            let _ = self.context.engine.stickers.patchgramStoreChosenEmoji(file: itemFile._parse()).start()
                         }
                     }
                     completion(selectedReaction)
