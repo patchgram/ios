@@ -32,6 +32,10 @@ public func delay<T, E>(_ timeout: Double, queue: Queue) -> (_ signal: Signal<T,
     }
 }
 
+/// Starts the signal `timeout` seconds from now by the wall clock, so the time the device sleeps or the app is suspended
+/// counts. It never wakes up in between: a timeout longer than 1.1 × `granularity` is one timer that may fire up to
+/// `granularity` seconds late (the system groups it with other wakeups), a shorter one is exact. Pass a small
+/// `granularity` for a deadline somebody watches.
 public func suspendAwareDelay<T, E>(_ timeout: Double, granularity: Double = 4.0, queue: Queue) -> (_ signal: Signal<T, E>) -> Signal<T, E> {
     return { signal in
         return Signal<T, E> { subscriber in

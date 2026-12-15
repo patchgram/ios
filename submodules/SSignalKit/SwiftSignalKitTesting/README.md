@@ -78,11 +78,16 @@ configurations). v2 mirrors legacy's code shape, so `ReleaseOrderTests` and the 
 | A `weak` reference to the disposable returned by `start()` | dies when the caller releases it | lives while the source still holds the subscriber (it is the subscriber's state). Not observable without a weak reference |
 | `DisposableDict.set(nil, forKey:)` | disposes the previous entry but keeps it, so later `set(nil)`/`dispose()` dispose it again and it stays retained | removes the entry |
 | `DisposableSet.removeLast()` on an empty set | crash | no-op |
-| `suspendAwareDelay` longer than 1.1 × granularity | wakes every `granularity` seconds to compare the wall clock, then arms an exact final timer | one wall-clock (`DispatchWallTime`) deadline with `granularity` as leeway: it still fires after system sleep, without the periodic wakeups. `Stress/IdleWakeupTests` measures it: 50 pending hour-long delays add about 10 wakeups/s on legacy and none on v2 |
 | `Multicast.get` | never disposes the upstream subscription | disposes it when its last subscriber leaves |
 | `feedbackLoop` | retain cycle: every subscription leaks its subscriber and loop state | cycle broken on dispose and termination |
 | `runOn(Queue)` cancellation flag | unsynchronized `var` shared across threads (TSan race) | lock-protected flag |
 | `ThreadPool` threads | all `threadCount` threads start in `init` and never exit; every task broadcasts to all of them | threads start on demand up to `threadCount` and exit after 10 s without work; a task wakes one idle thread. `isCurrentThreadInPool()` reads a per-thread marker. `V2Tests/ThreadPoolLifecycleTests` covers it: the app's six pools kept 19 idle threads, now none once idle; a serial `ThreadPoolQueue` on a 5-thread pool takes 5x less CPU |
+
+`suspendAwareDelay` is the same in both since 2026-12-15: legacy took v2's body, one wall-clock (`DispatchWallTime`)
+deadline with `granularity` as leeway, in place of a wakeup every `granularity` seconds. `Stress/IdleWakeupTests` and
+`Stress/SuspendAwareDelayTests` hold both to it. A delay above 1.1 × `granularity` may now fire up to `granularity`
+late (almost 4 s measured on an idle Mac with the default 4 s), so a deadline somebody watches passes a small one:
+a message's self-destruct timer 0.1, the slow mode countdown 0.05.
 
 `Timer.start()` called twice cancels the previous dispatch source explicitly; legacy relies on the source being
 deallocated when it is replaced. No observable difference.

@@ -50,9 +50,7 @@ final class IdleWakeupTests: XCTestCase {
         }
         print("IdleWakeupTests: \(wakeups) process wakeups in 1 s with 200 pending suspendAwareDelay(3600, granularity: 0.01)")
         XCTAssertEqual(fired.with { $0 }, 0)
-        #if !SSK_LEGACY
         XCTAssertLessThan(wakeups, 30)
-        #endif
     }
 
     func testLongSuspendAwareDelayStillFiresAfterItsTimeout() {

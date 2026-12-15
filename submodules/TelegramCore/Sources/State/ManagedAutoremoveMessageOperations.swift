@@ -77,7 +77,8 @@ func managedAutoremoveMessageOperations(network: Network, postbox: Postbox, isRe
                 let delay = max(0.0, Double(entry.timestamp) - timestamp)
                 Logger.shared.log("Autoremove", "Scheduling autoremove for \(entry.messageId) at \(entry.timestamp) (in \(delay) seconds)")
                 let signal = Signal<Void, NoError>.complete()
-                |> suspendAwareDelay(delay, queue: Queue.concurrentDefaultQueue())
+                // The message counts down to this moment on screen; the default granularity may be seconds late.
+                |> suspendAwareDelay(delay, granularity: 0.1, queue: Queue.concurrentDefaultQueue())
                 |> then(postbox.transaction { transaction -> Void in
                     Logger.shared.log("Autoremove", "Performing autoremove for \(entry.messageId), isRemove: \(isRemove)")
 
