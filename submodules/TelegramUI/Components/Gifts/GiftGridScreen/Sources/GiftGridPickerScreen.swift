@@ -14,8 +14,7 @@ import PatchgramLegacyUI
 //
 // Deliberately its own screen rather than the store: the store exists to buy something now, with
 // premium options, filters and resale beside the gifts. Here the only question is which gift goes in
-// this square, so it offers the ordinary gifts and — when the setting is on — the hidden ones, and
-// nothing else.
+// this square, so it offers the ordinary gifts and nothing else.
 private final class PatchgramGiftPickerReferenceSource: ContextReferenceContentSource {
     private let sourceView: UIView
 
@@ -315,48 +314,12 @@ public final class PatchgramGiftPickerController: ViewController {
     }
 }
 
-/// The gifts a square may be filled with: what the store sells, plus the hidden ones when the
-/// setting asks for them. Auctions and unique gifts are left out — a grid sends plain gifts, and
-/// those two are each a purchase with its own flow.
+/// The gifts a square may be filled with: what the store sells. Auctions and unique gifts are left
+/// out — a grid sends plain gifts, and those two are each a purchase with its own flow.
 public func patchgramGiftGridAvailableGifts(context: AccountContext) -> Signal<[StarGift.Gift], NoError> {
-    let hiddenGiftsSignal: Signal<[StarGift.Gift], NoError>
-    if PatchgramRuntime.showHiddenGifts {
-        hiddenGiftsSignal = PatchgramHiddenGiftsConfiguration.gifts
-        |> mapToSignal { hiddenItems -> Signal<[StarGift.Gift], NoError> in
-            if hiddenItems.isEmpty {
-                return .single([])
-            } else {
-                let emojiIds = Array(Set(hiddenItems.map { $0.emojiId }))
-                // No empty first emission here, unlike the store's version of this: the caller takes the
-                // first list it is given, and an empty placeholder would win that race every time and
-                // leave the hidden gifts out. A timeout keeps a slow resolve from holding the list back.
-                return (
-                    context.engine.stickers.resolveInlineStickers(fileIds: emojiIds)
-                    |> map { filesById -> [StarGift.Gift] in
-                        var result: [StarGift.Gift] = []
-                        for item in hiddenItems {
-                            guard let file = filesById[item.emojiId] else {
-                                continue
-                            }
-                            result.append(StarGift.Gift(id: item.giftId, title: nil, file: file, price: item.price, convertStars: 0, availability: nil, soldOut: nil, flags: StarGift.Gift.Flags(rawValue: 0), upgradeStars: nil, releasedBy: nil, perUserLimit: nil, lockedUntilDate: nil, auctionSlug: nil, auctionGiftsPerRound: nil, auctionStartDate: nil, upgradeVariantsCount: nil, background: nil))
-                        }
-                        return result
-                    }
-                )
-                |> timeout(4.0, queue: Queue.concurrentDefaultQueue(), alternate: .single([]))
-            }
-        }
-    } else {
-        hiddenGiftsSignal = .single([])
-    }
-
-    return combineLatest(
-        context.engine.payments.cachedStarGifts(),
-        hiddenGiftsSignal
-    )
-    |> map { starGifts, hiddenGifts -> [StarGift.Gift] in
+    return context.engine.payments.cachedStarGifts()
+    |> map { starGifts -> [StarGift.Gift] in
         var result: [StarGift.Gift] = []
-        var existingIds = Set<Int64>()
         for gift in starGifts ?? [] {
             if case let .generic(genericGift) = gift, !genericGift.flags.contains(.isAuction) {
                 // A limited gift with nothing left cannot be bought, and the resale market is a
@@ -368,11 +331,7 @@ public func patchgramGiftGridAvailableGifts(context: AccountContext) -> Signal<[
                     continue
                 }
                 result.append(genericGift)
-                existingIds.insert(genericGift.id)
             }
-        }
-        for gift in hiddenGifts where !existingIds.contains(gift.id) {
-            result.append(gift)
         }
         return result
     }

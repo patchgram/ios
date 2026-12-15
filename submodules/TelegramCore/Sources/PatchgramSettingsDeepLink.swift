@@ -104,7 +104,6 @@ public struct PatchgramSettingsDeepLink: Equatable {
         "messages/protected-content": .init(page: "messages", entry: "protectedContent", requiresPremium: false),
         "gifts/multiple-gift-sending": .init(page: "gifts", entry: "multiGiftSending", requiresPremium: false),
         "gifts/choose-users": .init(page: "gifts", entry: "chooseGiftRecipients", requiresPremium: false),
-        "gifts/show-hidden-gifts": .init(page: "gifts", entry: "showHiddenGifts", requiresPremium: false),
         "gifts/disable-custom-gifts": .init(page: "gifts", entry: "disableCustomGifts", requiresPremium: false),
         "gifts/show-id-gifts": .init(page: "gifts", entry: "showGiftIds", requiresPremium: false),
         "gifts/embed": .init(page: "gifts", entry: "giftEmbed", requiresPremium: false),

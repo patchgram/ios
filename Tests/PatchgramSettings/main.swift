@@ -557,3 +557,36 @@ for enabled in [false, true] {
 }
 precondition(PatchgramProfileFieldIcons.name(for: "openVideoFilesInGallery") == "system:play.rectangle")
 print("PASS: video files in gallery defaults, equality, Postbox persistence and shared profiles")
+
+// "Show hidden gifts" was removed. Settings stored, and profiles saved or shared, by a build that still had it must
+// load with the key ignored and every other value kept.
+for hiddenGifts in [false, true] {
+    // Stored settings: a current record with the retired key put back, as JSON and as a Postbox record.
+    var changed = PatchgramSettings.defaultSettings
+    changed.giftGridMode = true
+    changed.multiGiftSending = true
+    var stored = try JSONSerialization.jsonObject(with: encoder.encode(changed)) as! [String: Any]
+    precondition(stored["showHiddenGifts"] == nil, "The retired key must not be written")
+    stored["showHiddenGifts"] = hiddenGifts
+    let fromJSON = try decoder.decode(PatchgramSettings.self, from: JSONSerialization.data(withJSONObject: stored))
+    precondition(fromJSON == changed, "Stored settings with the retired key must decode to the same settings")
+
+    let older = PostboxEncoder()
+    older.encodeBool(true, forKey: "giftGridMode")
+    older.encodeBool(hiddenGifts, forKey: "showHiddenGifts")
+    older.encodeBool(true, forKey: "multiGiftSending")
+    let fromPostbox = try AdaptedPostboxDecoder().decode(PatchgramSettings.self, from: older.makeData())
+    precondition(fromPostbox.giftGridMode && fromPostbox.multiGiftSending, "The keys around the retired one must survive")
+
+    // Profiles: what an older build exports carries the key among its switches.
+    let profile = try decoder.decode(PatchgramProfilePayload.self, from: JSONSerialization.data(withJSONObject: [
+        "version": 1, "bools": ["giftGridMode": true, "showHiddenGifts": hiddenGifts, "multiGiftSending": true]
+    ]))
+    let imported = profile.sanitizedForImport()
+    precondition(imported.bools["showHiddenGifts"] == nil && imported.bools["giftGridMode"] == true)
+    precondition(imported.applied(to: .defaultSettings) == changed, "The rest of an older profile must apply")
+    precondition(profile.applied(to: .defaultSettings) == changed, "A saved older profile must apply too")
+}
+precondition(PatchgramProfilePayload.capture(from: .defaultSettings).value(forKey: "showHiddenGifts") == nil)
+precondition(PatchgramProfileFieldIcons.name(for: "giftGridMode") == "PatchgramHiddenGift", "Grid sending keeps its icon")
+print("PASS: stored settings and profiles that still carry the retired hidden-gifts key")

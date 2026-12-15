@@ -870,7 +870,6 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             PatchgramRuntime.adminRankColor = settings.adminRankColor.map(Int64.init) ?? -1
             PatchgramRuntime.multiGiftSending = settings.multiGiftSending
             PatchgramRuntime.chooseGiftRecipients = settings.chooseGiftRecipients
-            PatchgramRuntime.showHiddenGifts = settings.showHiddenGifts
             PatchgramRuntime.disableCustomGifts = settings.disableCustomGifts
             PatchgramRuntime.showGiftIds = settings.showGiftIds
             PatchgramRuntime.searchInGifts = settings.searchInGifts

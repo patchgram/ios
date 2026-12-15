@@ -204,7 +204,6 @@ public final class AccountContextImpl: AccountContext {
     
     private var experimentalUISettingsDisposable: Disposable?
     private var patchgramVerificationSync: PatchgramVerificationSync?
-    private var patchgramHiddenGiftsSync: PatchgramHiddenGiftsSync?
     private var patchgramNotificationSoundsSync: PatchgramNotificationSoundsSync?
     private var patchgramSoundpadSync: PatchgramSoundpadSync?
     private var patchgramRedoModelsSync: PatchgramRedoModelsSync?
@@ -701,7 +700,6 @@ public final class AccountContextImpl: AccountContext {
 
         if sharedContext.applicationBindings.isMainApp && !temp {
             self.patchgramVerificationSync = PatchgramVerificationSync(engine: self.engine)
-            self.patchgramHiddenGiftsSync = PatchgramHiddenGiftsSync(engine: self.engine)
             self.patchgramNotificationSoundsSync = PatchgramNotificationSoundsSync(engine: self.engine)
             self.patchgramSoundpadSync = PatchgramSoundpadSync(engine: self.engine)
             self.patchgramRedoModelsSync = PatchgramRedoModelsSync(accountId: account.peerId.id._internalGetInt64Value())
@@ -780,7 +778,6 @@ public final class AccountContextImpl: AccountContext {
         self.countriesConfigurationDisposable?.dispose()
         self.experimentalUISettingsDisposable?.dispose()
         self.patchgramVerificationSync = nil
-        self.patchgramHiddenGiftsSync = nil
         self.patchgramNotificationSoundsSync = nil
         self.patchgramSoundpadSync = nil
         self.patchgramRedoModelsSync = nil

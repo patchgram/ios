@@ -48,6 +48,7 @@ public enum StarGift {
 public enum PatchgramRuntime {
     public enum PremiumFeature { case extended, accounts, calls, export, ads, protectedContent }
     public static func hasPremiumFeature(_ feature: PremiumFeature) -> Bool { true }
+    public static var roundVideoOriginTargetId: String = ""
 }
 """)
     money = (root / "submodules/PatchgramPreferences/Sources/PatchgramMoneyAppearance.swift").read_text()
@@ -59,6 +60,8 @@ public enum PatchgramRuntime {
     sources += [root / path for path in [
         "submodules/TelegramCore/Sources/TelegramEngine/Utils/StringCodingKey.swift",
         "submodules/TelegramCore/Sources/PatchgramVoiceOrigin.swift",
+        "submodules/TelegramCore/Sources/PatchgramRoundVideoOrigin.swift",
+        "submodules/TelegramCore/Sources/PatchgramRoundVideoSpoof.swift",
         "submodules/PatchgramPreferences/Sources/PatchgramProfileAppearance.swift",
         "submodules/PatchgramPreferences/Sources/PatchgramNotificationSound.swift",
         "submodules/PatchgramPreferences/Sources/PatchgramRecentChatsSettings.swift",
@@ -69,9 +72,10 @@ public enum PatchgramRuntime {
     icons = directory / "ProfileFieldIcons.swift"
     icons.write_text((root / "submodules/PatchgramSettingsUI/Sources/PatchgramProfileFieldIcons.swift").read_text().replace("import PatchgramPreferences\n", ""))
     sources.append(icons)
-    shot = directory / "Shot.swift"
-    shot.write_text((root / "submodules/PatchgramPreferences/Sources/PatchgramShotSettings.swift").read_text().replace("import TelegramCore\n", ""))
-    sources.append(shot)
+    for name in ["PatchgramShotSettings", "PatchgramMultipanelSettings", "PatchgramReadActionsSettings"]:
+        part = directory / (name + ".swift")
+        part.write_text((root / "submodules/PatchgramPreferences/Sources" / part.name).read_text().replace("import TelegramCore\n", ""))
+        sources.append(part)
     # Exercise the actual Postbox adapter, whose allKeys getter traps on dictionaries.
     hashDirectory = directory / "MurMurHash32"
     hashDirectory.mkdir()

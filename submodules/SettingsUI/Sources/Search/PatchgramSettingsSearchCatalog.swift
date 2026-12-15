@@ -120,7 +120,6 @@ let patchgramSettingsSearchEntries: [PatchgramSettingsSearchEntry] = [
     PatchgramSettingsSearchEntry(path: "gifts/grid-sending", title: "Grid sending", parents: ["Gifts"], icon: "PatchgramHiddenGift"),
     PatchgramSettingsSearchEntry(path: "gifts/multiple-gift-sending", title: "Multiple gift sending", parents: ["Gifts"], icon: "PatchgramMultiply"),
     PatchgramSettingsSearchEntry(path: "gifts/search-gifts-in-send-profile", title: "Search gifts in send/profile", parents: ["Gifts"], icon: "PatchgramSearch"),
-    PatchgramSettingsSearchEntry(path: "gifts/show-hidden-gifts", title: "Show hidden gifts", parents: ["Gifts"], icon: "PatchgramHiddenGift"),
     PatchgramSettingsSearchEntry(path: "gifts/show-id-gifts", title: "Show ID Gifts", parents: ["Gifts"], icon: "PatchgramGifts"),
     PatchgramSettingsSearchEntry(path: "gifts/skip-upgrade-rolling", title: "Skip upgrade rolling", parents: ["Gifts"], icon: "PatchgramClock"),
     PatchgramSettingsSearchEntry(path: "gifts/2fa", title: "Require 2FA for gift actions", parents: ["Gifts"], icon: "PatchgramShield"),

@@ -152,7 +152,6 @@ final class GiftOptionsScreenComponent: Component {
         case resale
         case stars(Int64)
         case transfer
-        case hidden
 
         init(rawValue: Int64) {
             switch rawValue {
@@ -166,8 +165,6 @@ final class GiftOptionsScreenComponent: Component {
                 self = .transfer
             case -4:
                 self = .resale
-            case -5:
-                self = .hidden
             default:
                 self = .stars(rawValue)
             }
@@ -185,8 +182,6 @@ final class GiftOptionsScreenComponent: Component {
                 return -3
             case .resale:
                 return -4
-            case .hidden:
-                return -5
             case let .stars(stars):
                 return stars
             }
@@ -240,30 +235,7 @@ final class GiftOptionsScreenComponent: Component {
             get {
                 if let (currentGifts, currentFilter, currentVersion) = self._effectiveStarGifts, currentFilter == self.starsFilter && currentFilter != .transfer && currentVersion == self.state?.starGiftsVersion {
                     return currentGifts
-                } else if let state = self.state, let serverStarGifts = state.starGifts {
-                    var allGifts = serverStarGifts
-                    // Patchgram: add the backend's hidden gifts (deduped against what Telegram
-                    // still serves). They are kept out of every other filter below, so they only
-                    // ever appear under the "Hidden" tab.
-                    var patchgramHiddenIds = Set<Int64>()
-                    if !state.patchgramHiddenStarGifts.isEmpty {
-                        var existingGiftIds = Set<Int64>()
-                        for gift in allGifts {
-                            if case let .generic(genericGift) = gift {
-                                existingGiftIds.insert(genericGift.id)
-                            }
-                        }
-                        for hiddenGift in state.patchgramHiddenStarGifts {
-                            if case let .generic(genericGift) = hiddenGift {
-                                if !existingGiftIds.contains(genericGift.id) {
-                                    // A gift that Telegram currently serves is active, even if
-                                    // the Patchgram backend still has its old hidden entry.
-                                    patchgramHiddenIds.insert(genericGift.id)
-                                    allGifts.append(hiddenGift)
-                                }
-                            }
-                        }
-                    }
+                } else if let state = self.state, let allGifts = state.starGifts {
                     if case .transfer = self.starsFilter {
                         let filteredGifts: [StarGift] = self.state?.transferStarGifts?.map { gift in
                             return gift.gift
@@ -291,15 +263,6 @@ final class GiftOptionsScreenComponent: Component {
                             sortedGifts = updatedGifts
                         }
                         let filteredGifts: [StarGift] = sortedGifts.filter {
-                            // Patchgram: a hidden gift belongs to the "Hidden" tab and nowhere
-                            // else — not the end of "All", and not the price/in-stock tabs, whose
-                            // predicates it would otherwise satisfy.
-                            if case let .generic(gift) = $0, patchgramHiddenIds.contains(gift.id) {
-                                if case .hidden = self.starsFilter {
-                                    return true
-                                }
-                                return false
-                            }
                             switch self.starsFilter {
                             case .all:
                                 return true
@@ -327,9 +290,6 @@ final class GiftOptionsScreenComponent: Component {
                                         return true
                                     }
                                 }
-                            case .hidden:
-                                // Only hidden gifts, and those returned above.
-                                break
                             case .transfer:
                                 break
                             }
@@ -473,27 +433,6 @@ final class GiftOptionsScreenComponent: Component {
             }.map { $0.gift }
         }
         
-        // Patchgram: whether the "Hidden" tab has anything to show. A hidden entry whose
-        // gift Telegram serves again is deduped away in effectiveStarGifts, so counting
-        // the raw list here would leave an empty tab on screen.
-        private var patchgramHasHiddenGifts: Bool {
-            guard let state = self.state, !state.patchgramHiddenStarGifts.isEmpty else {
-                return false
-            }
-            var serverGiftIds = Set<Int64>()
-            for gift in state.starGifts ?? [] {
-                if case let .generic(gift) = gift {
-                    serverGiftIds.insert(gift.id)
-                }
-            }
-            return state.patchgramHiddenStarGifts.contains { gift in
-                if case let .generic(gift) = gift {
-                    return !serverGiftIds.contains(gift.id)
-                }
-                return false
-            }
-        }
-
         private var isUpdating: Bool = false
         
         private var starsStateDisposable: Disposable?
@@ -1427,9 +1366,6 @@ final class GiftOptionsScreenComponent: Component {
             self.state = state
             
             let previousStarsFilter = self.appliedStarsFilter
-            if self.starsFilter == .hidden && !self.patchgramHasHiddenGifts {
-                self.starsFilter = .all
-            }
             self.appliedStarsFilter = self.starsFilter
             
             if self.component == nil {
@@ -1879,7 +1815,7 @@ final class GiftOptionsScreenComponent: Component {
             
             var hasGenericGifts = false
             var hasTransferGifts = false
-            if !(self.state?.starGifts ?? []).isEmpty || !(self.state?.patchgramHiddenStarGifts ?? []).isEmpty {
+            if !(self.state?.starGifts ?? []).isEmpty {
                 hasGenericGifts = true
             }
             if !(self.state?.transferStarGifts ?? []).isEmpty {
@@ -2162,18 +2098,6 @@ final class GiftOptionsScreenComponent: Component {
                     ))
                 }
 
-                // Patchgram: "Hidden" tab — the only place the backend-configured hidden
-                // gifts appear; they are filtered out of every other tab.
-                if self.patchgramHasHiddenGifts {
-                    tabSelectorItems.append(TabSelectorComponent.Item(
-                        id: AnyHashable(StarsFilter.hidden.rawValue),
-                        // Through the catalogue like every other title the fork adds: the tabs beside
-                        // it come from the app's own strings, so a raw literal here is the one that
-                        // stays capitalized in lowercase mode and English in every other language.
-                        title: patchgramLocalized("Hidden")
-                    ))
-                }
-                
                 let tabSelectorSize = self.tabSelector.update(
                     transition: transition,
                     component: AnyComponent(TabSelectorComponent(
@@ -2334,10 +2258,7 @@ final class GiftOptionsScreenComponent: Component {
         fileprivate var premiumProducts: [PremiumGiftProduct]?
         fileprivate var starGifts: [StarGift]?
         fileprivate var starGiftsVersion: Int = 0
-        // Patchgram "Show hidden gifts": backend-configured gifts, kept separate from the server list
-        // and merged in at display time so the Telegram gifts are never dropped by load-order timing.
-        fileprivate var patchgramHiddenStarGifts: [StarGift] = []
-
+        
         fileprivate let starGiftsContext: ProfileGiftsContext
         fileprivate var transferStarGifts: [ProfileGiftsContext.State.StarGift]?
         
@@ -2359,38 +2280,6 @@ final class GiftOptionsScreenComponent: Component {
                 availableProducts = .single([])
             }
 
-            // Patchgram "Show hidden gifts": resolve the backend-configured gift/emoji ids into
-            // renderable star gifts and inject them into the store below. Emits [] immediately so
-            // the store never blocks on this, then updates once the sticker files resolve.
-            let hiddenStarGiftsSignal: Signal<[StarGift], NoError>
-            if PatchgramRuntime.showHiddenGifts {
-                hiddenStarGiftsSignal = PatchgramHiddenGiftsConfiguration.gifts
-                |> mapToSignal { hiddenItems -> Signal<[StarGift], NoError> in
-                    if hiddenItems.isEmpty {
-                        return .single([])
-                    } else {
-                        let emojiIds = Array(Set(hiddenItems.map { $0.emojiId }))
-                        return .single([])
-                        |> then(
-                            context.engine.stickers.resolveInlineStickers(fileIds: emojiIds)
-                            |> map { filesById -> [StarGift] in
-                                var result: [StarGift] = []
-                                for item in hiddenItems {
-                                    guard let file = filesById[item.emojiId] else {
-                                        continue
-                                    }
-                                    let gift = StarGift.Gift(id: item.giftId, title: nil, file: file, price: item.price, convertStars: 0, availability: nil, soldOut: nil, flags: StarGift.Gift.Flags(rawValue: 0), upgradeStars: nil, releasedBy: nil, perUserLimit: nil, lockedUntilDate: nil, auctionSlug: nil, auctionGiftsPerRound: nil, auctionStartDate: nil, upgradeVariantsCount: nil, background: nil)
-                                    result.append(.generic(gift))
-                                }
-                                return result
-                            }
-                        )
-                    }
-                }
-            } else {
-                hiddenStarGiftsSignal = .single([])
-            }
-
             self.disposable = combineLatest(
                 queue: Queue.mainQueue(),
                 context.engine.data.get(
@@ -2401,9 +2290,8 @@ final class GiftOptionsScreenComponent: Component {
                 ),
                 availableProducts,
                 context.engine.payments.cachedStarGifts(),
-                self.starGiftsContext.state,
-                hiddenStarGiftsSignal
-            ).start(next: { [weak self] peer, disallowedGifts, availableProducts, starGifts, profileGiftsState, hiddenStarGifts in
+                self.starGiftsContext.state
+            ).start(next: { [weak self] peer, disallowedGifts, availableProducts, starGifts, profileGiftsState in
                 guard let self else {
                     return
                 }
@@ -2489,8 +2377,8 @@ final class GiftOptionsScreenComponent: Component {
                         return true
                     }
                 }
-                let isGiftAllowed: (StarGift) -> Bool = { gift in
-                    if let disallowedGifts = self.disallowedGifts, !disallowedGifts.isEmpty {
+                if let disallowedGifts = self.disallowedGifts, !disallowedGifts.isEmpty {
+                    filteredStarGifts = filteredStarGifts?.filter { gift in
                         if case let .generic(gift) = gift {
                             if disallowedGifts.contains(.unlimited) {
                                 if gift.availability == nil {
@@ -2510,21 +2398,11 @@ final class GiftOptionsScreenComponent: Component {
                                 return false
                             }
                         }
+                        return true
                     }
-                    return true
-                }
-                if let disallowedGifts = self.disallowedGifts, !disallowedGifts.isEmpty {
-                    filteredStarGifts = filteredStarGifts?.filter(isGiftAllowed)
                 }
                 
-                // Patchgram: keep the server list pristine and store hidden gifts separately; they are
-                // merged into `effectiveStarGifts` at display time so the Telegram gifts are never lost
-                // to a transient empty emission of the server list.
-                let filteredHiddenStarGifts = hiddenStarGifts.filter(isGiftAllowed)
-                let hiddenGiftsChanged = self.patchgramHiddenStarGifts != filteredHiddenStarGifts
-                self.patchgramHiddenStarGifts = filteredHiddenStarGifts
-
-                if self.starGifts != filteredStarGifts || hiddenGiftsChanged {
+                if self.starGifts != filteredStarGifts {
                     self.starGiftsVersion += 1
                 }
                 self.starGifts = filteredStarGifts

@@ -143,7 +143,6 @@ enum PatchgramProfileFieldIcons {
             ]),
             ("PatchgramHiddenGift", [
                 "giftGridMode",
-                "showHiddenGifts",
             ]),
             ("PatchgramID", [
                 "myProfileHideId",

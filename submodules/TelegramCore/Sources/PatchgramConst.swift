@@ -23,7 +23,6 @@ public enum PatchgramConst {
         public static let usageExamplesSuffix: String = Routes.usageExamples
         public static let settingsProfilesSuffix: String = Routes.settingsProfiles
         public static let proxyDomainsSuffix: String = Routes.proxyDomains
-        public static let hiddenGiftsSuffix: String = Routes.hiddenGifts
         public static let premiumPlansSuffix: String = Routes.premiumPlans
         public static let premiumBadgesSuffix: String = Routes.premiumBadges
         public static let challengesSuffix: String = Routes.premiumChallenges

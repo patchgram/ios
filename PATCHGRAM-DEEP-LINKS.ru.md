@@ -146,7 +146,6 @@
 | `pg://gifts/grid-sending` | Отправка сеткой | — |
 | `pg://gifts/multiple-gift-sending` | Отправка нескольких подарков | — |
 | `pg://gifts/search-gifts-in-send-profile` | Поиск подарков при отправке и в профиле | — |
-| `pg://gifts/show-hidden-gifts` | Показывать скрытые подарки | — |
 | `pg://gifts/show-id-gifts` | Показывать ID подарков | — |
 | `pg://gifts/skip-upgrade-rolling` | Пропускать прокрутку при апгрейде | — |
 

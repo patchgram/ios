@@ -520,7 +520,6 @@ public enum PatchgramSettingsProfile {
         // MARK: Gifts
         fields.append(patchgramProfileBoolField("multiGiftSending", .gifts, "Multiple gift sending", reader: { $0.multiGiftSending }, writer: { $0.multiGiftSending = $1 }))
         fields.append(patchgramProfileBoolField("chooseGiftRecipients", .gifts, "Choose users", reader: { $0.chooseGiftRecipients }, writer: { $0.chooseGiftRecipients = $1 }))
-        fields.append(patchgramProfileBoolField("showHiddenGifts", .gifts, "Show hidden gifts", reader: { $0.showHiddenGifts }, writer: { $0.showHiddenGifts = $1 }))
         fields.append(patchgramProfileBoolField("disableCustomGifts", .gifts, "Disable Custom Gifts", reader: { $0.disableCustomGifts }, writer: { $0.disableCustomGifts = $1 }))
         fields.append(patchgramProfileBoolField("showGiftIds", .gifts, "Show ID Gifts", reader: { $0.showGiftIds }, writer: { $0.showGiftIds = $1 }))
         fields.append(patchgramProfileBoolField("searchInGifts", .gifts, "Search gifts in send/profile", reader: { $0.searchInGifts }, writer: { $0.searchInGifts = $1 }))

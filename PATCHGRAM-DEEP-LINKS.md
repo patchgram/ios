@@ -146,7 +146,6 @@
 | `pg://gifts/grid-sending` | Grid sending | — |
 | `pg://gifts/multiple-gift-sending` | Multiple gift sending | — |
 | `pg://gifts/search-gifts-in-send-profile` | Search gifts in send/profile | — |
-| `pg://gifts/show-hidden-gifts` | Show hidden gifts | — |
 | `pg://gifts/show-id-gifts` | Show ID Gifts | — |
 | `pg://gifts/skip-upgrade-rolling` | Skip upgrade rolling | — |
 

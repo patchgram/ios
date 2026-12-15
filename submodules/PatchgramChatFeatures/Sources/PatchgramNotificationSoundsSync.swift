@@ -5,7 +5,7 @@ import TelegramCore
 import PatchgramSounds
 
 // Keeps the cached notification-sound catalog (PatchgramNotificationSoundCatalogStore) fresh by
-// polling the backend hourly, mirroring PatchgramHiddenGiftsSync. Only the metadata is synced —
+// polling the backend hourly. Only the metadata is synced —
 // the audio binaries are small and downloaded lazily from the picker, so a catalog update costs
 // one tiny JSON fetch.
 public final class PatchgramNotificationSoundsSync {

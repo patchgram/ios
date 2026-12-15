@@ -1355,11 +1355,6 @@ public final class PatchgramRuntime {
     // "Gifts - Choose users": allow sending a gift to multiple selected recipients.
     public static var chooseGiftRecipients: Bool = false
 
-    // "Gifts — Show hidden gifts": re-inject gifts Telegram withdrew from payments.getStarGifts (but
-    // which stay purchasable by id) into the "Buy a Gift" store. Read by the store screen; the actual
-    // gift/emoji ids and prices come from the Patchgram backend, not from here.
-    public static var showHiddenGifts: Bool = false
-
     // "Gifts - Show ID Gifts": show the base gift id in received gift details.
     private static let disableCustomGiftsValue = Atomic<Bool>(value: false)
     private static let disableCustomGiftsPromise = ValuePromise<Bool>(false, ignoreRepeated: true)

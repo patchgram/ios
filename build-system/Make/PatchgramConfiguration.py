@@ -40,7 +40,6 @@ ROUTE_KEYS = [
     ('usage_examples', 'usageExamples'),
     ('settings_profiles', 'settingsProfiles'),
     ('proxy_domains', 'proxyDomains'),
-    ('hidden_gifts', 'hiddenGifts'),
     ('premium_plans', 'premiumPlans'),
     ('premium_badges', 'premiumBadges'),
     ('premium_challenges', 'premiumChallenges'),

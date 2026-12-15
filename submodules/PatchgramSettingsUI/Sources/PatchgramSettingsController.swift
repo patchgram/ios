@@ -2886,7 +2886,6 @@ private func patchgramAuthorizeGiftTwoStepSettings(
 private final class PatchgramGiftsArguments {
     let updateMultiGiftSending: (Bool) -> Void
     let updateChooseGiftRecipients: (Bool) -> Void
-    let updateShowHiddenGifts: (Bool) -> Void
     let updateDisableCustomGifts: (Bool) -> Void
     let updateShowGiftIds: (Bool) -> Void
     let updateGiftEmbed: (Bool) -> Void
@@ -2901,11 +2900,10 @@ private final class PatchgramGiftsArguments {
     let openGiftPasscodeSetup: () -> Void
     let resetGiftPasscode: () -> Void
 
-    init(updateMultiGiftSending: @escaping (Bool) -> Void, updateGiftGridMode: @escaping (Bool) -> Void, updateChooseGiftRecipients: @escaping (Bool) -> Void, updateShowHiddenGifts: @escaping (Bool) -> Void, updateDisableCustomGifts: @escaping (Bool) -> Void, updateShowGiftIds: @escaping (Bool) -> Void, updateGiftEmbed: @escaping (Bool) -> Void, updateSearchInGifts: @escaping (Bool) -> Void, updateGiftCart: @escaping (Bool) -> Void, updateGiftManager: @escaping (Bool) -> Void, updateSkipGiftUpgradeRolling: @escaping (Bool) -> Void, updateConfirmGiftActionsWithTwoStep: @escaping (Bool) -> Void, updateGiftTwoStepScope: @escaping (PatchgramGiftTwoStepScope, Bool) -> Void, openGiftTwoStepMethod: @escaping () -> Void, openGiftPasscodeSetup: @escaping () -> Void, resetGiftPasscode: @escaping () -> Void) {
+    init(updateMultiGiftSending: @escaping (Bool) -> Void, updateGiftGridMode: @escaping (Bool) -> Void, updateChooseGiftRecipients: @escaping (Bool) -> Void, updateDisableCustomGifts: @escaping (Bool) -> Void, updateShowGiftIds: @escaping (Bool) -> Void, updateGiftEmbed: @escaping (Bool) -> Void, updateSearchInGifts: @escaping (Bool) -> Void, updateGiftCart: @escaping (Bool) -> Void, updateGiftManager: @escaping (Bool) -> Void, updateSkipGiftUpgradeRolling: @escaping (Bool) -> Void, updateConfirmGiftActionsWithTwoStep: @escaping (Bool) -> Void, updateGiftTwoStepScope: @escaping (PatchgramGiftTwoStepScope, Bool) -> Void, openGiftTwoStepMethod: @escaping () -> Void, openGiftPasscodeSetup: @escaping () -> Void, resetGiftPasscode: @escaping () -> Void) {
         self.updateMultiGiftSending = updateMultiGiftSending
         self.updateGiftGridMode = updateGiftGridMode
         self.updateChooseGiftRecipients = updateChooseGiftRecipients
-        self.updateShowHiddenGifts = updateShowHiddenGifts
         self.updateDisableCustomGifts = updateDisableCustomGifts
         self.updateShowGiftIds = updateShowGiftIds
         self.updateGiftEmbed = updateGiftEmbed
@@ -2939,8 +2937,6 @@ private enum PatchgramGiftsEntry: ItemListNodeEntry {
     case multiGiftSending(Bool)
     case multiGiftSendingFooter
     case chooseGiftRecipients(Bool)
-    case showHiddenGifts(Bool, Bool)
-    case showHiddenGiftsFooter
     case disableCustomGifts(Bool)
     case showGiftIds(Bool)
     case giftEmbed(Bool)
@@ -2968,7 +2964,7 @@ private enum PatchgramGiftsEntry: ItemListNodeEntry {
         switch self {
         case .multiGiftSending, .giftGridMode, .multiGiftSendingFooter, .chooseGiftRecipients, .searchInGifts, .giftCart, .giftManager, .skipGiftUpgradeRolling:
             return PatchgramGiftsSection.sending.rawValue
-        case .showHiddenGifts, .showHiddenGiftsFooter, .disableCustomGifts, .showGiftIds, .giftEmbed:
+        case .disableCustomGifts, .showGiftIds, .giftEmbed:
             return PatchgramGiftsSection.hidden.rawValue
         case .confirmGiftActionsWithTwoStep, .confirmGiftGridSending, .confirmGiftPurchases, .confirmGiftSending, .confirmGiftTransfers, .confirmGiftSalesAndOffers, .confirmGiftUpgradesAndConversions, .confirmGiftAuctionsAndCrafting, .confirmGiftProfileChanges, .confirmGiftMethod, .confirmGiftPasscode, .confirmGiftPasscodeReset, .confirmGiftMethodUnavailable, .confirmGiftActionsWithTwoStepFooter:
             return PatchgramGiftsSection.security.rawValue
@@ -2987,10 +2983,6 @@ private enum PatchgramGiftsEntry: ItemListNodeEntry {
             return 3
         case .searchInGifts:
             return 4
-        case .showHiddenGifts:
-            return 8
-        case .showHiddenGiftsFooter:
-            return 9
         case .disableCustomGifts:
             return 26
         case .showGiftIds:
@@ -3064,12 +3056,6 @@ private enum PatchgramGiftsEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramMenuIcon("PatchgramMenuManageAccounts", theme: presentationData.theme), title: patchgramLocalized("Choose users"), value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateChooseGiftRecipients(value)
             })
-        case let .showHiddenGifts(value, available):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramHiddenGift", theme: presentationData.theme), title: patchgramLocalized("Show hidden gifts"), value: value, enabled: available, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
-                arguments.updateShowHiddenGifts(value)
-            })
-        case .showHiddenGiftsFooter:
-            return ItemListTextItem(presentationData: presentationData, text: .plain(patchgramLocalized("Show gifts that Telegram removed from the store but which can still be bought. The gift list is fetched from the Patchgram server.")), sectionId: self.section)
         case let .disableCustomGifts(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramGifts", theme: presentationData.theme), title: patchgramLocalized("Disable Custom Gifts"), value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: arguments.updateDisableCustomGifts)
         case let .showGiftIds(value):
@@ -3231,13 +3217,6 @@ private func patchgramGiftsController(context: AccountContext, deepLinkEntry: St
             PatchgramRuntime.chooseGiftRecipients = value
             let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { settings in
                 return settings.withUpdatedChooseGiftRecipients(value)
-            }).start()
-        },
-        updateShowHiddenGifts: { value in
-            guard PatchgramHiddenGiftsConfiguration.isEnabled else { return }
-            PatchgramRuntime.showHiddenGifts = value
-            let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { settings in
-                return settings.withUpdatedShowHiddenGifts(value)
             }).start()
         },
         updateDisableCustomGifts: { value in
@@ -3432,11 +3411,10 @@ private func patchgramGiftsController(context: AccountContext, deepLinkEntry: St
         context.sharedContext.presentationData,
         patchgramSettingsSignal(accountManager: context.sharedContext.accountManager),
         authorizationRevisionPromise.get(),
-        PatchgramHiddenGiftsConfiguration.availability,
         search.state
     )
     |> deliverOnMainQueue
-    |> map { presentationData, sharedData, authorizationRevision, hiddenGiftsAvailable, searchState -> (ItemListControllerState, (ItemListNodeState, Any)) in
+    |> map { presentationData, sharedData, authorizationRevision, searchState -> (ItemListControllerState, (ItemListNodeState, Any)) in
         let settings = sharedData
 
         var entries: [PatchgramGiftsEntry] = []
@@ -3448,12 +3426,6 @@ private func patchgramGiftsController(context: AccountContext, deepLinkEntry: St
         entries.append(.giftCart(settings.giftCart))
         entries.append(.giftManager(settings.giftManager))
         entries.append(.skipGiftUpgradeRolling(settings.skipGiftUpgradeRolling))
-        // Shown only while the Patchgram server delivers the hidden-gift list this session; a row
-        // that cannot be switched on says nothing the person can act on.
-        if hiddenGiftsAvailable {
-            entries.append(.showHiddenGifts(settings.showHiddenGifts, true))
-            entries.append(.showHiddenGiftsFooter)
-        }
         entries.append(.showGiftIds(settings.showGiftIds))
         entries.append(.giftEmbed(settings.giftEmbed))
         entries.append(.disableCustomGifts(settings.disableCustomGifts))
@@ -8217,8 +8189,6 @@ extension PatchgramGiftsEntry: PatchgramDeepLinkEntry {
         case .multiGiftSending: return "multiGiftSending"
         case .multiGiftSendingFooter: return "multiGiftSendingFooter"
         case .chooseGiftRecipients: return "chooseGiftRecipients"
-        case .showHiddenGifts: return "showHiddenGifts"
-        case .showHiddenGiftsFooter: return "showHiddenGiftsFooter"
         case .disableCustomGifts: return "disableCustomGifts"
         case .showGiftIds: return "showGiftIds"
         case .giftEmbed: return "giftEmbed"

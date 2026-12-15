@@ -41,7 +41,7 @@ final class PatchgramConstTests: XCTestCase {
         let paths = [
             PatchgramConst.API.transportSocketPath, PatchgramConst.API.crashDevicesSuffix,
             PatchgramConst.API.usageExamplesSuffix, PatchgramConst.API.settingsProfilesSuffix,
-            PatchgramConst.API.proxyDomainsSuffix, PatchgramConst.API.hiddenGiftsSuffix,
+            PatchgramConst.API.proxyDomainsSuffix,
             PatchgramConst.API.premiumPlansSuffix, PatchgramConst.API.premiumBadgesSuffix,
             PatchgramConst.API.challengesSuffix, PatchgramConst.API.sessionsSuffix,
             PatchgramConst.API.manifestSuffix, PatchgramConst.API.redoLayoutSuffix,

@@ -343,10 +343,6 @@ public struct PatchgramSettings: Codable, Equatable {
     public var multiGiftSending: Bool
     // Gifts "Choose users": allow selecting multiple recipients on the gift-send screen.
     public var chooseGiftRecipients: Bool
-    // Gifts "Show hidden gifts": re-inject gifts Telegram withdrew from payments.getStarGifts (but
-    // which stay purchasable by id) into the "Buy a Gift" store. The gift/emoji ids and prices are
-    // fetched from the Patchgram backend, not hardcoded.
-    public var showHiddenGifts: Bool
     public var disableCustomGifts: Bool = false
     public var showGiftIds: Bool = false
     public var searchInGifts: Bool = false
@@ -700,7 +696,6 @@ public struct PatchgramSettings: Codable, Equatable {
             adminRankColor: nil,
             multiGiftSending: false,
             chooseGiftRecipients: false,
-            showHiddenGifts: false,
             searchInGifts: false,
             hiddenAccountIds: [],
             disablePaidVisualsPremium: false,
@@ -769,7 +764,6 @@ public struct PatchgramSettings: Codable, Equatable {
         adminRankColor: Int32?,
         multiGiftSending: Bool,
         chooseGiftRecipients: Bool,
-        showHiddenGifts: Bool,
         searchInGifts: Bool,
         hiddenAccountIds: [Int64],
         disablePaidVisualsPremium: Bool,
@@ -835,7 +829,6 @@ public struct PatchgramSettings: Codable, Equatable {
         self.adminRankColor = adminRankColor
         self.multiGiftSending = multiGiftSending
         self.chooseGiftRecipients = chooseGiftRecipients
-        self.showHiddenGifts = showHiddenGifts
         self.searchInGifts = searchInGifts
         self.hiddenAccountIds = hiddenAccountIds
         self.disablePaidVisualsPremium = disablePaidVisualsPremium
@@ -1059,7 +1052,6 @@ public struct PatchgramSettings: Codable, Equatable {
         self.adminRankColor = try container.decodeIfPresent(Int32.self, forKey: "adminRankColor")
         self.multiGiftSending = try container.decodeIfPresent(Bool.self, forKey: "multiGiftSending") ?? false
         self.chooseGiftRecipients = try container.decodeIfPresent(Bool.self, forKey: "chooseGiftRecipients") ?? false
-        self.showHiddenGifts = try container.decodeIfPresent(Bool.self, forKey: "showHiddenGifts") ?? false
         self.disableCustomGifts = try container.decodeIfPresent(Bool.self, forKey: "disableCustomGifts") ?? false
         self.showGiftIds = try container.decodeIfPresent(Bool.self, forKey: "showGiftIds") ?? false
         self.searchInGifts = try container.decodeIfPresent(Bool.self, forKey: "searchInGifts") ?? false
@@ -1377,7 +1369,6 @@ public struct PatchgramSettings: Codable, Equatable {
         try container.encodeIfPresent(self.adminRankColor, forKey: "adminRankColor")
         try container.encode(self.multiGiftSending, forKey: "multiGiftSending")
         try container.encode(self.chooseGiftRecipients, forKey: "chooseGiftRecipients")
-        try container.encode(self.showHiddenGifts, forKey: "showHiddenGifts")
         try container.encode(self.disableCustomGifts, forKey: "disableCustomGifts")
         try container.encode(self.showGiftIds, forKey: "showGiftIds")
         try container.encode(self.searchInGifts, forKey: "searchInGifts")
@@ -1671,7 +1662,6 @@ public struct PatchgramSettings: Codable, Equatable {
             && lhs.adminRankColor == rhs.adminRankColor
             && lhs.multiGiftSending == rhs.multiGiftSending
             && lhs.chooseGiftRecipients == rhs.chooseGiftRecipients
-            && lhs.showHiddenGifts == rhs.showHiddenGifts
             && lhs.disableCustomGifts == rhs.disableCustomGifts
             && lhs.showGiftIds == rhs.showGiftIds
             && lhs.searchInGifts == rhs.searchInGifts
@@ -2523,12 +2513,6 @@ public struct PatchgramSettings: Codable, Equatable {
     public func withUpdatedChooseGiftRecipients(_ value: Bool) -> PatchgramSettings {
         var settings = self
         settings.chooseGiftRecipients = value
-        return settings
-    }
-
-    public func withUpdatedShowHiddenGifts(_ showHiddenGifts: Bool) -> PatchgramSettings {
-        var settings = self
-        settings.showHiddenGifts = showHiddenGifts
         return settings
     }
 

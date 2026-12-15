@@ -5663,16 +5663,6 @@
         }
       }
     },
-    "Hidden": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скрытые"
-          }
-        }
-      }
-    },
     "Hidden user": {
       "localizations": {
         "ru": {
@@ -9019,32 +9009,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открыть пост в канале"
-          }
-        }
-      }
-    },
-    "Show gifts that Telegram removed from the store but which can still be bought. The gift list is fetched from the Patchgram server.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show gifts that Telegram removed from the store but which can still be bought. The gift list is fetched from the Patchgram server."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывает удалённые Telegram из магазина подарки, которые всё ещё можно купить. Список загружается с сервера Patchgram."
-          }
-        }
-      }
-    },
-    "Show hidden gifts": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывать скрытые подарки"
           }
         }
       }
