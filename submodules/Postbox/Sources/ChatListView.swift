@@ -407,6 +407,8 @@ public struct ChatListFilterPredicate {
     public var messageCounterKind: MessageCounterKind?
     public var includeAdditionalPeerGroupIds: [PeerGroupId]
     public var include: (Peer, Bool, Bool, Bool, Bool?) -> Bool
+    /// Set by `init(onlyPeerIds:includeAdditionalPeerGroupIds:)`: the view looks these chats up by id.
+    let onlyPeerIds: Set<PeerId>?
 
     public init(includePeerIds: Set<PeerId>, excludePeerIds: Set<PeerId>, pinnedPeerIds: [PeerId], messageCounterKind: MessageCounterKind?, includeAdditionalPeerGroupIds: [PeerGroupId], include: @escaping (Peer, Bool, Bool, Bool, Bool?) -> Bool) {
         self.includePeerIds = includePeerIds
@@ -415,6 +417,22 @@ public struct ChatListFilterPredicate {
         self.messageCounterKind = messageCounterKind
         self.includeAdditionalPeerGroupIds = includeAdditionalPeerGroupIds
         self.include = include
+        self.onlyPeerIds = nil
+    }
+
+    /// Passes exactly these chats, wherever they are in the groups. A view of it must have a `count` above the number of
+    /// chats. It costs a lookup per chat when one of them changes; the same choice made by `include` never fills its
+    /// window, so every transaction looks for the missing row through the whole chat list.
+    public init(onlyPeerIds: Set<PeerId>, includeAdditionalPeerGroupIds: [PeerGroupId]) {
+        self.includePeerIds = []
+        self.excludePeerIds = []
+        self.pinnedPeerIds = []
+        self.messageCounterKind = nil
+        self.includeAdditionalPeerGroupIds = includeAdditionalPeerGroupIds
+        self.include = { peer, _, _, _, _ in
+            return onlyPeerIds.contains(peer.id)
+        }
+        self.onlyPeerIds = onlyPeerIds
     }
     
     public func includes(peer: Peer, groupId: PeerGroupId, isRemovedFromTotalUnreadCount: Bool, isUnread: Bool, isContact: Bool, messageCounterResult: Bool?) -> Bool {
@@ -576,7 +594,9 @@ final class MutableChatListView {
         var spaces: [ChatListViewSpace] = [
             .group(groupId: self.groupId, pinned: .notPinned, predicate: filterPredicate)
         ]
-        if let filterPredicate = self.filterPredicate {
+        if let filterPredicate = self.filterPredicate, let onlyPeerIds = filterPredicate.onlyPeerIds {
+            spaces = [.selected(peerIds: onlyPeerIds, groupIds: Set([self.groupId] + filterPredicate.includeAdditionalPeerGroupIds))]
+        } else if let filterPredicate = self.filterPredicate {
             spaces.append(.group(groupId: self.groupId, pinned: .includePinnedAsUnpinned, predicate: filterPredicate))
             for additionalGroupId in filterPredicate.includeAdditionalPeerGroupIds {
                 spaces.append(.group(groupId: additionalGroupId, pinned: .notPinned, predicate: filterPredicate))

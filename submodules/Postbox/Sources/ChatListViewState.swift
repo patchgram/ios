@@ -29,6 +29,8 @@ enum ChatListViewSpacePinned {
 enum ChatListViewSpace: Hashable {
     case group(groupId: PeerGroupId, pinned: ChatListViewSpacePinned, predicate: ChatListFilterPredicate?)
     case peers(peerIds: [PeerId], asPinned: Bool)
+    /// Exactly these chats, as ordinary rows, while they are in one of the groups (`ChatListFilterPredicate.onlyPeerIds`).
+    case selected(peerIds: Set<PeerId>, groupIds: Set<PeerGroupId>)
     
     static func ==(lhs: ChatListViewSpace, rhs: ChatListViewSpace) -> Bool {
         switch lhs {
@@ -50,6 +52,12 @@ enum ChatListViewSpace: Hashable {
             } else {
                 return false
             }
+        case let .selected(peerIds, groupIds):
+            if case .selected(peerIds, groupIds) = rhs {
+                return true
+            } else {
+                return false
+            }
         }
     }
     
@@ -61,6 +69,9 @@ enum ChatListViewSpace: Hashable {
         case let .peers(peerIds, asPinned):
             hasher.combine(peerIds)
             hasher.combine(asPinned)
+        case let .selected(peerIds, groupIds):
+            hasher.combine(peerIds)
+            hasher.combine(groupIds)
         }
     }
 }
@@ -180,6 +191,12 @@ private final class ChatListViewSpaceState {
     private let halfLimit: Int
     
     var orderedEntries: OrderedChatListViewEntries
+    
+    /// `.selected` only: the groups' holes, read from the table the first time a chat is missing and kept up to date since.
+    private var selectedHoles: [PeerGroupId: Set<MessageIndex>]?
+    /// `.selected` only: the hole to load next while one of the chats is not in the list yet. It is not a row: the chats
+    /// that are there are shown whether or not the list is loaded down to them.
+    private(set) var selectedMissingHole: (groupId: PeerGroupId, hole: ChatListHole)?
     
     init(postbox: PostboxImpl, currentTransaction: Transaction, space: ChatListViewSpace, anchorIndex: MutableChatListEntryIndex, summaryComponents: ChatListEntrySummaryComponents, extractCachedData: ((CachedPeerData) -> AnyHashable?)?, halfLimit: Int) {
         self.space = space
@@ -426,15 +443,116 @@ private final class ChatListViewSpaceState {
                 let entries = OrderedChatListViewEntries(anchorIndex: self.anchorIndex.index, lowerOrAtAnchor: lowerOrAtAnchorMessages, higherThanAnchor: higherThanAnchorMessages)
                 self.orderedEntries = entries
             }
+        case let .selected(peerIds, groupIds):
+            self.loadSelected(postbox: postbox, peerIds: peerIds, groupIds: groupIds)
         }
         
         assert(self.orderedEntries.lowerOrAtAnchor.count <= self.halfLimit)
         assert(self.orderedEntries.higherThanAnchor.count <= self.halfLimit)
     }
     
+    private func loadSelected(postbox: PostboxImpl, peerIds: Set<PeerId>, groupIds: Set<PeerGroupId>) {
+        var entries: [MutableChatListEntry] = []
+        var isMissingPeers = false
+        for peerId in peerIds {
+            guard let (groupId, _) = postbox.chatListTable.getPeerChatListIndex(peerId: peerId), let entry = postbox.chatListTable.getEntry(peerId: peerId, messageHistoryTable: postbox.messageHistoryTable, peerChatInterfaceStateTable: postbox.peerChatInterfaceStateTable), case let .message(index, messageIndex) = entry else {
+                isMissingPeers = true
+                continue
+            }
+            if !groupIds.contains(groupId) || postbox.isChatHidden(peerId: peerId) || postbox.peerTable.get(peerId) == nil {
+                continue
+            }
+            entries.append(.IntermediateMessageEntry(index: ChatListIndex(pinningIndex: nil, messageIndex: index.messageIndex), messageIndex: messageIndex))
+        }
+        entries.sort(by: { $0.entryIndex < $1.entryIndex })
+        
+        self.orderedEntries = OrderedChatListViewEntries(
+            anchorIndex: self.anchorIndex.index,
+            lowerOrAtAnchor: Array(entries.filter({ $0.entryIndex <= self.anchorIndex }).suffix(self.halfLimit)),
+            higherThanAnchor: Array(entries.filter({ $0.entryIndex > self.anchorIndex }).prefix(self.halfLimit))
+        )
+        
+        if isMissingPeers && self.selectedHoles == nil {
+            var holes: [PeerGroupId: Set<MessageIndex>] = [:]
+            for groupId in groupIds {
+                holes[groupId] = Set(postbox.chatListTable.allHoles(groupId: groupId).map { $0.index })
+            }
+            self.selectedHoles = holes
+        }
+        self.updateSelectedMissingHole(isMissingPeers: isMissingPeers)
+    }
+    
+    /// The highest hole, as a list scrolled down to it would show. Returns whether it changed.
+    @discardableResult
+    private func updateSelectedMissingHole(isMissingPeers: Bool) -> Bool {
+        var result: (groupId: PeerGroupId, hole: ChatListHole)?
+        if isMissingPeers, let selectedHoles = self.selectedHoles {
+            for (groupId, indices) in selectedHoles {
+                if let index = indices.max(), result == nil || index > result!.hole.index {
+                    result = (groupId, ChatListHole(index: index))
+                }
+            }
+        }
+        let isChanged = result?.groupId != self.selectedMissingHole?.groupId || result?.hole != self.selectedMissingHole?.hole
+        self.selectedMissingHole = result
+        return isChanged
+    }
+    
+    /// Takes in what the transaction did to the selected chats and the holes. A chat that moved, came or went rebuilds the
+    /// rows, which are few; everything else that changes a row is handled with the other spaces in `replay`.
+    private func replaySelected(postbox: PostboxImpl, transaction: PostboxTransaction, peerIds: Set<PeerId>, groupIds: Set<PeerGroupId>) -> Bool {
+        var needsReload = false
+        var updatedHoles = false
+        for (groupId, operations) in transaction.chatListOperations {
+            for operation in operations {
+                switch operation {
+                case let .InsertEntry(index, _):
+                    if peerIds.contains(index.messageIndex.id.peerId) {
+                        needsReload = true
+                    }
+                case let .RemoveEntry(indices):
+                    if indices.contains(where: { peerIds.contains($0.messageIndex.id.peerId) }) {
+                        needsReload = true
+                    }
+                case let .InsertHole(hole):
+                    if groupIds.contains(groupId), self.selectedHoles != nil {
+                        self.selectedHoles?[groupId, default: Set()].insert(hole.index)
+                        updatedHoles = true
+                    }
+                case let .RemoveHoles(indices):
+                    if groupIds.contains(groupId), self.selectedHoles != nil {
+                        for index in indices {
+                            self.selectedHoles?[groupId]?.remove(index.messageIndex)
+                        }
+                        updatedHoles = true
+                    }
+                }
+            }
+        }
+        if !needsReload {
+            // A chat whose peer was not known yet.
+            needsReload = peerIds.contains(where: { transaction.currentUpdatedPeers[$0] != nil && self.orderedEntries.indicesForPeerId($0) == nil })
+        }
+        if needsReload {
+            self.loadSelected(postbox: postbox, peerIds: peerIds, groupIds: groupIds)
+            return true
+        }
+        if updatedHoles && self.selectedMissingHole != nil {
+            return self.updateSelectedMissingHole(isMissingPeers: true)
+        }
+        if updatedHoles {
+            let isMissingPeers = peerIds.contains(where: { postbox.chatListTable.getPeerChatListIndex(peerId: $0) == nil })
+            return self.updateSelectedMissingHole(isMissingPeers: isMissingPeers)
+        }
+        return false
+    }
+    
     func replay(postbox: PostboxImpl, currentTransaction: Transaction, transaction: PostboxTransaction) -> Bool {
         var hasUpdates = false
         var hadRemovals = false
+        if case let .selected(peerIds, groupIds) = self.space {
+            hasUpdates = self.replaySelected(postbox: postbox, transaction: transaction, peerIds: peerIds, groupIds: groupIds)
+        }
         var globalNotificationSettings: PostboxGlobalNotificationSettings?
         for (groupId, operations) in transaction.chatListOperations {
             inner: for operation in operations {
@@ -507,6 +625,8 @@ private final class ChatListViewSpaceState {
                         } else {
                             continue inner
                         }
+                    case .selected:
+                        break
                     }
                 case let .InsertHole(hole):
                     switch self.space {
@@ -519,7 +639,7 @@ private final class ChatListViewSpaceState {
                                 hadRemovals = true
                             }
                         }
-                    case .peers:
+                    case .peers, .selected:
                         break
                     }
                 case let .RemoveEntry(indices):
@@ -547,6 +667,8 @@ private final class ChatListViewSpaceState {
                                 }
                             }
                         }
+                    case .selected:
+                        break
                     }
                 case let .RemoveHoles(indices):
                     switch self.space {
@@ -559,7 +681,7 @@ private final class ChatListViewSpaceState {
                                 }
                             }
                         }
-                    case .peers:
+                    case .peers, .selected:
                         break
                     }
                 }
@@ -1084,7 +1206,9 @@ private final class ChatListViewSpaceState {
             }
         }
         
-        if true || hadRemovals {
+        if case .selected = self.space {
+            // Complete already: there is no row to look for.
+        } else if true || hadRemovals {
             self.fillSpace(postbox: postbox, currentTransaction: currentTransaction)
         }
         
@@ -1850,9 +1974,9 @@ struct ChatListViewState {
             switch space {
             case let .group(groupId, _, _):
                 return (groupId, hole)
-            case .peers:
+            case .peers, .selected:
                 return nil
             }
-        })
+        } ?? self.stateBySpace.values.lazy.compactMap({ $0.selectedMissingHole }).first.map { ($0.groupId, $0.hole) })
     }
 }

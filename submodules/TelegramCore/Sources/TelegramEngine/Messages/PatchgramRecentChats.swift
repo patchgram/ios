@@ -251,12 +251,10 @@ func _internal_patchgramRecentChats(account: Account, types: Int32, includeArchi
         if peerIds.isEmpty {
             return .single([])
         }
-        // Only the opened peers pass, so the window always holds all of them: no paging, and a chat
-        // with an old last message is found just as well as a busy one. An empty pin list makes
-        // Postbox merge pinned chats with ordinary ones. The archive is scanned only when enabled.
-        let predicate = ChatListFilterPredicate(includePeerIds: [], excludePeerIds: [accountPeerId], pinnedPeerIds: [], messageCounterKind: nil, includeAdditionalPeerGroupIds: includeArchive ? [Namespaces.PeerGroup.archive] : [], include: { peer, _, _, _, _ in
-            return peerIds.contains(peer.id)
-        })
+        // The opened chats (never the account's own, see above) are looked up by id, so the window always
+        // holds all of them: no paging, and a chat with an old last message is found just as well as a busy
+        // one. Pinned chats come as ordinary ones. Archived chats count only when enabled.
+        let predicate = ChatListFilterPredicate(onlyPeerIds: peerIds, includeAdditionalPeerGroupIds: includeArchive ? [Namespaces.PeerGroup.archive] : [])
         let list = account.viewTracker.tailChatListView(groupId: .root, filterPredicate: predicate, count: peerIds.count + 1)
         |> map { view, _ in EngineChatList(view, accountPeerId: accountPeerId) }
         |> distinctUntilChanged

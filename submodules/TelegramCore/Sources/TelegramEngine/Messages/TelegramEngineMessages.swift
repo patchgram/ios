@@ -770,9 +770,7 @@ public extension TelegramEngine {
                 return .single([])
             }
             let account = self.account
-            let predicate = ChatListFilterPredicate(includePeerIds: [], excludePeerIds: [], pinnedPeerIds: [], messageCounterKind: nil, includeAdditionalPeerGroupIds: [Namespaces.PeerGroup.archive], include: { peer, _, _, _, _ in
-                return peerIds.contains(peer.id)
-            })
+            let predicate = ChatListFilterPredicate(onlyPeerIds: peerIds, includeAdditionalPeerGroupIds: [Namespaces.PeerGroup.archive])
             return account.viewTracker.tailChatListView(groupId: .root, filterPredicate: predicate, count: peerIds.count + 1)
             |> map { view, _ in
                 EngineChatList(view, accountPeerId: account.peerId).items.filter { item in

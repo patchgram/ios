@@ -26,6 +26,21 @@ Tested in `Postbox/Tests/SqliteValueBoxRecoveryPolicyTests.swift`. The app and i
 - `.tempkey` creation in `BuildConfig.m` is serialized across processes with `flock` on `.tempkey.lock`: two
   generators would each key a database with material only one of them persisted.
 
+## Chat list views of chosen chats (`ChatListFilterPredicate(onlyPeerIds:includeAdditionalPeerGroupIds:)`)
+
+A view of a few known chats (Chat Links, Recent Chats) must not choose them with `include`: such a window never fills, so
+`fillSpace` looks for the missing row through the whole chat list in every transaction, about one SQL statement per chat
+(5,000 chats, a message elsewhere: 31 ms debug, 12 ms release; 0.1 and 0.05 by id). `onlyPeerIds` makes one `.selected`
+space that looks the chats up by id and rebuilds its rows only when one of them moves.
+
+- Its rows are what the filter would show: unpinned, without hidden chats, in the groups asked for. The existing
+  `.peers(asPinned: false)` is not that: its replay keys a pinned chat twice and asserts when one is archived.
+- While a chat is missing, the view reports the groups' highest hole, so the list goes on loading until it is found (a
+  fresh login). The hole is not a row, so the chats already there are shown meanwhile.
+- `count` stays above the number of chats, or the view takes its last row for the next page's.
+
+Tests: `Tests/ChatListSelectedPeersViewTests.swift`, among them random changes against a freshly opened filter.
+
 ## Decoding optional fields (`PostboxDecoder.decodeNilForKey`)
 
 A `decodeIfPresent` is `containsKey`, `decodeNilForKey` and a typed read. `decodeNilForKey` answers from the first entry of
