@@ -778,6 +778,16 @@ level (the default) or in the Patchgram submenu is a Context Menu setting like e
   them unconditionally, so ghost mode used to leak these reads. A new thread-read request must go through the same
   gate. The chat-list receipt item still skips forums: its whole-chat receipt reads the chat's history, not topics.
 
+## Now Playing in re-signed installs
+
+`mediaremoted` takes the playing app's bundle id from the signature's `application-identifier` entitlement, not from
+Info.plist. Installers that re-sign the IPA with a profile made for another app id (Scarlet) leave that id there, so a
+tap on the player in the Dynamic Island, on the lock screen or in Control Center opened the installer, or nothing when
+no installed app has that id. `MediaManager` therefore names the real bundle id
+(`patchgramClaimNowPlayingForInstalledApp`, a private `MPNowPlayingInfoCenter` setter) before the first Now Playing
+info of a playback, only in installs with an `embedded.mobileprovision`, so never in App Store or TestFlight ones. The
+daemon's log shows the outcome as `setting effectiveBundleIdentifier to <…>`.
+
 ## Patchgram multipanel
 
 Appearance → Chats & Channels → Multipanel (`PatchgramSettings.multipanel`, `PatchgramMultipanelSettings`,

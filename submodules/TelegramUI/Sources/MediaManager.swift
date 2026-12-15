@@ -23,6 +23,24 @@ enum SharedMediaPlayerGroup: Int {
     case voiceAndInstantVideo = 1
 }
 
+/// Names this app as the one that plays, for the Dynamic Island, the lock screen and Control Center.
+///
+/// The system takes the playing app's bundle id from the signature's `application-identifier`, not from Info.plist. An
+/// installer that re-signs the app with a profile made for another app id leaves that other id in the signature, so
+/// tapping the player opened the installer, or nothing when no app has that id. App Store and TestFlight installs carry
+/// no embedded profile and are always signed with their own id, so nothing is called there.
+private func patchgramClaimNowPlayingForInstalledApp() {
+    guard Bundle.main.path(forResource: "embedded", ofType: "mobileprovision") != nil, let bundleId = Bundle.main.bundleIdentifier else {
+        return
+    }
+    let infoCenter = MPNowPlayingInfoCenter.default()
+    let selector = NSSelectorFromString(["setRepresented", "Application", "BundleIdentifier:"].joined())
+    guard infoCenter.responds(to: selector) else {
+        return
+    }
+    infoCenter.perform(selector, with: bundleId)
+}
+
 private let sharedAudioSession: ManagedAudioSession = {
     // Decided at launch, before ExperimentalUISettings and the app configuration load, so both inputs come from
     // UserDefaults: Debug Settings ▸ "Concurrent Audio Session [Restart App]" (on when never set) and the server's
@@ -336,6 +354,9 @@ public final class MediaManagerImpl: NSObject, MediaManager {
                     
                     globalControlsArtwork.set(.single(artwork.flatMap({ (account, $0) })))
                     
+                    if baseNowPlayingInfo == nil {
+                        patchgramClaimNowPlayingForInstalledApp()
+                    }
                     baseNowPlayingInfo = nowPlayingInfo
                     
                     MPNowPlayingInfoCenter.default().nowPlayingInfo = nowPlayingInfo
