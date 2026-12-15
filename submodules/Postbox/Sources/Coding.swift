@@ -1150,12 +1150,18 @@ public final class PostboxDecoder {
         }
     }
 
+    /// Whether the key's entry is a stored nil. Only the first entry of the key counts, going from the current position
+    /// and wrapping around: scanning past it for a Nil entry of the same key would read the whole buffer for every
+    /// present value, which makes `decodeIfPresent` quadratic. A nil entry is consumed; otherwise the position is left
+    /// on the key, where the typed decode that follows finds it at once.
     public func decodeNilForKey(_ key: String) -> Bool {
-        if PostboxDecoder.positionOnKey(self.buffer.memory, offset: &self.offset, maxOffset: self.buffer.length, length: self.buffer.length, key: key, valueType: .Nil) {
-            return true
-        } else {
+        var actualValueType: ValueType = .Nil
+        guard PostboxDecoder.positionOnKey(self.buffer.memory, offset: &self.offset, maxOffset: self.buffer.length, length: self.buffer.length, key: key, valueType: nil, actualValueType: &actualValueType, consumeKey: false), actualValueType == .Nil else {
             return false
         }
+        // [key length][key][value type]: a nil has no payload.
+        self.offset += 1 + key.utf8.count + 1
+        return true
     }
     
     public func decodeInt32ForKey(_ key: String, orElse: Int32) -> Int32 {

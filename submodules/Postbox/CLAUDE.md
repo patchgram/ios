@@ -26,6 +26,15 @@ Tested in `Postbox/Tests/SqliteValueBoxRecoveryPolicyTests.swift`. The app and i
 - `.tempkey` creation in `BuildConfig.m` is serialized across processes with `flock` on `.tempkey.lock`: two
   generators would each key a database with material only one of them persisted.
 
+## Decoding optional fields (`PostboxDecoder.decodeNilForKey`)
+
+A `decodeIfPresent` is `containsKey`, `decodeNilForKey` and a typed read. `decodeNilForKey` answers from the first entry of
+its key and leaves the position on it, so reading an object in the order it was written is one pass; it used to scan on
+to the end of the buffer for a Nil entry of the same key (300 optional fields: 3.1 ms before, 0.2 ms now, `-Onone`). The
+answers differ only for a key stored twice, a value and then a Nil. Two classes store such keys
+(`TelegramMediaInvoice` "sp", `TelegramMediaImageRepresentation` "th") and read them with the typed getters, which skip
+entries of another type as before; never read them as `Codable`. Tests: `Tests/PostboxDecoderNilKeyTests.swift`.
+
 ## Postbox shared-media removal (deferred design: tombstones)
 
 `Transaction.updateMedia(id, update: nil)` is meant to remove a media from every message that carries it. Its one use:
