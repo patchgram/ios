@@ -4265,25 +4265,37 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         }
         |> distinctUntilChanged
         var notifiedFirstUpdate = false
+        // Every update lays out this screen and the tab bar with its open tab, while the inputs also emit when nothing the
+        // tabs show has changed: a message in a chat that is already unread, the account's own online status.
         self.filterDisposable.set((combineLatest(queue: .mainQueue(),
             folderSettings,
             filterItems,
             self.context.account.postbox.peerView(id: self.context.account.peerId),
             self.context.engine.data.get(TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: false))
         )
-        |> deliverOnMainQueue).startStrict(next: { [weak self] folderSettings, countAndFilterItems, peerView, limits in
+        |> map { folderSettings, countAndFilterItems, peerView, limits -> PatchgramFolderTabsInput in
+            return PatchgramFolderTabsInput(
+                settings: folderSettings,
+                items: countAndFilterItems.1.map { PatchgramFolderTabsInput.Item(filter: $0.0, unreadCount: folderSettings.folderBadge ? $0.1 : 0, hasUnmutedUnread: $0.2) },
+                isPremium: peerView.peers[peerView.peerId]?.isPremium,
+                maxFoldersCount: limits.maxFoldersCount
+            )
+        }
+        |> distinctUntilChanged
+        |> deliverOnMainQueue).startStrict(next: { [weak self] input in
             guard let strongSelf = self else {
                 return
             }
             
-            let isPremium = peerView.peers[peerView.peerId]?.isPremium
+            let folderSettings = input.settings
+            let isPremium = input.isPremium
             strongSelf.isPremium = isPremium ?? false
             
-            let (_, items) = countAndFilterItems
+            let items = input.items
             var filterItems: [ChatListFilterTabEntry] = []
             
-            for (filter, unreadCount, hasUnmutedUnread) in items {
-                switch filter {
+            for item in items {
+                switch item.filter {
                     case .allChats:
                         if let isPremium = isPremium, !isPremium && filterItems.count > 0 {
                             filterItems.insert(.all(unreadCount: 0), at: 0)
@@ -4291,12 +4303,11 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                             filterItems.append(.all(unreadCount: 0))
                         }
                     case let .filter(id, title, _, _):
-                        // Patchgram "Notifications Badge" for chat folders: zeroing the count here, where
-                        // both the 12.0 strip and the glass one take their entries from, hides the badge on
-                        // every tab at once; the settings signal is already an input of this combine, so a
+                        // Patchgram "Notifications Badge" for chat folders: the count is zeroed in the input above,
+                        // where both the 12.0 strip and the glass one take their entries from, so the badge is
+                        // hidden on every tab at once; the settings signal is already an input of that combine, so a
                         // flip of the switch (or a settings profile carrying it) clears them immediately.
-                        let badgeCount = folderSettings.folderBadge ? unreadCount : 0
-                        filterItems.append(.filter(id: id, text: title, unread: ChatListFilterTabEntryUnreadCount(value: badgeCount, hasUnmuted: hasUnmutedUnread)))
+                        filterItems.append(.filter(id: id, text: title, unread: ChatListFilterTabEntryUnreadCount(value: item.unreadCount, hasUnmuted: item.hasUnmutedUnread)))
                 }
             }
             
@@ -4350,12 +4361,12 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                     selectedEntryId = resolvedItems.first?.id ?? .all
                 }
             }
-            let filtersLimit = isPremium == false ? limits.maxFoldersCount : nil
+            let filtersLimit = isPremium == false ? input.maxFoldersCount : nil
             strongSelf.tabContainerData = (resolvedItems, folderSettings.foldersAtBottom, filtersLimit, folderSettings.smallerFolderSpacing, folderSettings.allChatsTitle)
             var availableFilters: [ChatListContainerNodeFilter] = []
             var hasAllChats = false
             for item in items {
-                switch item.0 {
+                switch item.filter {
                     case .allChats:
                         hasAllChats = true
                         if let isPremium = isPremium, !isPremium && availableFilters.count > 0 {
@@ -4364,7 +4375,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                             availableFilters.append(.all)
                         }
                     case .filter:
-                        availableFilters.append(.filter(item.0))
+                        availableFilters.append(.filter(item.filter))
                 }
             }
             if !hasAllChats {
@@ -8768,6 +8779,21 @@ public func chatListSideListTitleView(in view: UIView) -> ChatTitleComponent.Vie
 }
 
 /// The Patchgram settings the chat list's folder tabs are built from.
+/// Everything the folder tabs are built from (`reloadFilters`).
+private struct PatchgramFolderTabsInput: Equatable {
+    struct Item: Equatable {
+        let filter: ChatListFilter
+        let unreadCount: Int
+        let hasUnmutedUnread: Bool
+    }
+
+    let settings: PatchgramFolderTabSettings
+    let items: [Item]
+    /// Nil until the account's own peer is known.
+    let isPremium: Bool?
+    let maxFoldersCount: Int32
+}
+
 private struct PatchgramFolderTabSettings: Equatable {
     let folderBadge: Bool
     let hideAllChats: Bool
