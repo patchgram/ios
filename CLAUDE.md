@@ -95,7 +95,8 @@ their real models: the dictation's language choice, coordinator and replayed cli
 `//submodules/TelegramUI/Components/ChatList/ChatListV2Model:ChatListV2ModelTests` (chat list v2's rules),
 `//submodules/TelegramUI/Components/MediaEditor/StoryCaptionsModel:StoryCaptionsModelTests` (story captions' phrasing and wrapping),
 `//submodules/TelegramAudio:AudioSessionConcurrencyPolicyTests` (the concurrent audio session's policy),
-`//submodules/TelegramUI/Components/PeerInfo/PeerInfoVisualMediaPaneNode:GiftSearchIndexTests` (the gift grid's search index).
+`//submodules/TelegramUI/Components/PeerInfo/PeerInfoVisualMediaPaneNode:GiftSearchIndexTests` (the gift grid's search index),
+`//submodules/TelegramUI/Components/Chat/TopMessageReactions:ReactionMenuFilesTests` (a message menu's reactions never wait for the server).
 
 `MetalPipelineCacheTests` (added 2026-10-01) compiles only
 `MetalPipelineCache.swift` + `MetalBinaryArchiveSerialization.swift` and runs on the Mac's GPU, because

@@ -4,6 +4,16 @@ import TelegramCore
 import AccountContext
 import ReactionSelectionNode
 
+private let requestedMenuFileIds = Atomic<Set<Int64>>(value: Set())
+
+private func menuFiles(context: AccountContext, fileIds: [Int64]) -> Signal<[Int64: TelegramMediaFile], NoError> {
+    return reactionMenuFiles(fileIds: fileIds, requested: requestedMenuFileIds, local: { fileIds in
+        return context.engine.stickers.resolveInlineStickersLocal(fileIds: fileIds)
+    }, remote: { fileIds in
+        return context.engine.stickers.resolveInlineStickers(fileIds: fileIds)
+    })
+}
+
 public enum AllowedReactions {
     case set(Set<MessageReaction.Reaction>)
     case all
@@ -295,7 +305,7 @@ public func topMessageReactions(context: AccountContext, message: EngineRawMessa
         }
         
         if case let .set(reactions) = allowedReactions {
-            return context.engine.stickers.resolveInlineStickers(fileIds: reactions.compactMap { item -> Int64? in
+            return menuFiles(context: context, fileIds: reactions.compactMap { item -> Int64? in
                 switch item {
                 case .builtin:
                     return nil
@@ -323,7 +333,7 @@ public func topMessageReactions(context: AccountContext, message: EngineRawMessa
     }
     let suggestedFiles: Signal<[Int64: TelegramMediaFile], NoError> = suggestedCustomFileIds.isEmpty
         ? .single([:])
-        : context.engine.stickers.resolveInlineStickers(fileIds: suggestedCustomFileIds)
+        : menuFiles(context: context, fileIds: suggestedCustomFileIds)
 
     return combineLatest(
         context.engine.stickers.availableReactions(),
