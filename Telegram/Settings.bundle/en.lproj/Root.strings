@@ -18,3 +18,9 @@
 "RESET_ASK" = "Confirm reset?";
 "RESET_ENSURE" = "Are you sure you want to reset?";
 "RESET_NOW" = "RESET NOW";
+"STORAGE_UNAVAILABLE" = "Accounts unavailable";
+"STORAGE_KEY_UNAVAILABLE" = "Patchgram can’t access the key for your accounts. Unlock the device and retry. If the app was re-signed, install a build with the original Keychain access without deleting this app. Clearing the cache cannot restore a key.";
+"STORAGE_INDEX_UNAVAILABLE" = "Patchgram couldn’t verify the account list. Keep the app installed, check free space and retry.";
+"STORAGE_RETRY" = "Retry";
+"RESET_MEDIA_ONLY" = "Clear cached media only";
+"RESET_MEDIA_ONLY_DESCRIPTION" = "The account list is unavailable. This will remove cached media only. Account databases, keys and settings will be kept. Clearing media cannot restore access to a missing key.";

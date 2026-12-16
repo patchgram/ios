@@ -802,27 +802,75 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             performAppGroupUpgrades(appGroupPath: appGroupUrl.path, rootPath: rootPath)
         }
 
-        func presentStartupStorageError(_ message: String) {
-            // These failures occur before normal window presentation. Display the error on
-            // the next run-loop turn instead of leaving the launch screen visible forever.
-            self.window?.makeKeyAndVisible()
-            DispatchQueue.main.async { [weak self] in
-                let controller = UIAlertController(title: "Accounts unavailable", message: message, preferredStyle: .alert)
-                controller.addAction(UIAlertAction(title: "OK", style: .default))
-                self?.mainWindow?.presentNative(controller)
+        // iOS requires registration during launch, including when storage needs a later retry.
+        if #available(iOS 13.0, *) {
+            let cleanupTaskId = "\(baseAppBundleId).cleanup"
+            BGTaskScheduler.shared.register(forTaskWithIdentifier: cleanupTaskId, using: DispatchQueue.main) { task in
+                guard self.accountManager != nil else {
+                    task.setTaskCompleted(success: false)
+                    return
+                }
+                Logger.shared.log("App \(self.episodeId)", "Executing cleanup task")
+
+                let disposable = self.runCacheReindexTasks(lowImpact: true, completion: {
+                    Logger.shared.log("App \(self.episodeId)", "Completed cleanup task")
+
+                    task.setTaskCompleted(success: true)
+                })
+
+                task.expirationHandler = {
+                    disposable.dispose()
+                    task.setTaskCompleted(success: false)
+                }
             }
         }
-        
+
+        return self.openAccountStorage(rootPath: rootPath, baseAppBundleId: baseAppBundleId) { parameters in
+            self.finishLaunch(
+                application, launchOptions: launchOptions, launchStartTime: launchStartTime,
+                window: window, statusBarHost: statusBarHost, clearNotificationsManager: clearNotificationsManager,
+                buildConfig: buildConfig, networkArguments: networkArguments, baseAppBundleId: baseAppBundleId,
+                appGroupUrl: appGroupUrl, rootPath: rootPath, isUITest: isUITest,
+                deviceSpecificEncryptionParameters: parameters
+            )
+        }
+    }
+
+    private func openAccountStorage(rootPath: String, baseAppBundleId: String, proceed: @escaping (DeviceSpecificEncryptionParameters) -> Bool) -> Bool {
+        func presentStartupStorageError(_ messageKey: String) {
+            // Without a verified index we cannot tell which databases have session backups.
+            if UserDefaults.standard.bool(forKey: PatchgramStorageReset.cacheKey) {
+                self.patchgramPresentStorageReset(rootPath: rootPath, recoverableAccounts: nil)
+                return
+            }
+            self.window?.makeKeyAndVisible()
+            DispatchQueue.main.async {
+                let controller = UIAlertController(title: self.patchgramRecoveryString("STORAGE_UNAVAILABLE"), message: self.patchgramRecoveryString(messageKey), preferredStyle: .alert)
+                controller.addAction(UIAlertAction(title: self.patchgramRecoveryString("STORAGE_RETRY"), style: .default) { [weak controller] _ in
+                    let retry = {
+                        _ = self.openAccountStorage(rootPath: rootPath, baseAppBundleId: baseAppBundleId, proceed: proceed)
+                    }
+                    DispatchQueue.main.async {
+                        if let transition = controller?.transitionCoordinator, transition.animate(alongsideTransition: nil, completion: { _ in retry() }) {
+                            return
+                        }
+                        retry()
+                    }
+                })
+                self.mainWindow?.presentNative(controller)
+            }
+        }
+
         // Do not construct an account context (and its cleanup workers) until the existing index
         // can be authenticated. A locked keychain or damaged file must not look like a fresh install.
         guard let deviceSpecificEncryptionParameters = BuildConfig.deviceSpecificEncryptionParameters(rootPath, baseAppBundleId: baseAppBundleId, isMainApp: true) else {
-            presentStartupStorageError("Patchgram could not open the saved accounts. Unlock your device and reopen the app. If this continues, keep the app installed to preserve its data.")
+            presentStartupStorageError("STORAGE_KEY_UNAVAILABLE")
             return true
         }
         do {
             try AccountManager<TelegramAccountManagerTypes>.validateAccountStorage(basePath: rootPath + "/accounts-metadata", atomicStateKey: AccountManagerAtomicStateKey(deviceKey: deviceSpecificEncryptionParameters.key, deviceSalt: deviceSpecificEncryptionParameters.salt))
         } catch {
-            presentStartupStorageError("Patchgram could not read the saved accounts. Reopen the app to try again. Your account files have been preserved; if this continues, keep the app installed to preserve its data.")
+            presentStartupStorageError("STORAGE_INDEX_UNAVAILABLE")
             return true
         }
         if PatchgramStorageReset.requested() {
@@ -839,6 +887,24 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             self.patchgramPresentStorageReset(rootPath: rootPath, recoverableAccounts: recoverableAccounts)
             return true
         }
+        return proceed(deviceSpecificEncryptionParameters)
+    }
+
+    private func finishLaunch(
+        _ application: UIApplication,
+        launchOptions: [UIApplication.LaunchOptionsKey: Any]?,
+        launchStartTime: CFAbsoluteTime,
+        window: UIWindow & WindowHost,
+        statusBarHost: ApplicationStatusBarHost,
+        clearNotificationsManager: ClearNotificationsManager,
+        buildConfig: BuildConfig,
+        networkArguments: NetworkInitializationArguments,
+        baseAppBundleId: String,
+        appGroupUrl: URL,
+        rootPath: String,
+        isUITest: Bool,
+        deviceSpecificEncryptionParameters: DeviceSpecificEncryptionParameters
+    ) -> Bool {
         NotificationCenter.default.addObserver(self, selector: #selector(self.accountDatabaseUnavailable(_:)), name: accountStorageOpenFailed, object: nil)
         let encryptionParameters = ValueBoxEncryptionParameters(forceEncryptionIfNoSet: true, key: ValueBoxEncryptionParameters.Key(data: deviceSpecificEncryptionParameters.key)!, salt: ValueBoxEncryptionParameters.Salt(data: deviceSpecificEncryptionParameters.salt)!)
         
@@ -1965,21 +2031,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         if #available(iOS 13.0, *) {
             let cleanupTaskId = "\(baseAppBundleId).cleanup"
             
-            BGTaskScheduler.shared.register(forTaskWithIdentifier: cleanupTaskId, using: DispatchQueue.main) { task in
-                Logger.shared.log("App \(self.episodeId)", "Executing cleanup task")
-                
-                let disposable = self.runCacheReindexTasks(lowImpact: true, completion: {
-                    Logger.shared.log("App \(self.episodeId)", "Completed cleanup task")
-                    
-                    task.setTaskCompleted(success: true)
-                })
-                
-                task.expirationHandler = {
-                    disposable.dispose()
-                    task.setTaskCompleted(success: false)
-                }
-            }
-            
             BGTaskScheduler.shared.getPendingTaskRequests(completionHandler: { tasks in
                 if tasks.contains(where: { $0.identifier == cleanupTaskId }) {
                     Logger.shared.log("App \(self.episodeId)", "Already have a cleanup task pending")
@@ -2568,12 +2619,12 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         }
     }
 
-    private func patchgramPresentStorageReset(rootPath: String, recoverableAccounts: Set<String>) {
+    private func patchgramPresentStorageReset(rootPath: String, recoverableAccounts: Set<String>?) {
         self.patchgramStorageResetPromptVisible = true
         let defaults = UserDefaults.standard
-        let metadata = defaults.bool(forKey: PatchgramStorageReset.metadataKey)
+        let metadata = recoverableAccounts != nil && defaults.bool(forKey: PatchgramStorageReset.metadataKey)
         let cache = defaults.bool(forKey: PatchgramStorageReset.cacheKey)
-        let keys = (metadata ? ["RESET_METADATA"] : []) + (cache ? ["RESET_CACHE"] : [])
+        let keys = (metadata ? ["RESET_METADATA"] : []) + (cache ? [recoverableAccounts == nil ? "RESET_MEDIA_ONLY" : "RESET_CACHE"] : [])
         let controller = PatchgramStorageResetController(
             title: keys.map { self.patchgramRecoveryString($0) }.joined(separator: " + "),
             message: keys.map { self.patchgramRecoveryString($0 + "_DESCRIPTION") }.joined(separator: "\n\n"),
@@ -2582,7 +2633,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             reset: { completion in
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
-                        try PatchgramStorageReset.perform(rootPath: rootPath, metadata: metadata, cache: cache, recoverableAccounts: recoverableAccounts)
+                        try PatchgramStorageReset.perform(rootPath: rootPath, metadata: metadata, cache: cache, recoverableAccounts: recoverableAccounts ?? [])
                         if metadata { defaults.set(false, forKey: PatchgramStorageReset.metadataKey) }
                         if cache { defaults.set(false, forKey: PatchgramStorageReset.cacheKey) }
                         defaults.synchronize()
@@ -2594,8 +2645,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                 }
             },
             cancel: {
-                defaults.set(false, forKey: PatchgramStorageReset.metadataKey)
-                defaults.set(false, forKey: PatchgramStorageReset.cacheKey)
+                if metadata { defaults.set(false, forKey: PatchgramStorageReset.metadataKey) }
+                if cache { defaults.set(false, forKey: PatchgramStorageReset.cacheKey) }
                 defaults.synchronize()
             }
         )

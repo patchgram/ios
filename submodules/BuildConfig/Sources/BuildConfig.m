@@ -426,9 +426,25 @@ API_AVAILABLE(ios(10))
     return [@"group." stringByAppendingString:baseAppBundleId];
 }
 
+// A private group is exactly <App ID prefix>.<bundle ID>.
++ (bool)patchgramIsPrivateGroup:(NSString *)group baseAppBundleId:(NSString *)bundleId {
+    if (![group isKindOfClass:NSString.class] || bundleId.length == 0) {
+        return false;
+    }
+    NSRange separator = [group rangeOfString:@"."];
+    return separator.location != NSNotFound && separator.location != 0
+        && [[group substringFromIndex:NSMaxRange(separator)] isEqualToString:bundleId];
+}
+
 // Where the key was sealed before it moved to the app group. Read by the main app only, and only
 // to re-seal it into the shared group.
 + (NSString * _Nullable)patchgramLegacyKeychainAccessGroup:(NSString * _Nonnull)baseAppBundleId {
+    // A re-signed app can have a different default Keychain group. A generic
+    // password found by bundleSeedId need not belong to the app's private group.
+    NSString *identifier = patchgramProcessEntitlements()[@"application-identifier"];
+    if ([self patchgramIsPrivateGroup:identifier baseAppBundleId:baseAppBundleId]) {
+        return identifier;
+    }
     NSString *bundleSeedId = [self bundleSeedId];
     if (bundleSeedId == nil) {
         return nil;
@@ -605,6 +621,25 @@ API_AVAILABLE(ios(10))
         }
         if (resultData == nil) {
             resultData = [self patchgramUnsealDatabaseKey:legacyKey path:sharedPath];
+        }
+    }
+
+    // A team transfer may retain explicit access to the prior private group.
+    // Only try signed groups for this exact bundle, and only against existing
+    // authenticated wrappers. Never create a key in a previous team's group.
+    if (isMainApp && sealedFileExists && resultData == nil) {
+        NSArray *groups = patchgramProcessEntitlements()[@"keychain-access-groups"];
+        if ([groups isKindOfClass:NSArray.class]) {
+            for (NSString *group in groups) {
+                if (![self patchgramIsPrivateGroup:group baseAppBundleId:baseAppBundleId] || [group isEqual:legacyGroup] || [group isEqual:sharedGroup]) {
+                    continue;
+                }
+                LocalPrivateKey *previous = [self patchgramDatabaseKey:group unavailable:NULL];
+                resultData = [self patchgramUnsealDatabaseKey:previous path:legacyPath] ?: [self patchgramUnsealDatabaseKey:previous path:sharedPath];
+                if (resultData != nil) {
+                    break;
+                }
+            }
         }
     }
 

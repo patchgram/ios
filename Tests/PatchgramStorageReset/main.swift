@@ -27,6 +27,21 @@ for path in ["accounts-metadata/atomic-state", "accounts-metadata/guard_db/guard
 for path in ["account-1/postbox/db", "account-1/postbox/media", "account-2/postbox/media", "accounts-metadata/media", "accounts-metadata/spotlight"] { precondition(!exists(cache, path), path) }
 try PatchgramStorageReset.perform(rootPath: cache.path, metadata: false, cache: true, recoverableAccounts: ["account-1"])
 
+// A failed key or index check means there is no verified authorization backup.
+let unavailable = try seed("unavailable")
+let protectedPaths = ["accounts-metadata/atomic-state.enc", ".tempkeyEncrypted", ".tempkeyEncryptedShared"]
+for path in protectedPaths {
+    try Data(path.utf8).write(to: unavailable.appendingPathComponent(path))
+}
+try PatchgramStorageReset.perform(rootPath: unavailable.path, metadata: false, cache: true, recoverableAccounts: [])
+for path in protectedPaths + ["accounts-metadata/db/settings", "account-1/postbox/db/messages", "account-2/postbox/db/messages"] {
+    let data = try Data(contentsOf: unavailable.appendingPathComponent(path))
+    precondition(data == Data(path.utf8), path)
+}
+for path in ["account-1/postbox/media", "account-2/postbox/media", "accounts-metadata/media"] {
+    precondition(!exists(unavailable, path), path)
+}
+
 let metadata = try seed("metadata")
 try PatchgramStorageReset.perform(rootPath: metadata.path, metadata: true, cache: false, recoverableAccounts: [])
 precondition(!exists(metadata, "accounts-metadata/db"))
