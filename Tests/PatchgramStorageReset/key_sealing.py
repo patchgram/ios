@@ -17,6 +17,10 @@ static NSDictionary *entitlements;
 static NSDictionary *patchgramProcessEntitlements(void) { return entitlements; }
 static LocalPrivateKey *previousKey;
 static LocalPrivateKey *privateKey;
+// The keychain without a group named: what the signature grants, and what it would let us create.
+static NSArray *grantedKeys;
+static LocalPrivateKey *creatableKey;
+static bool missingEntitlement;
 
 @interface Test : NSObject
 @end
@@ -27,12 +31,18 @@ static LocalPrivateKey *privateKey;
 test += source[source.index('+ (bool)patchgramIsPrivateGroup:'):source.index('// The enclave key that wraps')]
 test += '''
 + (LocalPrivateKey *)patchgramDatabaseKey:(NSString *)group unavailable:(bool *)unavailable {
-    if (unavailable) *unavailable = availableKey == nil;
+    if (unavailable) *unavailable = availableKey == nil && !missingEntitlement;
     if ([group isEqual:@"PREVIOUS.test"]) return previousKey;
     if ([group isEqual:@"CURRENT.test"]) return privateKey;
     return [group isEqual:@"shared"] ? availableKey : nil;
 }
 + (LocalPrivateKey *)patchgramAddDatabaseKey:(NSString *)group { mintAttempts++; return nil; }
++ (NSArray *)patchgramGrantedDatabaseKeys { return grantedKeys ?: @[]; }
++ (LocalPrivateKey *)patchgramAddDatabaseKeyToDefaultGroup {
+    mintAttempts++;
+    if (creatableKey) grantedKeys = @[creatableKey];
+    return creatableKey;
+}
 '''
 test += source[source.index('+ (DeviceSpecificEncryptionParameters * _Nullable)deviceSpecificEncryptionParameters'):source.index('+ (dispatch_queue_t)encryptionQueue')]
 test += '''
@@ -54,8 +64,10 @@ int main(int argc, char **argv) {
         NSData *bytes = [NSMutableData dataWithLength:48];
         assert([bytes writeToFile:raw atomically:YES]);
         #define LOAD(main) [Test deviceSpecificEncryptionParameters:root baseAppBundleId:@"test" isMainApp:main]
+        // The keychain is out of reach for now: the key on disk still opens the accounts, nothing
+        // is created and nothing is changed, so a later launch can seal it.
         assert(!LOAD(NO));
-        assert(!LOAD(YES));
+        assert([LOAD(YES).key isEqual:[bytes subdataWithRange:NSMakeRange(0,32)]]);
         assert(!mintAttempts);
         assert([[NSData dataWithContentsOfFile:raw] isEqual:bytes]);
         LocalPrivateKey *original = fresh();
@@ -94,7 +106,58 @@ int main(int argc, char **argv) {
         assert([LOAD(YES).key isEqual:migrated.key]);
         previousKey = nil;
         assert([LOAD(YES).key isEqual:migrated.key]);
-        puts("PASS: sealing, legacy migration, key unavailable, wrong device, reopen, fresh install, explicit group transfer");
+
+        // Re-signed with a profile for another app id: neither named group is granted.
+        #define NEW_ROOT(name) root = [[NSString stringWithUTF8String:argv[1]] stringByAppendingPathComponent:name]; \
+            assert([[NSFileManager defaultManager] createDirectoryAtPath:[root stringByAppendingPathComponent:@"accounts-metadata"] withIntermediateDirectories:YES attributes:nil error:NULL]); \
+            raw = [root stringByAppendingPathComponent:@".tempkey"]; oldPath = [root stringByAppendingPathComponent:@".tempkeyEncrypted"];
+        #define EXISTS(path) [[NSFileManager defaultManager] fileExistsAtPath:path]
+        NSData *expected = [bytes subdataWithRange:NSMakeRange(0,32)];
+        entitlements = @{@"application-identifier": @"CURRENT.other", @"keychain-access-groups": @[@"CURRENT.other"]};
+        availableKey = nil; privateKey = nil; previousKey = nil; missingEntitlement = true;
+
+        // The group the signature does grant seals the key, and the plaintext goes.
+        NEW_ROOT(@"resigned");
+        creatableKey = fresh();
+        assert([bytes writeToFile:raw atomically:YES]);
+        assert([LOAD(YES).key isEqual:expected]);
+        assert(!EXISTS(raw) && EXISTS(oldPath));
+        mintAttempts = 0;
+        NSData *sealedOnce = [NSData dataWithContentsOfFile:oldPath];
+        assert([LOAD(YES).key isEqual:expected]);
+        assert([[NSData dataWithContentsOfFile:oldPath] isEqual:sealedOnce]);
+        // Other granted keys with the same tag are tried, not just the first.
+        grantedKeys = @[fresh(), creatableKey];
+        assert([LOAD(YES).key isEqual:expected]);
+        assert([[NSData dataWithContentsOfFile:oldPath] isEqual:sealedOnce]);
+        // Only a key that cannot open the file: refuse, and keep the file.
+        grantedKeys = @[fresh()];
+        mintAttempts = 0;
+        assert(!LOAD(YES));
+        assert(!mintAttempts && [[NSData dataWithContentsOfFile:oldPath] isEqual:sealedOnce]);
+
+        // No keychain at all: the plaintext key keeps working, unchanged.
+        NEW_ROOT(@"nokeychain");
+        grantedKeys = nil; creatableKey = nil;
+        assert([bytes writeToFile:raw atomically:YES]);
+        assert([LOAD(YES).key isEqual:expected]);
+        assert([[NSData dataWithContentsOfFile:raw] isEqual:bytes] && !EXISTS(oldPath));
+        // A key from before the salt keeps the salt it was given once.
+        assert([expected writeToFile:raw atomically:YES]);
+        NSData *salt = LOAD(YES).salt;
+        assert(salt.length == 16 && [LOAD(YES).salt isEqual:salt] && [LOAD(YES).key isEqual:expected]);
+        // Accounts without any key are still refused.
+        assert([[NSFileManager defaultManager] removeItemAtPath:raw error:NULL]);
+        assert(!LOAD(YES) && !EXISTS(raw));
+        // A fresh install keeps the one key it made.
+        root = [root stringByAppendingPathComponent:@"fresh"];
+        NSData *made = LOAD(YES).key;
+        assert(made.length == 32 && [LOAD(YES).key isEqual:made]);
+        // Once a keychain is granted, the same key is sealed.
+        creatableKey = fresh();
+        assert([LOAD(YES).key isEqual:made]);
+        assert(!EXISTS([root stringByAppendingPathComponent:@".tempkey"]));
+        puts("PASS: sealing, legacy migration, key unavailable, wrong device, reopen, fresh install, explicit group transfer, re-signed install, no keychain");
     }
 }
 '''

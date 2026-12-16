@@ -513,7 +513,42 @@ API_AVAILABLE(ios(10))
     if (accessGroup == nil) {
         return nil;
     }
+    return [self patchgramCreateDatabaseKey:accessGroup];
+}
 
+// For an install re-signed with a profile of another app id, which is granted neither named group:
+// the Keychain puts the key into the group the signature does grant.
++ (LocalPrivateKey * _Nullable)patchgramAddDatabaseKeyToDefaultGroup API_AVAILABLE(ios(10)) {
+    return [self patchgramCreateDatabaseKey:nil];
+}
+
+// Every sealing key this signature can reach, whatever its group. Reads only.
++ (NSArray<LocalPrivateKey *> * _Nonnull)patchgramGrantedDatabaseKeys API_AVAILABLE(ios(10)) {
+    NSDictionary *query = @{
+        (id)kSecClass: (id)kSecClassKey,
+        (id)kSecAttrApplicationTag: [patchgramDatabaseKeyTag dataUsingEncoding:NSUTF8StringEncoding],
+        (id)kSecAttrKeyType: (id)kSecAttrKeyTypeECSECPrimeRandom,
+        (id)kSecMatchLimit: (id)kSecMatchLimitAll,
+        (id)kSecReturnRef: @YES
+    };
+    CFTypeRef found = NULL;
+    if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &found) != errSecSuccess || found == NULL) {
+        return @[];
+    }
+    NSMutableArray<LocalPrivateKey *> *keys = [[NSMutableArray alloc] init];
+    for (id item in (NSArray *)CFBridgingRelease(found)) {
+        SecKeyRef privateKey = (__bridge SecKeyRef)item;
+        SecKeyRef publicKey = SecKeyCopyPublicKey(privateKey);
+        if (publicKey) {
+            [keys addObject:[[LocalPrivateKey alloc] initWithPrivateKey:privateKey publicKey:publicKey]];
+            CFRelease(publicKey);
+        }
+    }
+    return keys;
+}
+
+// nil names no group, which is the Keychain's own choice: the first one the signature grants.
++ (LocalPrivateKey * _Nullable)patchgramCreateDatabaseKey:(NSString * _Nullable)accessGroup API_AVAILABLE(ios(10)) {
 #if TARGET_OS_SIMULATOR
     // The simulator has no enclave. Keep the software wrapping key in its Keychain.
     SecAccessControlCreateFlags flags = 0;
@@ -524,18 +559,21 @@ API_AVAILABLE(ios(10))
     if (access == NULL) {
         return nil;
     }
+    NSMutableDictionary *privateKeyAttributes = [@{
+        (id)kSecAttrIsPermanent: @YES,
+        (id)kSecAttrApplicationTag: [patchgramDatabaseKeyTag dataUsingEncoding:NSUTF8StringEncoding],
+        (id)kSecAttrAccessControl: (__bridge id)access,
+    } mutableCopy];
+    if (accessGroup != nil) {
+        privateKeyAttributes[(id)kSecAttrAccessGroup] = accessGroup;
+    }
     NSDictionary *attributes = @{
         (id)kSecAttrKeyType: (id)kSecAttrKeyTypeECSECPrimeRandom,
         (id)kSecAttrKeySizeInBits: @256,
 #if !TARGET_OS_SIMULATOR
         (id)kSecAttrTokenID: (id)kSecAttrTokenIDSecureEnclave,
 #endif
-        (id)kSecPrivateKeyAttrs: @{
-            (id)kSecAttrIsPermanent: @YES,
-            (id)kSecAttrApplicationTag: [patchgramDatabaseKeyTag dataUsingEncoding:NSUTF8StringEncoding],
-            (id)kSecAttrAccessControl: (__bridge id)access,
-            (id)kSecAttrAccessGroup: (id)accessGroup,
-        },
+        (id)kSecPrivateKeyAttrs: privateKeyAttributes,
     };
 
     CFErrorRef error = NULL;
@@ -577,6 +615,11 @@ API_AVAILABLE(ios(10))
 //                            is why rolling back from it lost every account: build 35 found its own
 //                            key, could not open the file with it, and minted a fresh key over the
 //                            only copy that opened the databases.
+//
+// An install re-signed with a profile of another app id is granted neither group. Its key lives in
+// whichever group the signature does grant, and seals .tempkeyEncrypted. With no Keychain at all the
+// key stays in .tempkey, as it did before the sealing: refusing to start would lock the user out of
+// accounts this very file opens. Such an install is sealed on the first launch that can do it.
 //
 // Hence: read every combination of key and file, and never mint a new key while a sealed file
 // exists that we simply could not open — a wrong key silently resets the account manager, and that
@@ -636,6 +679,19 @@ API_AVAILABLE(ios(10))
                 }
                 LocalPrivateKey *previous = [self patchgramDatabaseKey:group unavailable:NULL];
                 resultData = [self patchgramUnsealDatabaseKey:previous path:legacyPath] ?: [self patchgramUnsealDatabaseKey:previous path:sharedPath];
+                if (resultData != nil) {
+                    break;
+                }
+            }
+        }
+    }
+
+    if (@available(iOS 10, *)) {
+        // Re-signed with another app id: the key is in a group named after neither bundle. Opening
+        // the file authenticates it, so any reachable key with our tag may be tried.
+        if (isMainApp && sealedFileExists && resultData == nil) {
+            for (LocalPrivateKey *granted in [self patchgramGrantedDatabaseKeys]) {
+                resultData = [self patchgramUnsealDatabaseKey:granted path:legacyPath] ?: [self patchgramUnsealDatabaseKey:granted path:sharedPath];
                 if (resultData != nil) {
                     break;
                 }
@@ -707,10 +763,20 @@ API_AVAILABLE(ios(10))
             legacyKey = [self patchgramDatabaseKey:legacyGroup unavailable:NULL];
             bool sealedShared = [self patchgramSealDatabaseKey:resultData key:sharedKey path:sharedPath];
             bool sealedLegacy = [self patchgramSealDatabaseKey:resultData key:legacyKey path:legacyPath];
-            if (!sealedShared && !sealedLegacy) {
-                return nil;
+            bool sealed = sealedShared || sealedLegacy || [self patchgramSealWithGrantedDatabaseKey:resultData path:legacyPath];
+            // Create a key only when the Keychain answered: one that is out of reach may hold ours.
+            if (!sealed && !sharedUnavailable && !legacyUnavailable && [self patchgramAddDatabaseKeyToDefaultGroup] != nil) {
+                sealed = [self patchgramSealWithGrantedDatabaseKey:resultData path:legacyPath];
             }
-            if ([fileManager fileExistsAtPath:plaintextPath] && ![fileManager removeItemAtPath:plaintextPath error:nil]) {
+            if (!sealed) {
+                // Nothing can seal it here. Keep the key readable; rewriting it only when it is new
+                // (a fresh install, or a salt just added) so a good file is never touched. A key that
+                // came out of a sealed file stays there and is never written in the clear.
+                if (!sealedFileExists && ![[NSData dataWithContentsOfFile:plaintextPath] isEqualToData:resultData]
+                    && (![resultData writeToFile:plaintextPath options:NSDataWritingAtomic error:nil] || ![[NSData dataWithContentsOfFile:plaintextPath] isEqualToData:resultData])) {
+                    return nil;
+                }
+            } else if ([fileManager fileExistsAtPath:plaintextPath] && ![fileManager removeItemAtPath:plaintextPath error:nil]) {
                 return nil;
             }
         } else {
@@ -721,6 +787,23 @@ API_AVAILABLE(ios(10))
     NSData *key = [resultData subdataWithRange:NSMakeRange(0, 32)];
     NSData *salt = [resultData subdataWithRange:NSMakeRange(32, 16)];
     return [[DeviceSpecificEncryptionParameters alloc] initWithKey:key salt:salt];
+}
+
+// Seals with a key read back from the Keychain, never with one that was only just created: what
+// matters is that the next launch finds it.
++ (bool)patchgramSealWithGrantedDatabaseKey:(NSData * _Nonnull)data path:(NSString * _Nonnull)path API_AVAILABLE(ios(10)) {
+    NSArray<LocalPrivateKey *> *keys = [self patchgramGrantedDatabaseKeys];
+    for (LocalPrivateKey *key in keys) {
+        if ([[self patchgramUnsealDatabaseKey:key path:path] isEqualToData:data]) {
+            return true;
+        }
+    }
+    for (LocalPrivateKey *key in keys) {
+        if ([self patchgramSealDatabaseKey:data key:key path:path]) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // nil for anything that is not a key we can use: no key, no file, a file sealed with another key.

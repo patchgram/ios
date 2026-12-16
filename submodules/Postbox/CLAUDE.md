@@ -25,6 +25,10 @@ Tested in `Postbox/Tests/SqliteValueBoxRecoveryPolicyTests.swift`. The app and i
 - The same owner fold gates in-place reencryption (`forceEncryptionIfNoSet`): a non-owner never rewrites the live file.
 - `.tempkey` creation in `BuildConfig.m` is serialized across processes with `flock` on `.tempkey.lock`: two
   generators would each key a database with material only one of them persisted.
+- **An install whose signature grants neither Keychain group must still open** (re-signed with a wildcard profile or
+  another app id): `BuildConfig.m` then seals the key in whatever group the signature does grant, and with no Keychain
+  at all leaves it in `.tempkey`. Refusing there locked such users out of intact accounts (builds 119 and 120). After
+  the sealing a build up to 118 cannot open that install any more. Test: `Tests/PatchgramStorageReset/key_sealing.py`.
 
 ## Chat list views of chosen chats (`ChatListFilterPredicate(onlyPeerIds:includeAdditionalPeerGroupIds:)`)
 
