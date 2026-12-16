@@ -877,6 +877,14 @@ above it. The mode is `MediaEditorValues.patchgramVideoSendMode` (`standard`, `m
 - Every `MediaEditorValues(...)` built from `self` in `MediaEditorValues.swift` must pass the mode through, or an update
   silently drops it.
 
+## Patchgram hide my story view
+
+Misc → Stories → "Hide my view" (`PatchgramRuntime.hideMyStoryView`, Premium) holds back `stories.readStories` and
+`stories.incrementStoryViews` only. A watched story is still marked as watched on this device
+(`_internal_markStoryAsSeen`), so the rings in the chat list, its header and the profile clear. The server's
+`max_read_id` then stays behind this device's: a path that stores the server's value must go through
+`_internal_mergedStoryMaxReadId`, or the next story list refresh makes those stories unseen again.
+
 ## Patchgram file rename
 
 "Rename File" in the message menu (`PatchgramContextMenuAction.renameFile`, after Edit) changes a document's

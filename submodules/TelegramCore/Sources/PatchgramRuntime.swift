@@ -1799,8 +1799,8 @@ public final class PatchgramRuntime {
     public static var warnBeforeViewingStories: Bool = false
     public static var showRepostToStory: Bool = true
 
-    // Suppresses both local read-state advancement and the stories.readStories /
-    // stories.incrementStoryViews requests while leaving media loading untouched. The paid effect
+    // Suppresses the stories.readStories / stories.incrementStoryViews requests while leaving media
+    // loading untouched. A watched story is still marked as watched on this device. The paid effect
     // is the gate on the getter, not the row's visibility: a stored or imported `true` does nothing
     // without an active lease.
     @usableFromInline static var hideMyStoryViewValue = false

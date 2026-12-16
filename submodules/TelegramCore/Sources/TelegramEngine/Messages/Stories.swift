@@ -2119,11 +2119,22 @@ func _internal_deleteStories(account: Account, peerId: PeerId, ids: [Int32]) -> 
     }
 }
 
+/// The read position to store for a peer when the server reports its own. The server's may be behind this device's: under
+/// "Hide my view" a watched story is marked here only, and a pending `stories.readStories` has not arrived yet. A read
+/// position never moves back, so the later of the two is kept (as `applyUpdateReadStories` and the story poll do).
+func _internal_mergedStoryMaxReadId(transaction: Transaction, peerId: PeerId, serverMaxReadId: Int32?) -> Int32 {
+    let localMaxReadId = transaction.getPeerStoryState(peerId: peerId)?.entry.get(Stories.PeerState.self)?.maxReadId ?? 0
+    return max(0, max(localMaxReadId, serverMaxReadId ?? 0))
+}
+
 func _internal_markStoryAsSeen(account: Account, peerId: PeerId, id: Int32, asPinned: Bool) -> Signal<Never, NoError> {
-    if PatchgramRuntime.hideMyStoryView {
-        return .complete()
-    }
+    // "Hide my view" keeps the view from the server only: the story still becomes watched on this device.
+    let hidesView = PatchgramRuntime.hideMyStoryView
     if asPinned {
+        // Only counts a view on the server; nothing is marked locally.
+        if hidesView {
+            return .complete()
+        }
         return account.postbox.transaction { transaction -> Api.InputPeer? in
             return transaction.getPeer(peerId).flatMap(apiInputPeer)
         }
@@ -2154,7 +2165,9 @@ func _internal_markStoryAsSeen(account: Account, peerId: PeerId, id: Int32, asPi
             
             #if DEBUG && false
             #else
-            _internal_addSynchronizeViewStoriesOperation(peerId: peerId, storyId: id, transaction: transaction)
+            if !hidesView {
+                _internal_addSynchronizeViewStoriesOperation(peerId: peerId, storyId: id, transaction: transaction)
+            }
             #endif
             
             return transaction.getPeer(peerId).flatMap(apiInputUser)

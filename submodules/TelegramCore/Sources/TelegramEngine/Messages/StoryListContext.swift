@@ -511,7 +511,7 @@ public final class StorySubscriptionsContext {
                                 
                                 transaction.setStoryItems(peerId: peerId, items: updatedPeerEntries)
                                 transaction.setPeerStoryState(peerId: peerId, state: Stories.PeerState(
-                                    maxReadId: maxReadId ?? 0
+                                    maxReadId: _internal_mergedStoryMaxReadId(transaction: transaction, peerId: peerId, serverMaxReadId: maxReadId)
                                 ).postboxRepresentation)
                             }
                         }
@@ -3048,7 +3048,7 @@ public final class PeerExpiringStoryListContext {
                                 }
 
                                 transaction.setPeerStoryState(peerId: peerId, state: Stories.PeerState(
-                                    maxReadId: maxReadId ?? 0
+                                    maxReadId: _internal_mergedStoryMaxReadId(transaction: transaction, peerId: peerId, serverMaxReadId: maxReadId)
                                 ).postboxRepresentation)
                             }
 
