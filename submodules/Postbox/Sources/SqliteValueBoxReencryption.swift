@@ -43,8 +43,8 @@ final class SqliteValueBoxOwnerLock {
     static func acquire(databasePath: String, timeout: Double) -> SqliteValueBoxOwnerLock? {
         let fd = Darwin.open(self.lockPath(databasePath: databasePath), O_RDWR | O_CREAT, S_IRUSR | S_IWUSR)
         if fd < 0 {
-            postboxLog("SqliteValueBox: the owner lock for \(databasePath) could not be opened (errno \(errno)), continuing without it")
-            return SqliteValueBoxOwnerLock(fd: -1)
+            postboxLog("SqliteValueBox: the owner lock for \(databasePath) could not be opened (errno \(errno))")
+            return nil
         }
         let start = CFAbsoluteTimeGetCurrent()
         var lastReport = start
@@ -57,9 +57,9 @@ final class SqliteValueBoxOwnerLock {
             }
             let error = errno
             if error != EWOULDBLOCK && error != EINTR {
-                postboxLog("SqliteValueBox: the owner lock for \(databasePath) failed (errno \(error)), continuing without it")
+                postboxLog("SqliteValueBox: the owner lock for \(databasePath) failed (errno \(error))")
                 Darwin.close(fd)
-                return SqliteValueBoxOwnerLock(fd: -1)
+                return nil
             }
             let now = CFAbsoluteTimeGetCurrent()
             if now - start >= timeout {

@@ -840,7 +840,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             self.patchgramPresentStorageReset(rootPath: rootPath, recoverableAccounts: recoverableAccounts)
             return true
         }
-        let encryptionParameters = ValueBoxEncryptionParameters(forceEncryptionIfNoSet: false, key: ValueBoxEncryptionParameters.Key(data: deviceSpecificEncryptionParameters.key)!, salt: ValueBoxEncryptionParameters.Salt(data: deviceSpecificEncryptionParameters.salt)!)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.accountDatabaseUnavailable(_:)), name: accountStorageOpenFailed, object: nil)
+        let encryptionParameters = ValueBoxEncryptionParameters(forceEncryptionIfNoSet: true, key: ValueBoxEncryptionParameters.Key(data: deviceSpecificEncryptionParameters.key)!, salt: ValueBoxEncryptionParameters.Salt(data: deviceSpecificEncryptionParameters.salt)!)
         
         TempBox.initializeShared(basePath: rootPath, processType: "app", launchSpecificId: Int64.random(in: Int64.min ... Int64.max))
         
@@ -2549,6 +2550,23 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             return key
         }
         return bundle.localizedString(forKey: key, value: key, table: "Root")
+    }
+
+    private var accountStorageAlertVisible = false
+
+    @objc private func accountDatabaseUnavailable(_ notification: Notification) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.accountStorageAlertVisible else {
+                return
+            }
+            self.accountStorageAlertVisible = true
+            let alert = UIAlertController(title: "Account storage unavailable", message: "Patchgram could not open or encrypt an account. Keep the app installed. Check free space, unlock the device and try again.", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Retry", style: .default, handler: { [weak self] _ in
+                self?.accountStorageAlertVisible = false
+                retryAccountStorageOpen()
+            }))
+            self.mainWindow?.presentNative(alert)
+        }
     }
 
     private func patchgramPresentStorageReset(rootPath: String, recoverableAccounts: Set<String>) {

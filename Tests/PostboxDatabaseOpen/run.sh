@@ -9,7 +9,9 @@ trap 'rm -rf "$BUILD_DIR"' EXIT
 mkdir "$BUILD_DIR/sqlcipher"
 cp submodules/sqlcipher/PublicHeaders/sqlcipher/sqlite3.h "$BUILD_DIR/sqlcipher/"
 printf 'module sqlcipher { header "sqlite3.h" export * }\n' > "$BUILD_DIR/sqlcipher/module.modulemap"
-xcrun clang -w -DSQLITE_HAS_CODEC=1 -DSQLCIPHER_CRYPTO_CC=1 -DSQLITE_TEMP_STORE=2 -DSQLITE_ENABLE_FTS5 -DSQLITE_OMIT_LOAD_EXTENSION -c submodules/sqlcipher/Sources/sqlite3.c -o "$BUILD_DIR/sqlite3.o"
+# Keep codec initialization and SQLCipher defaults in sync with the app.
+codec_flags=$(sed -n 's/^[[:space:]]*"\(-D[^"]*\)",.*/\1/p' submodules/sqlcipher/BUILD)
+xcrun clang -w $codec_flags -c submodules/sqlcipher/Sources/sqlite3.c -o "$BUILD_DIR/sqlite3.o"
 xcrun swiftc -emit-library -emit-module -module-name SwiftSignalKit submodules/SSignalKit/SwiftSignalKit/Source/*.swift -o "$BUILD_DIR/libSwiftSignalKit.dylib" -emit-module-path "$BUILD_DIR/SwiftSignalKit.swiftmodule"
 xcrun swiftc -emit-library -emit-module -module-name CryptoUtils Tests/PostboxDatabaseOpen/CryptoUtils.swift -o "$BUILD_DIR/libCryptoUtils.dylib" -emit-module-path "$BUILD_DIR/CryptoUtils.swiftmodule"
 # Reuse the production buffer implementations without pulling in the unrelated
@@ -24,6 +26,7 @@ PY
 xcrun swiftc -I "$BUILD_DIR" -L "$BUILD_DIR" -lSwiftSignalKit -lCryptoUtils -framework Security \
   "$BUILD_DIR/sqlite3.o" "$BUILD_DIR/Buffers.swift" \
   submodules/Postbox/Sources/Database.swift \
+  submodules/Postbox/Sources/SqliteValueBoxReencryption.swift \
   submodules/Postbox/Sources/SqliteValueBox.swift \
   submodules/Postbox/Sources/ValueBox.swift \
   submodules/Postbox/Sources/ValueBoxKey.swift \
@@ -31,7 +34,7 @@ xcrun swiftc -I "$BUILD_DIR" -L "$BUILD_DIR" -lSwiftSignalKit -lCryptoUtils -fra
   Tests/PostboxDatabaseOpen/Types.swift Tests/PostboxDatabaseOpen/main.swift \
   -o "$BUILD_DIR/tests"
 result=0
-for scenario in diagnostics descriptors unavailable persistent storage; do
+for scenario in encryption diagnostics descriptors unavailable persistent storage; do
   "$BUILD_DIR/tests" "$scenario" || result=1
 done
 exit "$result"

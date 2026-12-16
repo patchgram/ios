@@ -310,13 +310,22 @@ public enum AccountResult {
     case authorized(Account)
 }
 
+/// Posted if the main app could not safely open an account database.
+public let accountStorageOpenFailed = Notification.Name("PatchgramAccountStorageOpenFailed")
+private let accountStorageRetries = ValuePipe<Void>()
+
+/// Retry only account opens that are currently waiting for storage to become available.
+public func retryAccountStorageOpen() {
+    accountStorageRetries.putNext(())
+}
+
 public func accountWithId(accountManager: AccountManager<TelegramAccountManagerTypes>, networkArguments: NetworkInitializationArguments, id: AccountRecordId, encryptionParameters: ValueBoxEncryptionParameters, supplementary: Bool, isSupportUser: Bool, rootPath: String, beginWithTestingEnvironment: Bool, backupData: AccountBackupData?, auxiliaryMethods: AccountAuxiliaryMethods, shouldKeepAutoConnection: Bool = true) -> Signal<AccountResult, NoError> {
     let path = "\(rootPath)/\(accountRecordIdPathName(id))"
     
     let postbox = openPostbox(
         basePath: path + "/postbox",
         seedConfiguration: telegramPostboxSeedConfiguration,
-        encryptionParameters: encryptionParameters,
+        encryptionParameters: encryptionParameters.requiringEncryption(),
         timestampForAbsoluteTimeBasedOperations: Int32(CFAbsoluteTimeGetCurrent() + NSTimeIntervalSince1970),
         isMainProcess: !supplementary,
         isTemporary: false,
@@ -327,6 +336,20 @@ public func accountWithId(accountManager: AccountManager<TelegramAccountManagerT
     )
     
     return postbox
+    |> castError(Void.self)
+    |> mapToSignal { result -> Signal<PostboxResult, Void> in
+        if case .error = result, !supplementary {
+            // Keep the account pending. Emitting an empty account would start a new login.
+            NotificationCenter.default.post(name: accountStorageOpenFailed, object: nil)
+            return .single(.upgrading(0.0))
+            |> then(accountStorageRetries.signal()
+                |> take(1)
+                |> castError(Void.self)
+                |> mapToSignal { _ -> Signal<PostboxResult, Void> in .fail(()) })
+        }
+        return .single(result)
+    }
+    |> restartIfError
     |> mapToSignal { result -> Signal<AccountResult, NoError> in
         switch result {
             case let .upgrading(progress):
@@ -1907,7 +1930,7 @@ public func standaloneStateManager(
     let postbox = openPostbox(
         basePath: path + "/postbox",
         seedConfiguration: telegramPostboxSeedConfiguration,
-        encryptionParameters: encryptionParameters,
+        encryptionParameters: encryptionParameters.requiringEncryption(),
         timestampForAbsoluteTimeBasedOperations: Int32(CFAbsoluteTimeGetCurrent() + NSTimeIntervalSince1970),
         isMainProcess: false,
         isTemporary: false,

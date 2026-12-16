@@ -1999,6 +1999,11 @@ public func openPostbox(basePath: String, seedConfiguration: SeedConfiguration, 
                 
                 if let userVersion = userVersion {
                     if userVersion != currentUserVersion {
+                        if encryptionParameters.requiresEncryption && (userVersion > currentUserVersion || registeredUpgrades()[userVersion] == nil) {
+                            postboxLog("Unsupported account schema, keeping database intact")
+                            subscriber.putNext(.error)
+                            return
+                        }
                         if isTemporary {
                             postboxLog("openPostbox, isTemporary = true, not upgrading")
                             subscriber.putNext(.error)

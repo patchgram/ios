@@ -26,10 +26,100 @@ func readOnce<T>(_ signal: Signal<T, NoError>) -> T {
 }
 
 let root = NSTemporaryDirectory() + "postbox-open-" + UUID().uuidString
-try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
+if CommandLine.arguments[1] != "interrupt" {
+    try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
+}
 defer { try? FileManager.default.removeItem(atPath: root) }
 
 switch CommandLine.arguments[1] {
+case "encryption", "interrupt":
+    let child = CommandLine.arguments[1] == "interrupt"
+    let fixtureRoot = child ? CommandLine.arguments[2] : root
+    let queue = Queue(name: "account-encryption-test")
+    queue.sync {
+        let path = fixtureRoot + "/db_sqlite"
+        func parameters(_ seed: UInt8) -> ValueBoxEncryptionParameters {
+            return ValueBoxEncryptionParameters(forceEncryptionIfNoSet: false, key: .init(data: Data(repeating: seed, count: 32))!, salt: .init(data: Data(repeating: seed, count: 16))!).requiringEncryption()
+        }
+        let target = parameters(1)
+        let otherDevice = parameters(2)
+        func open(_ parameters: ValueBoxEncryptionParameters?, owner: Bool = true) -> SqliteValueBox? {
+            return SqliteValueBox(basePath: fixtureRoot, queue: queue, isTemporary: !owner, isReadOnly: !owner, useCaches: false, removeDatabaseOnError: owner, encryptionParameters: parameters, upgradeProgress: { _ in })
+        }
+        let table = ValueBoxTable(id: 1000, keyType: .int64, compactValuesOnCreation: false)
+        let key = ValueBoxKey(length: 8)
+        key.setInt64(0, value: 42)
+        let marker = Data("synthetic account record".utf8)
+        func writeFixture(_ box: SqliteValueBox) {
+            box.begin()
+            box.set(table, key: key, value: MemoryBuffer(data: marker))
+            box.fullTextSet(ValueBoxFullTextTable(id: 2000), collectionId: "c", itemId: "item", contents: "synthetic search", tags: "")
+            box.commit()
+            box.internalClose()
+        }
+        func verifyEncrypted() {
+            check(SqliteValueBox.probeDatabaseKeyState(basePath: root, encryptionParameters: target) == .current, "database requires its device key")
+            check(SqliteValueBox.probeDatabaseKeyState(basePath: root, encryptionParameters: otherDevice) == .unreadable, "foreign key rejected")
+            check(open(otherDevice) == nil, "wrong key cannot reset the database")
+            for owner in [true, false] {
+                guard let box = open(target, owner: owner) else { fatalError("encrypted reopen") }
+                box.begin()
+                guard let value = box.get(table, key: key) else { fatalError("record lost") }
+                check(Data(bytes: value.memory, count: value.length) == marker, "record unchanged")
+                box.commit()
+                box.internalClose()
+            }
+        }
+        if child {
+            SqliteValueBox.setReencryptionStepObserver(databasePath: path, { step in
+                if step.rawValue == CommandLine.arguments[3] {
+                    _exit(77)
+                }
+                return true
+            })
+            _ = open(target)
+            fatalError("interruption point not reached")
+        }
+        let lockPath = SqliteValueBoxOwnerLock.lockPath(databasePath: path)
+        try! FileManager.default.createDirectory(atPath: lockPath, withIntermediateDirectories: false)
+        check(open(target) == nil, "owner lock is mandatory for account storage")
+        try! FileManager.default.removeItem(atPath: lockPath)
+        writeFixture(open(target)!)
+        verifyEncrypted()
+        SqliteValueBox.removeDatabaseFiles(databasePath: path)
+        writeFixture(open(nil)!)
+        check(open(target, owner: false) == nil, "extensions reject legacy plaintext")
+        SqliteValueBox.setReencryptionFreeSpaceProvider(databasePath: path, { 0 })
+        check(open(target) == nil, "no plaintext fallback on low disk")
+        SqliteValueBox.setReencryptionFreeSpaceProvider(databasePath: path, nil)
+        for stop in [SqliteValueBoxReencryptionStep.exclusive, .exported, .verified, .sourceSidecarsRemoved] {
+            var interrupted = false
+            SqliteValueBox.setReencryptionStepObserver(databasePath: path, { step in
+                if step == stop {
+                    interrupted = true
+                    return false
+                }
+                return true
+            })
+            check(open(target) == nil && interrupted, "failed migration must block opening at \(stop)")
+            check(SqliteValueBox.probeDatabaseKeyState(basePath: root, encryptionParameters: target) == .plaintext, "source retained until replacement")
+        }
+        SqliteValueBox.setReencryptionStepObserver(databasePath: path, nil)
+        // Terminate without running Swift cleanup on both sides of the atomic rename.
+        for stop in [SqliteValueBoxReencryptionStep.verified, .renamed] {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+            process.arguments = ["interrupt", root, stop.rawValue]
+            try! process.run()
+            process.waitUntilExit()
+            check(process.terminationStatus == 77, "simulated process termination")
+            let state = SqliteValueBox.probeDatabaseKeyState(basePath: root, encryptionParameters: target)
+            check(state == (stop == .verified ? .plaintext : .current), "atomic replacement after crash")
+        }
+        guard let migrated = open(target) else { fatalError("retry failed: \(takeLogs().suffix(20))") }
+        migrated.internalClose()
+        verifyEncrypted()
+    }
 case "diagnostics":
     // Real CANTOPEN failures must preserve numeric OS/SQLite diagnostics without
     // logging database paths or account identifiers at this boundary.

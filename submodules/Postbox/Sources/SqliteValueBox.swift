@@ -400,10 +400,14 @@ public final class SqliteValueBox: ValueBox {
 
         postboxLog("Instance \(self) opening sqlite at \(path)")
 
+        let requiresEncryption = encryptionParameters?.requiresEncryption == true
         var ownerLock: SqliteValueBoxOwnerLock?
         if self.removeDatabaseOnError && !self.inMemory, let encryptionParameters = encryptionParameters, encryptionParameters.forceEncryptionIfNoSet || encryptionParameters.previous != nil {
             ownerLock = SqliteValueBoxOwnerLock.acquire(databasePath: path, timeout: SqliteValueBox.ownerLockTimeout)
             if ownerLock == nil {
+                if requiresEncryption {
+                    return nil
+                }
                 postboxLog("Opening without the owner lock")
             }
         }
@@ -443,7 +447,7 @@ public final class SqliteValueBox: ValueBox {
             
             // Extensions must be able to retry a temporarily unavailable
             // database without probing, removing it, or terminating the process.
-            if isReadOnly || !self.removeDatabaseOnError {
+            if requiresEncryption || isReadOnly || !self.removeDatabaseOnError {
                 postboxLog("Database recovery disabled, returning open failure")
                 return nil
             }
@@ -576,8 +580,7 @@ public final class SqliteValueBox: ValueBox {
                     }
 
                     if !openedWithPreviousKey {
-                        // removeDatabaseOnError already folds in isReadOnly / isTemporary.
-                        if !self.removeDatabaseOnError {
+                        if requiresEncryption || !self.removeDatabaseOnError {
                             return nil
                         }
 
@@ -620,6 +623,10 @@ public final class SqliteValueBox: ValueBox {
 
             let hexKey = hexString(encryptionParameters.key.data + encryptionParameters.salt.data)
             
+            // Only the main account owner may initialize or migrate a database.
+            if requiresEncryption && !self.removeDatabaseOnError {
+                return nil
+            }
             let isEmptyOwnedDatabase = self.removeDatabaseOnError && !self.inMemory && SqliteValueBox.isEmptyDatabaseFile(databasePath: path)
             if FileManager.default.fileExists(atPath: path) && !isEmptyOwnedDatabase {
                 // Rewriting the file in place is the owner's job: a read-only or temporary
@@ -658,9 +665,7 @@ public final class SqliteValueBox: ValueBox {
                 }
                 if case .unreadable = freshProbe {
                     postboxLog("Encryption setup failed")
-                    //assert(false)
-
-                    if !self.removeDatabaseOnError {
+                    if requiresEncryption || !self.removeDatabaseOnError {
                         return nil
                     }
 
@@ -853,7 +858,7 @@ public final class SqliteValueBox: ValueBox {
         defer {
             preparedStatement.destroy()
         }
-        switch preparedStatement.tryStep(handle: database.handle, pathToRemoveOnError: self.pathToRemoveOnError) {
+        switch preparedStatement.tryStep(handle: database.handle, pathToRemoveOnError: self.encryptionParameters?.requiresEncryption == true ? nil : self.pathToRemoveOnError) {
         case .success:
             break
         case let .failure(error):
@@ -886,7 +891,7 @@ public final class SqliteValueBox: ValueBox {
     /// never-finishing open); a non-owning connection simply reports no database.
     private func failForUnavailableDatabase(code: Int32) -> Database? {
         postboxLog("Database unavailable (sqlite result \(code)), files left untouched [\(self.databasePath)]")
-        if self.removeDatabaseOnError {
+        if self.removeDatabaseOnError && self.encryptionParameters?.requiresEncryption != true {
             postboxLogSync()
             preconditionFailure("Database unavailable (sqlite result \(code))")
         }
@@ -2615,21 +2620,24 @@ public final class SqliteValueBox: ValueBox {
 
         if let shortfall = SqliteValueBox.reencryptionSpaceShortfall(databasePath: path) {
             postboxLog("Reencryption skipped: it needs \(shortfall.required) bytes free, \(shortfall.available) available; keeping the database's current encryption")
-            return database
+            return encryptionParameters.requiresEncryption ? nil : database
         }
 
         let reopenKeys: [String?]
         if SqliteValueBox.closeConnection(database) {
             switch SqliteValueBox.reencryptDatabaseFile(databasePath: path, sourceHexKey: sourceHexKey, target: encryptionParameters) {
             case .reencrypted:
-                reopenKeys = [targetHexKey, sourceHexKey]
+                reopenKeys = encryptionParameters.requiresEncryption ? [targetHexKey] : [targetHexKey, sourceHexKey]
             case let .failed(step, reason):
                 postboxLog("Reencryption did not complete (\(step?.rawValue ?? "open"): \(reason)), keeping the database's current encryption")
+                if encryptionParameters.requiresEncryption {
+                    return nil
+                }
                 reopenKeys = [sourceHexKey, targetHexKey]
             }
         } else {
             postboxLog("Reencryption skipped: the connection could not be closed")
-            return database
+            return encryptionParameters.requiresEncryption ? nil : database
         }
 
         for hexKey in reopenKeys {

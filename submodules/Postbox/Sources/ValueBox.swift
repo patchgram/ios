@@ -56,6 +56,8 @@ public struct ValueBoxEncryptionParameters {
         }
     }
 
+    // Account databases must never fall back to plaintext or be reset on a key mismatch.
+    private(set) var requiresEncryption = false
     public let forceEncryptionIfNoSet: Bool
     public let key: Key
     public let salt: Salt
@@ -68,7 +70,17 @@ public struct ValueBoxEncryptionParameters {
         self.previous = previous
     }
 
+    /// Require encrypted account storage and preserve existing files on open or migration failure.
+    public func requiringEncryption() -> ValueBoxEncryptionParameters {
+        var result = self.withForceEncryptionIfNoSet(true)
+        result.requiresEncryption = true
+        return result
+    }
+
     public func withForceEncryptionIfNoSet(_ forceEncryptionIfNoSet: Bool) -> ValueBoxEncryptionParameters {
+        if self.requiresEncryption {
+            return self
+        }
         return ValueBoxEncryptionParameters(forceEncryptionIfNoSet: forceEncryptionIfNoSet, key: self.key, salt: self.salt, previous: self.previous)
     }
 }

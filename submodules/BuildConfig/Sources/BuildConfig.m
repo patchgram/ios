@@ -498,14 +498,22 @@ API_AVAILABLE(ios(10))
         return nil;
     }
 
-    SecAccessControlRef access = SecAccessControlCreateWithFlags(kCFAllocatorDefault, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, kSecAccessControlPrivateKeyUsage, NULL);
+#if TARGET_OS_SIMULATOR
+    // The simulator has no enclave. Keep the software wrapping key in its Keychain.
+    SecAccessControlCreateFlags flags = 0;
+#else
+    SecAccessControlCreateFlags flags = kSecAccessControlPrivateKeyUsage;
+#endif
+    SecAccessControlRef access = SecAccessControlCreateWithFlags(kCFAllocatorDefault, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, flags, NULL);
     if (access == NULL) {
         return nil;
     }
     NSDictionary *attributes = @{
         (id)kSecAttrKeyType: (id)kSecAttrKeyTypeECSECPrimeRandom,
         (id)kSecAttrKeySizeInBits: @256,
+#if !TARGET_OS_SIMULATOR
         (id)kSecAttrTokenID: (id)kSecAttrTokenIDSecureEnclave,
+#endif
         (id)kSecPrivateKeyAttrs: @{
             (id)kSecAttrIsPermanent: @YES,
             (id)kSecAttrApplicationTag: [patchgramDatabaseKeyTag dataUsingEncoding:NSUTF8StringEncoding],
@@ -571,19 +579,14 @@ API_AVAILABLE(ios(10))
 
     LocalPrivateKey *sharedKey = nil;
     LocalPrivateKey *legacyKey = nil;
-    bool keyUnavailable = false;
+    bool sharedUnavailable = false;
+    bool legacyUnavailable = false;
     if (@available(iOS 10, *)) {
-        bool unavailable = false;
-        sharedKey = [self patchgramDatabaseKey:sharedGroup unavailable:&unavailable];
-        keyUnavailable = unavailable;
+        sharedKey = [self patchgramDatabaseKey:sharedGroup unavailable:&sharedUnavailable];
         // Only the app is entitled to its own group; an extension asking for it gets
         // errSecMissingEntitlement, which is exactly the "cannot use the key" answer.
         if (isMainApp) {
-            bool legacyUnavailable = false;
             legacyKey = [self patchgramDatabaseKey:legacyGroup unavailable:&legacyUnavailable];
-            if (legacyUnavailable) {
-                keyUnavailable = true;
-            }
         }
     }
 
@@ -611,7 +614,7 @@ API_AVAILABLE(ios(10))
         return nil;
     }
 
-    if (resultData == nil) {
+    if (resultData == nil && isMainApp) {
         // From before the sealing, or from a device where the enclave was never usable.
         NSData *plaintextData = [NSData dataWithContentsOfFile:plaintextPath];
         if (plaintextData != nil && plaintextData.length == 32 + 16) {
@@ -620,7 +623,7 @@ API_AVAILABLE(ios(10))
             // A key from before the salt was added to the file.
             NSMutableData *upgraded = [[NSMutableData alloc] initWithLength:32 + 16];
             int result = SecRandomCopyBytes(kSecRandomDefault, upgraded.length, [upgraded mutableBytes]);
-            assert(result == 0);
+            if (result != errSecSuccess) { return nil; }
             [plaintextData getBytes:upgraded.mutableBytes length:32];
             resultData = upgraded;
         }
@@ -644,44 +647,39 @@ API_AVAILABLE(ios(10))
                 break;
             }
         }
-        if (sealedFileExists || keyUnavailable || hasAccountStorage || directoryError != nil || [fileManager fileExistsAtPath:plaintextPath]) {
+        if (sealedFileExists || sharedUnavailable || legacyUnavailable || hasAccountStorage || directoryError != nil || [fileManager fileExistsAtPath:plaintextPath]) {
             return nil;
         }
 
         NSMutableData *randomData = [[NSMutableData alloc] initWithLength:32 + 16];
         int result = SecRandomCopyBytes(kSecRandomDefault, randomData.length, [randomData mutableBytes]);
-        assert(result == 0);
+        if (result != errSecSuccess) { return nil; }
         resultData = randomData;
     }
 
     // Sealing is the app's job as well: an extension hands back what it read and touches nothing.
     if (isMainApp) {
         if (@available(iOS 10, *)) {
-            if (sharedKey == nil) {
-                sharedKey = [self patchgramAddDatabaseKey:sharedGroup];
+            if (sharedKey == nil && !sharedUnavailable) {
+                [self patchgramAddDatabaseKey:sharedGroup];
             }
-            if (legacyKey == nil) {
-                legacyKey = [self patchgramAddDatabaseKey:legacyGroup];
+            if (legacyKey == nil && !legacyUnavailable) {
+                [self patchgramAddDatabaseKey:legacyGroup];
             }
+            // A re-signed app may have only its private Keychain group. Verify a persisted
+            // wrapper with a fresh Keychain lookup before retiring the legacy plaintext key.
+            sharedKey = [self patchgramDatabaseKey:sharedGroup unavailable:NULL];
+            legacyKey = [self patchgramDatabaseKey:legacyGroup unavailable:NULL];
             bool sealedShared = [self patchgramSealDatabaseKey:resultData key:sharedKey path:sharedPath];
             bool sealedLegacy = [self patchgramSealDatabaseKey:resultData key:legacyKey path:legacyPath];
-
-            if (sealedShared && sealedLegacy) {
-                if ([fileManager fileExistsAtPath:plaintextPath]) {
-                    [fileManager removeItemAtPath:plaintextPath error:nil];
-                }
-            } else if (!sealedShared && !sealedLegacy) {
-                // No usable enclave at all (no Secure Enclave, or the keychain will not have us).
-                // Refusing to start would lock the user out of their own accounts to protect them
-                // against a threat they may not have, so keep the old behaviour.
-                if (![resultData writeToFile:plaintextPath options:NSDataWritingAtomic error:nil] || ![[NSData dataWithContentsOfFile:plaintextPath] isEqualToData:resultData]) {
-                    return nil;
-                }
-            }
-        } else {
-            if (![resultData writeToFile:plaintextPath options:NSDataWritingAtomic error:nil] || ![[NSData dataWithContentsOfFile:plaintextPath] isEqualToData:resultData]) {
+            if (!sealedShared && !sealedLegacy) {
                 return nil;
             }
+            if ([fileManager fileExistsAtPath:plaintextPath] && ![fileManager removeItemAtPath:plaintextPath error:nil]) {
+                return nil;
+            }
+        } else {
+            return nil;
         }
     }
 
@@ -713,6 +711,9 @@ API_AVAILABLE(ios(10))
     if (key == nil) {
         return false;
     }
+    if ([[self patchgramUnsealDatabaseKey:key path:path] isEqualToData:data]) {
+        return true;
+    }
     NSData *encryptedData = [key encrypt:data];
     if (encryptedData == nil) {
         return false;
@@ -722,7 +723,8 @@ API_AVAILABLE(ios(10))
     if (verifyData == nil || ![verifyData isEqualToData:data]) {
         return false;
     }
-    return [encryptedData writeToFile:path options:NSDataWritingAtomic error:nil];
+    return [encryptedData writeToFile:path options:NSDataWritingAtomic error:nil]
+        && [[self patchgramUnsealDatabaseKey:key path:path] isEqualToData:data];
 }
 
 + (dispatch_queue_t)encryptionQueue {
