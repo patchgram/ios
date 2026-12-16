@@ -196,7 +196,6 @@ enum PatchgramProfileFieldIcons {
                 "multiGiftSending",
             ]),
             ("PatchgramNotification", [
-                "contextShowSaveAsNotificationSound",
                 "hideMentionNotifications",
                 "hideNotificationAccountName",
                 "hideReactionNotifications",

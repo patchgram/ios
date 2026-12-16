@@ -241,7 +241,6 @@ public struct PatchgramSettingsDeepLink: Equatable {
         "misc/rating/default-view": .init(page: "misc/rating", entry: "ratingDefaultView", requiresPremium: false),
         "misc/rating/show-remaining": .init(page: "misc/rating", entry: "ratingShowRemaining", requiresPremium: false),
         "misc/calls": .init(page: "misc", entry: "calls", requiresPremium: false),
-        "misc/notification-sounds": .init(page: "misc", entry: "notificationSounds", requiresPremium: false),
         // Chat Export moved from Misc to Extended Essentials; the old link opens it there.
         "settings/profiles": .init(page: "settings", entry: "profiles", requiresPremium: false),
         "settings/match-app-language": .init(page: "settings", entry: "languageAutomatic", requiresPremium: false),

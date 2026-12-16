@@ -127,7 +127,6 @@ import NavigationExpansionTransition
 import QrStudioScreen
 import PatchgramLegacyUI
 import PatchgramPeerInfoUI
-import PatchgramSounds
 import StoryPosterScreen
 import PeerInfoData
 import PeerInfoPanes
@@ -3988,12 +3987,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 return
             }
             
-            let soundController = notificationSoundSelectionController(context: strongSelf.context, updatedPresentationData: strongSelf.controller?.updatedPresentationData, isModal: true, currentSound: peerSettings.messageSound._asMessageSound(), defaultSound: globalSettings.groupChats.sound._asMessageSound(), patchgramCurrent: PatchgramNotificationSoundResolver.peerOverride(accountId: strongSelf.context.account.id.int64, peerId: strongSelf.peerId.toInt64()), patchgramCompletion: { patchgramSound in
-                guard let strongSelf = self else {
-                    return
-                }
-                PatchgramNotificationSoundResolver.setPeerOverride(accountManager: strongSelf.context.sharedContext.accountManager, accountId: strongSelf.context.account.id.int64, peerId: strongSelf.peerId.toInt64(), sound: patchgramSound)
-            }, completion: { sound in
+            let soundController = notificationSoundSelectionController(context: strongSelf.context, updatedPresentationData: strongSelf.controller?.updatedPresentationData, isModal: true, currentSound: peerSettings.messageSound._asMessageSound(), defaultSound: globalSettings.groupChats.sound._asMessageSound(), completion: { sound in
                 guard let strongSelf = self else {
                     return
                 }

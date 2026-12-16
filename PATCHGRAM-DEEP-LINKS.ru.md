@@ -294,7 +294,6 @@
 | `pg://misc` | Открыть раздел | — |
 | `pg://misc/calculation-suggestions` | Подсказки вычислений | — |
 | `pg://misc/look-up-ip-and-domains` | Смотреть IP и домены | — |
-| `pg://misc/notification-sounds` | Звуки уведомлений | — |
 | `pg://misc/whisper-messages` | Шёпот в сообщениях | — |
 | `pg://misc/downloader` | Загрузчик | — |
 | `pg://misc/downloader/audio-format` | Формат аудио | — |

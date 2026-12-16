@@ -236,7 +236,6 @@ let patchgramSettingsSearchEntries: [PatchgramSettingsSearchEntry] = [
     PatchgramSettingsSearchEntry(path: "appearance/stickers-emojis-keyboard/ttl", title: "Ttl", parents: ["Appearance", "Stickers & Emojis & Keyboard"], icon: "PatchgramEmoji"),
     PatchgramSettingsSearchEntry(path: "misc/calculation-suggestions", title: "Calculation suggestions", parents: ["Misc"], icon: "PatchgramCalc"),
     PatchgramSettingsSearchEntry(path: "misc/look-up-ip-and-domains", title: "Look up IP and domains", parents: ["Misc"], icon: "PatchgramServer"),
-    PatchgramSettingsSearchEntry(path: "misc/notification-sounds", title: "Notification sounds", parents: ["Misc"], icon: "PatchgramNotification"),
     PatchgramSettingsSearchEntry(path: "misc/whisper-messages", title: "Whisper messages", parents: ["Misc"], icon: "PatchgramBot"),
     PatchgramSettingsSearchEntry(path: "misc/downloader", title: "Downloader", parents: ["Misc"], icon: "PatchgramDownload"),
     PatchgramSettingsSearchEntry(path: "misc/downloader/audio-format", title: "Audio format", parents: ["Misc", "Downloader"], icon: "PatchgramMic"),

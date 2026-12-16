@@ -13,15 +13,11 @@ import AppBundle
 import LegacyMediaPickerUI
 import AVFoundation
 import UndoUI
-import TelegramUIPreferences
-import PatchgramPreferences
-import PatchgramSounds
 
 private struct NotificationSoundSelectionArguments {
     let account: Account
-
+    
     let selectSound: (PeerMessageSound) -> Void
-    let selectPatchgramSound: (PatchgramNotificationSound, Bool) -> Void
     let complete: () -> Void
     let cancel: () -> Void
     let upload: () -> Void
@@ -32,43 +28,31 @@ private enum NotificationSoundSelectionSection: Int32 {
     case cloud
     case modern
     case classic
-    case patchgram
 }
 
 private struct NotificationSoundSelectionState: Equatable {
     var selectedSound: PeerMessageSound
     var removedSounds: [PeerMessageSound]
-    // The Patchgram override riding alongside the stock selection. Non-nil wins over whatever the
-    // stock rows show; picking any stock row clears it. `patchgramRevision` only forces the entry
-    // list to rebuild after a pack sound finishes downloading.
-    var selectedPatchgramSound: PatchgramNotificationSound? = nil
-    var patchgramRevision: Int = 0
 }
 
 private enum NotificationSoundSelectionEntry: ItemListNodeEntry {
     enum StableId: Hashable {
         case index(Int32)
         case sound(PeerMessageSound.Id)
-        case patchgramSound(String)
     }
-
-    case patchgramHeader(String)
-    case patchgramSound(index: Int32, title: String, sound: PatchgramNotificationSound, selected: Bool, downloaded: Bool)
-
+    
     case cloudHeader(String)
     case uploadSound(String)
     case cloudInfo(String)
-
+    
     case modernHeader(PresentationTheme, String)
     case classicHeader(PresentationTheme, String)
     case none(section: NotificationSoundSelectionSection, theme: PresentationTheme, text: String, selected: Bool)
     case `default`(section: NotificationSoundSelectionSection, theme: PresentationTheme, text: String, selected: Bool)
     case sound(section: NotificationSoundSelectionSection, index: Int32, theme: PresentationTheme, text: String, sound: PeerMessageSound, selected: Bool, canBeDeleted: Bool)
-
+    
     var section: ItemListSectionId {
         switch self {
-            case .patchgramHeader, .patchgramSound:
-                return NotificationSoundSelectionSection.patchgram.rawValue
             case .cloudHeader, .uploadSound, .cloudInfo:
                 return NotificationSoundSelectionSection.cloud.rawValue
             case .modernHeader:
@@ -83,14 +67,9 @@ private enum NotificationSoundSelectionEntry: ItemListNodeEntry {
                 return section.rawValue
         }
     }
-
+    
     var sortId: Int32 {
         switch self {
-        // The Patchgram section leads the list; negative ids keep the stock numbering untouched.
-        case .patchgramHeader:
-            return -1000
-        case let .patchgramSound(index, _, _, _, _):
-            return -999 + index
         case .cloudHeader:
             return 0
         case .uploadSound:
@@ -109,10 +88,6 @@ private enum NotificationSoundSelectionEntry: ItemListNodeEntry {
                 return 1001
             case .classic:
                 return 2001
-            case .patchgram:
-                // Patchgram rows use the dedicated .patchgramSound case; these three stock cases
-                // are never constructed with the Patchgram section.
-                return -900
             }
         case let .default(section, _, _, _):
             switch section {
@@ -122,8 +97,6 @@ private enum NotificationSoundSelectionEntry: ItemListNodeEntry {
                 return 1002
             case .classic:
                 return 2002
-            case .patchgram:
-                return -900
             }
         case let .sound(section, index, _, _, _, _, _):
             switch section {
@@ -133,8 +106,6 @@ private enum NotificationSoundSelectionEntry: ItemListNodeEntry {
                 return 1003 + index
             case .classic:
                 return 2003 + index
-            case .patchgram:
-                return -900
             }
         }
     }
@@ -143,27 +114,13 @@ private enum NotificationSoundSelectionEntry: ItemListNodeEntry {
         switch self {
         case let .sound(_ , _, _, _, sound, _, _):
             return .sound(sound.id)
-        case let .patchgramSound(_, _, sound, _, _):
-            return .patchgramSound(sound.id)
         default:
             return .index(self.sortId)
         }
     }
-
+    
     static func ==(lhs: NotificationSoundSelectionEntry, rhs: NotificationSoundSelectionEntry) -> Bool {
         switch lhs {
-        case let .patchgramHeader(text):
-            if case .patchgramHeader(text) = rhs {
-                return true
-            } else {
-                return false
-            }
-        case let .patchgramSound(lhsIndex, lhsTitle, lhsSound, lhsSelected, lhsDownloaded):
-            if case let .patchgramSound(rhsIndex, rhsTitle, rhsSound, rhsSelected, rhsDownloaded) = rhs, lhsIndex == rhsIndex, lhsTitle == rhsTitle, lhsSound == rhsSound, lhsSelected == rhsSelected, lhsDownloaded == rhsDownloaded {
-                return true
-            } else {
-                return false
-            }
         case let .cloudHeader(text):
             if case .cloudHeader(text) = rhs {
                 return true
@@ -222,14 +179,6 @@ private enum NotificationSoundSelectionEntry: ItemListNodeEntry {
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
         let arguments = arguments as! NotificationSoundSelectionArguments
         switch self {
-        case let .patchgramHeader(text):
-            return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
-        case let .patchgramSound(_, title, sound, selected, downloaded):
-            // An undownloaded pack sound shows accented, like the upload row: tapping it fetches
-            // the file and then selects it.
-            return ItemListCheckboxItem(presentationData: presentationData, systemStyle: .glass, title: title, style: .left, textColor: downloaded ? .primary : .accent, checked: selected, zeroSeparatorInsets: false, sectionId: self.section, action: {
-                arguments.selectPatchgramSound(sound, downloaded)
-            })
         case let .cloudHeader(text):
             return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
         case let .uploadSound(text):
@@ -261,23 +210,11 @@ private enum NotificationSoundSelectionEntry: ItemListNodeEntry {
     }
 }
 
-private func notificationsAndSoundsEntries(presentationData: PresentationData, defaultSound: PeerMessageSound?, state: NotificationSoundSelectionState, notificationSoundList: NotificationSoundList?, patchgramSounds: [(sound: PatchgramNotificationSound, downloaded: Bool)]?) -> [NotificationSoundSelectionEntry] {
+private func notificationsAndSoundsEntries(presentationData: PresentationData, defaultSound: PeerMessageSound?, state: NotificationSoundSelectionState, notificationSoundList: NotificationSoundList?) -> [NotificationSoundSelectionEntry] {
     let selectedSound = resolvedNotificationSound(sound: state.selectedSound, notificationSoundList: notificationSoundList)
-    // While a Patchgram sound is chosen the stock rows stand down: exactly one checkmark on the
-    // screen at a time, or the reader cannot tell which sound will actually play.
-    let stockActive = state.selectedPatchgramSound == nil
-
+    
     var entries: [NotificationSoundSelectionEntry] = []
-
-    if let patchgramSounds, !patchgramSounds.isEmpty {
-        entries.append(.patchgramHeader("Patchgram"))
-        var index: Int32 = 0
-        for row in patchgramSounds {
-            entries.append(.patchgramSound(index: index, title: row.sound.title, sound: row.sound, selected: state.selectedPatchgramSound?.id == row.sound.id, downloaded: row.downloaded))
-            index += 1
-        }
-    }
-
+    
     entries.append(.cloudHeader(presentationData.strings.Notifications_TelegramTones))
     if let notificationSoundList = notificationSoundList {
         let cloudSounds = notificationSoundList.sounds.filter({ CloudSoundBuiltinCategory(id: $0.file.fileId.id) == nil })
@@ -289,7 +226,7 @@ private func notificationsAndSoundsEntries(presentationData: PresentationData, d
             if state.removedSounds.contains(where: { $0.id == sound.id }) {
                 continue
             }
-            entries.append(.sound(section: .cloud, index: Int32(entries.count), theme: presentationData.theme, text: localizedPeerNotificationSoundString(strings: presentationData.strings, notificationSoundList: notificationSoundList, sound: sound), sound: sound, selected: stockActive && selectedSound.id == sound.id, canBeDeleted: true))
+            entries.append(.sound(section: .cloud, index: Int32(entries.count), theme: presentationData.theme, text: localizedPeerNotificationSoundString(strings: presentationData.strings, notificationSoundList: notificationSoundList, sound: sound), sound: sound, selected: selectedSound.id == sound.id, canBeDeleted: true))
         }
     
         entries.append(.uploadSound(presentationData.strings.Notifications_UploadSound))
@@ -297,18 +234,18 @@ private func notificationsAndSoundsEntries(presentationData: PresentationData, d
         
         entries.append(.modernHeader(presentationData.theme, presentationData.strings.Notifications_AlertTones))
         if let defaultSound = defaultSound {
-            entries.append(.default(section: .modern, theme: presentationData.theme, text: localizedPeerNotificationSoundString(strings: presentationData.strings, notificationSoundList: notificationSoundList, sound: .default, default: defaultSound), selected: stockActive && selectedSound.id == .default))
+            entries.append(.default(section: .modern, theme: presentationData.theme, text: localizedPeerNotificationSoundString(strings: presentationData.strings, notificationSoundList: notificationSoundList, sound: .default, default: defaultSound), selected: selectedSound.id == .default))
         }
-        entries.append(.none(section: .modern, theme: presentationData.theme, text: localizedPeerNotificationSoundString(strings: presentationData.strings, notificationSoundList: notificationSoundList, sound: .none), selected: stockActive && selectedSound.id == .none))
+        entries.append(.none(section: .modern, theme: presentationData.theme, text: localizedPeerNotificationSoundString(strings: presentationData.strings, notificationSoundList: notificationSoundList, sound: .none), selected: selectedSound.id == .none))
         for i in 0 ..< modernSounds.count {
             let sound: PeerMessageSound = .cloud(fileId: modernSounds[i].file.fileId.id)
-            entries.append(.sound(section: .modern, index: Int32(100 + i), theme: presentationData.theme, text: localizedPeerNotificationSoundString(strings: presentationData.strings, notificationSoundList: notificationSoundList, sound: sound), sound: sound, selected: stockActive && sound.id == selectedSound.id, canBeDeleted: false))
+            entries.append(.sound(section: .modern, index: Int32(100 + i), theme: presentationData.theme, text: localizedPeerNotificationSoundString(strings: presentationData.strings, notificationSoundList: notificationSoundList, sound: sound), sound: sound, selected: sound.id == selectedSound.id, canBeDeleted: false))
         }
-
+        
         entries.append(.classicHeader(presentationData.theme, presentationData.strings.Notifications_ClassicTones))
         for i in 0 ..< classicSounds.count {
             let sound: PeerMessageSound = .cloud(fileId: classicSounds[i].file.fileId.id)
-            entries.append(.sound(section: .classic, index: Int32(200 + i), theme: presentationData.theme, text: localizedPeerNotificationSoundString(strings: presentationData.strings, notificationSoundList: notificationSoundList, sound: sound), sound: sound, selected: stockActive && sound.id == selectedSound.id, canBeDeleted: false))
+            entries.append(.sound(section: .classic, index: Int32(200 + i), theme: presentationData.theme, text: localizedPeerNotificationSoundString(strings: presentationData.strings, notificationSoundList: notificationSoundList, sound: sound), sound: sound, selected: sound.id == selectedSound.id, canBeDeleted: false))
         }
     }
     
@@ -321,9 +258,9 @@ private final class AudioPlayerWrapper: NSObject, AVAudioPlayerDelegate {
     
     init(url: URL, fileTypeHint: String = "mp3", completed: @escaping () -> Void) {
         self.completed = completed
-
+        
         super.init()
-
+        
         self.player = try? AVAudioPlayer(contentsOf: url, fileTypeHint: fileTypeHint)
         self.player?.delegate = self
     }
@@ -425,17 +362,8 @@ public func playSound(context: AccountContext, notificationSoundList: Notificati
     }
 }
 
-/// Preview playback for a staged Patchgram sound, through the same push-to-play audio session the
-/// stock preview uses.
-private func playPatchgramSoundPreview(context: AccountContext, fileName: String) -> Signal<Void, NoError> {
-    guard let fileURL = PatchgramNotificationSoundStore.fileURL(fileName: fileName), FileManager.default.fileExists(atPath: fileURL.path) else {
-        return .complete()
-    }
-    return patchgramPlaySoundPreview(context: context, url: fileURL)
-}
-
-/// Plays one local audio file through the push-to-play session. Public because the Patchgram
-/// settings screens preview their sounds through the exact same dance — one copy, one bug-surface.
+/// Plays one local audio file through the push-to-play session. Public because the
+/// soundpad settings preview their sounds the same way.
 public func patchgramPlaySoundPreview(context: AccountContext, url fileURL: URL) -> Signal<Void, NoError> {
     let fileTypeHint = fileURL.pathExtension.lowercased() == "mp3" ? "mp3" : "m4a"
     return Signal { subscriber in
@@ -472,9 +400,9 @@ public func patchgramPlaySoundPreview(context: AccountContext, url fileURL: URL)
     |> runOn(Queue.mainQueue())
 }
 
-public func notificationSoundSelectionController(context: AccountContext, updatedPresentationData: (initial: PresentationData, signal: Signal<PresentationData, NoError>)? = nil, isModal: Bool, currentSound: PeerMessageSound, defaultSound: PeerMessageSound?, patchgramCurrent: PatchgramNotificationSound? = nil, patchgramCompletion: ((PatchgramNotificationSound?) -> Void)? = nil, completion: @escaping (PeerMessageSound) -> Void) -> ViewController {
-    let statePromise = ValuePromise(NotificationSoundSelectionState(selectedSound: currentSound, removedSounds: [], selectedPatchgramSound: patchgramCurrent), ignoreRepeated: true)
-    let stateValue = Atomic(value: NotificationSoundSelectionState(selectedSound: currentSound, removedSounds: [], selectedPatchgramSound: patchgramCurrent))
+public func notificationSoundSelectionController(context: AccountContext, updatedPresentationData: (initial: PresentationData, signal: Signal<PresentationData, NoError>)? = nil, isModal: Bool, currentSound: PeerMessageSound, defaultSound: PeerMessageSound?, completion: @escaping (PeerMessageSound) -> Void) -> ViewController {
+    let statePromise = ValuePromise(NotificationSoundSelectionState(selectedSound: currentSound, removedSounds: []), ignoreRepeated: true)
+    let stateValue = Atomic(value: NotificationSoundSelectionState(selectedSound: currentSound, removedSounds: []))
     let updateState: ((NotificationSoundSelectionState) -> NotificationSoundSelectionState) -> Void = { f in
         statePromise.set(stateValue.modify { f($0) })
     }
@@ -487,66 +415,21 @@ public func notificationSoundSelectionController(context: AccountContext, update
     let playSoundDisposable = MetaDisposable()
     let soundActionDisposable = MetaDisposable()
     let fetchedSoundsDisposable = ensureDownloadedNotificationSoundList(postbox: context.account.postbox).start()
-    // Cached Patchgram rows for the state-map below: (revision:language) -> rows.
-    let patchgramRowsCache = Atomic<(key: String, rows: [(sound: PatchgramNotificationSound, downloaded: Bool)])?>(value: nil)
-
-    // A fresh install may open the picker before the hourly sync's first tick has cached the
-    // catalog; fetch it now so the Patchgram section is never blank for want of one request.
-    if patchgramCompletion != nil, PatchgramNotificationSoundCatalogStore.cached == nil {
-        PatchgramNotificationSoundCatalogStore.fetchCatalog(engine: context.engine, completion: { changed in
-            if changed {
-                updateState { state in
-                    var state = state
-                    state.patchgramRevision += 1
-                    return state
-                }
-            }
-        })
-    }
     
     let arguments = NotificationSoundSelectionArguments(account: context.account, selectSound: { sound in
         updateState { state in
             var state = state
-
+            
             state.selectedSound = sound
-            // Picking a stock row is also how a Patchgram override is un-picked.
-            state.selectedPatchgramSound = nil
-
+            
             return state
         }
-
+        
         let _ = (context.engine.peers.notificationSoundList()
         |> take(1)
         |> deliverOnMainQueue).start(next: { notificationSoundList in
             playSoundDisposable.set(playSound(context: context, notificationSoundList: notificationSoundList, sound: sound, defaultSound: defaultSound).start())
         })
-    }, selectPatchgramSound: { sound, downloaded in
-        if downloaded {
-            updateState { state in
-                var state = state
-                state.selectedPatchgramSound = sound
-                return state
-            }
-            playSoundDisposable.set(playPatchgramSoundPreview(context: context, fileName: sound.fileName).start())
-        } else {
-            guard let item = PatchgramNotificationSoundCatalogStore.cached?.sounds.first(where: { $0.id == sound.id }) else {
-                return
-            }
-            PatchgramNotificationSoundCatalogStore.downloadAndStage(item: item, engine: context.engine, completion: { success in
-                Queue.mainQueue().async {
-                    guard success, let entry = PatchgramNotificationSoundStore.entry(id: sound.id) else {
-                        return
-                    }
-                    updateState { state in
-                        var state = state
-                        state.selectedPatchgramSound = entry.sound
-                        state.patchgramRevision += 1
-                        return state
-                    }
-                    playSoundDisposable.set(playPatchgramSoundPreview(context: context, fileName: entry.sound.fileName).start())
-                }
-            })
-        }
     }, complete: {
         completeImpl?()
     }, cancel: {
@@ -569,38 +452,8 @@ public func notificationSoundSelectionController(context: AccountContext, update
         })
         
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(presentationData.strings.Notifications_TextTone), leftNavigationButton: leftNavigationButton, rightNavigationButton: rightNavigationButton, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
-
-        // The Patchgram section exists only for callers that opted into the side-channel: staged
-        // sounds (any source) first, then the pack entries still waiting to be downloaded. The
-        // rows come from disk + UserDefaults, and this map re-runs on every row tap — so they are
-        // rebuilt only when the revision (bumped after downloads) or the language changes.
-        var patchgramSounds: [(sound: PatchgramNotificationSound, downloaded: Bool)]? = nil
-        if patchgramCompletion != nil {
-            let cacheKey = "\(state.patchgramRevision):\(presentationData.strings.baseLanguageCode)"
-            if let cached = patchgramRowsCache.with({ $0 }), cached.key == cacheKey {
-                patchgramSounds = cached.rows
-            } else {
-                var rows: [(sound: PatchgramNotificationSound, downloaded: Bool)] = []
-                var seenIds = Set<String>()
-                for entry in PatchgramNotificationSoundStore.list() {
-                    rows.append((entry.sound, PatchgramNotificationSoundStore.isStaged(fileName: entry.fileName)))
-                    seenIds.insert(entry.id)
-                }
-                if let catalog = PatchgramNotificationSoundCatalogStore.cached {
-                    for item in catalog.sounds.sorted(by: { $0.order < $1.order }) where !seenIds.contains(item.id) {
-                        let title = presentationData.strings.baseLanguageCode == "ru" ? (item.titleRu ?? item.title) : item.title
-                        // The fileName is a placeholder until the download stages the real file; an
-                        // undownloaded row can only be tapped, never completed with.
-                        rows.append((PatchgramNotificationSound(id: item.id, fileName: "pg_pack_\(item.id).m4a", title: title, source: .pack), false))
-                    }
-                }
-                let _ = patchgramRowsCache.swap((cacheKey, rows))
-                patchgramSounds = rows
-            }
-        }
-
-        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: notificationsAndSoundsEntries(presentationData: presentationData, defaultSound: defaultSound, state: state, notificationSoundList: notificationSoundList, patchgramSounds: patchgramSounds), style: .blocks)
-
+        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: notificationsAndSoundsEntries(presentationData: presentationData, defaultSound: defaultSound, state: state, notificationSoundList: notificationSoundList), style: .blocks)
+        
         return (controllerState, (listState, arguments))
     }
     
@@ -615,23 +468,10 @@ public func notificationSoundSelectionController(context: AccountContext, update
     }
     
     completeImpl = { [weak controller] in
-        let (sound, patchgramSound) = stateValue.with { state in
-            return (state.selectedSound, state.selectedPatchgramSound)
+        let sound = stateValue.with { state in
+            return state.selectedSound
         }
-        if patchgramSound != nil {
-            // A Patchgram sound won: the screen showed exactly one checkmark, so a stock row the
-            // user tapped while auditioning must not be committed behind its back. The one stock
-            // write still needed is un-muting: "None" makes the server send soundless pushes,
-            // which would leave the Patchgram override nothing to override.
-            var stockSound = currentSound
-            if case .none = currentSound {
-                stockSound = .default
-            }
-            completion(stockSound)
-        } else {
-            completion(sound)
-        }
-        patchgramCompletion?(patchgramSound)
+        completion(sound)
         controller?.dismiss()
     }
     

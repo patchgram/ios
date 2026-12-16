@@ -220,8 +220,6 @@ public struct PatchgramSettings: Codable, Equatable {
     public var contextShowEditSticker: Bool = true
     public var contextShowViewStickerSet: Bool = true
     public var contextShowAddToFavorites: Bool = true
-    // Context-menu row on audio messages: save the audio locally as a Patchgram notification sound.
-    public var contextShowSaveAsNotificationSound: Bool = true
     public var contextShowSaveForSoundpad: Bool = true
     public var disableAds: Bool
     public var disableProxySponsor: Bool
@@ -276,51 +274,6 @@ public struct PatchgramSettings: Codable, Equatable {
     public var callAutoTuneKey: Int32 = 0
     public var callAutoTuneScale: Int32 = 0
     public var callAutoTuneStrength: Int32 = 100
-    /// The Patchgram notification sound played for every chat that has no per-chat override.
-    /// nil = leave the stock Telegram sound alone. The per-chat map is keyed by the composite
-    /// "<accountRecordId>:<peerId int64>" — PatchgramSettings is shared across accounts, and the
-    /// Notification Service Extension resolves pushes with exactly that pair in hand.
-    ///
-    /// Both deliberately absent from `PatchgramSettingsProfile.fields`: they reference files staged
-    /// on this device (and this account's chats), so they have no meaning on another install.
-    ///
-    /// Stored as JSON strings, not as Codable values. PatchgramSettings persists through the
-    /// PostboxEncoder, whose adapted Codable machinery supports primitives only — its
-    /// `singleValueContainer()` is `preconditionFailure()`, which a String-raw enum hits the
-    /// moment it encodes, killing the app on the first settings write. Strings are safe; the
-    /// structure lives inside them via Foundation's JSON coders.
-    public var notificationSoundJson: String? = nil
-    public var peerNotificationSoundsJson: String? = nil
-
-    public var notificationSound: PatchgramNotificationSound? {
-        get {
-            guard let json = self.notificationSoundJson, let data = json.data(using: .utf8) else {
-                return nil
-            }
-            return try? JSONDecoder().decode(PatchgramNotificationSound.self, from: data)
-        }
-        set {
-            self.notificationSoundJson = newValue.flatMap { value in
-                (try? JSONEncoder().encode(value)).flatMap { String(data: $0, encoding: .utf8) }
-            }
-        }
-    }
-
-    public var peerNotificationSounds: [String: PatchgramNotificationSound] {
-        get {
-            guard let json = self.peerNotificationSoundsJson, let data = json.data(using: .utf8) else {
-                return [:]
-            }
-            return (try? JSONDecoder().decode([String: PatchgramNotificationSound].self, from: data)) ?? [:]
-        }
-        set {
-            if newValue.isEmpty {
-                self.peerNotificationSoundsJson = nil
-            } else {
-                self.peerNotificationSoundsJson = (try? JSONEncoder().encode(newValue)).flatMap { String(data: $0, encoding: .utf8) }
-            }
-        }
-    }
     // "Calls — Soundpad": a Discord-style soundboard in calls (Patchgram Premium). soundpadRouting:
     // 0 = the sound is heard by peers and locally, 1 = peers only. soundpadMonitorVolume is the
     // local monitor volume in percent (peers always receive full volume).
@@ -993,7 +946,6 @@ public struct PatchgramSettings: Codable, Equatable {
         self.contextShowEditSticker = try container.decodeIfPresent(Bool.self, forKey: "contextShowEditSticker") ?? true
         self.contextShowViewStickerSet = try container.decodeIfPresent(Bool.self, forKey: "contextShowViewStickerSet") ?? true
         self.contextShowAddToFavorites = try container.decodeIfPresent(Bool.self, forKey: "contextShowAddToFavorites") ?? true
-        self.contextShowSaveAsNotificationSound = try container.decodeIfPresent(Bool.self, forKey: "contextShowSaveAsNotificationSound") ?? true
         self.contextShowSaveForSoundpad = try container.decodeIfPresent(Bool.self, forKey: "contextShowSaveForSoundpad") ?? true
         self.disableAds = try container.decodeIfPresent(Bool.self, forKey: "disableAds") ?? false
         self.disableProxySponsor = try container.decodeIfPresent(Bool.self, forKey: "disableProxySponsor") ?? false
@@ -1036,8 +988,6 @@ public struct PatchgramSettings: Codable, Equatable {
         self.callAutoTuneScale = min(2, max(0, try container.decodeIfPresent(Int32.self, forKey: "callAutoTuneScale") ?? 0))
         self.callAutoTuneKey = min(11, max(0, try container.decodeIfPresent(Int32.self, forKey: "callAutoTuneKey") ?? 0))
         self.callAutoTuneEnabled = try container.decodeIfPresent(Bool.self, forKey: "callAutoTuneEnabled") ?? false
-        self.notificationSoundJson = try container.decodeIfPresent(String.self, forKey: "notificationSoundJson")
-        self.peerNotificationSoundsJson = try container.decodeIfPresent(String.self, forKey: "peerNotificationSoundsJson")
         self.soundpad = try container.decodeIfPresent(Bool.self, forKey: "soundpad") ?? false
         self.soundpadRouting = try container.decodeIfPresent(Int32.self, forKey: "soundpadRouting") ?? 0
         self.soundpadMonitorVolume = min(100, max(0, try container.decodeIfPresent(Int32.self, forKey: "soundpadMonitorVolume") ?? 100))
@@ -1319,7 +1269,6 @@ public struct PatchgramSettings: Codable, Equatable {
         try container.encode(self.contextShowEditSticker, forKey: "contextShowEditSticker")
         try container.encode(self.contextShowViewStickerSet, forKey: "contextShowViewStickerSet")
         try container.encode(self.contextShowAddToFavorites, forKey: "contextShowAddToFavorites")
-        try container.encode(self.contextShowSaveAsNotificationSound, forKey: "contextShowSaveAsNotificationSound")
         try container.encode(self.contextShowSaveForSoundpad, forKey: "contextShowSaveForSoundpad")
         try container.encode(self.disableAds, forKey: "disableAds")
         try container.encode(self.disableProxySponsor, forKey: "disableProxySponsor")
@@ -1355,8 +1304,6 @@ public struct PatchgramSettings: Codable, Equatable {
         try container.encode(self.callAutoTuneScale, forKey: "callAutoTuneScale")
         try container.encode(self.callAutoTuneKey, forKey: "callAutoTuneKey")
         try container.encode(self.callAutoTuneEnabled, forKey: "callAutoTuneEnabled")
-        try container.encodeIfPresent(self.notificationSoundJson, forKey: "notificationSoundJson")
-        try container.encodeIfPresent(self.peerNotificationSoundsJson, forKey: "peerNotificationSoundsJson")
         try container.encode(self.soundpad, forKey: "soundpad")
         try container.encode(self.soundpadRouting, forKey: "soundpadRouting")
         try container.encode(self.soundpadMonitorVolume, forKey: "soundpadMonitorVolume")
@@ -1612,7 +1559,6 @@ public struct PatchgramSettings: Codable, Equatable {
             && lhs.contextShowEditSticker == rhs.contextShowEditSticker
             && lhs.contextShowViewStickerSet == rhs.contextShowViewStickerSet
             && lhs.contextShowAddToFavorites == rhs.contextShowAddToFavorites
-            && lhs.contextShowSaveAsNotificationSound == rhs.contextShowSaveAsNotificationSound
             && lhs.contextShowSaveForSoundpad == rhs.contextShowSaveForSoundpad
             && lhs.disableAds == rhs.disableAds
             && lhs.disableProxySponsor == rhs.disableProxySponsor
@@ -1648,8 +1594,6 @@ public struct PatchgramSettings: Codable, Equatable {
             && lhs.callAutoTuneScale == rhs.callAutoTuneScale
             && lhs.callAutoTuneKey == rhs.callAutoTuneKey
             && lhs.callAutoTuneEnabled == rhs.callAutoTuneEnabled
-            && lhs.notificationSoundJson == rhs.notificationSoundJson
-            && lhs.peerNotificationSoundsJson == rhs.peerNotificationSoundsJson
             && lhs.soundpad == rhs.soundpad
             && lhs.soundpadRouting == rhs.soundpadRouting
             && lhs.soundpadMonitorVolume == rhs.soundpadMonitorVolume
@@ -1937,24 +1881,6 @@ public struct PatchgramSettings: Codable, Equatable {
     public func withUpdatedContextShowSaveForSoundpad(_ value: Bool) -> PatchgramSettings {
         var settings = self
         settings.contextShowSaveForSoundpad = value
-        return settings
-    }
-
-    public func withUpdatedContextShowSaveAsNotificationSound(_ value: Bool) -> PatchgramSettings {
-        var settings = self
-        settings.contextShowSaveAsNotificationSound = value
-        return settings
-    }
-
-    public func withUpdatedNotificationSound(_ value: PatchgramNotificationSound?) -> PatchgramSettings {
-        var settings = self
-        settings.notificationSound = value
-        return settings
-    }
-
-    public func withUpdatedPeerNotificationSounds(_ value: [String: PatchgramNotificationSound]) -> PatchgramSettings {
-        var settings = self
-        settings.peerNotificationSounds = value
         return settings
     }
 

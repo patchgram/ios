@@ -21,9 +21,6 @@ swift_library(
         "//submodules/PresentationDataUtils:PresentationDataUtils",
         "//submodules/LegacyMediaPickerUI:LegacyMediaPickerUI",
         "//submodules/UndoUI:UndoUI",
-        "//submodules/TelegramUIPreferences:TelegramUIPreferences",
-        "//submodules/PatchgramPreferences:PatchgramPreferences",
-        "//submodules/PatchgramSounds:PatchgramSounds",
     ],
     visibility = [
         "//visibility:public",

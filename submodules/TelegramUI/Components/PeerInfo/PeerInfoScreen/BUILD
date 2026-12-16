@@ -123,7 +123,6 @@ swift_library(
         "//submodules/TelegramCallsUI",
         "//submodules/TelegramCore",
         "//submodules/PatchgramLegacyUI:PatchgramLegacyUI",
-        "//submodules/PatchgramSounds:PatchgramSounds",
         "//submodules/LocalizedPeerData:LocalizedPeerData",
         "//submodules/TelegramUI/Components/StoryPosterScreen",
         "//submodules/TelegramIntents",

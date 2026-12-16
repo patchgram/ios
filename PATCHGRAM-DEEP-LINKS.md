@@ -294,7 +294,6 @@
 | `pg://misc` | Open the section | — |
 | `pg://misc/calculation-suggestions` | Calculation suggestions | — |
 | `pg://misc/look-up-ip-and-domains` | Look up IP and domains | — |
-| `pg://misc/notification-sounds` | Notification sounds | — |
 | `pg://misc/whisper-messages` | Whisper messages | — |
 | `pg://misc/downloader` | Downloader | — |
 | `pg://misc/downloader/audio-format` | Audio format | — |

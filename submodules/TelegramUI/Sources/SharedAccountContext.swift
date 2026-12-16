@@ -15,7 +15,6 @@ import PatchgramPreferences
 import ImageCompression
 import PatchgramLegacyUI
 import PatchgramChatFeatures
-import PatchgramSounds
 import TelegramStringFormatting
 import AccountContext
 import TextSelectionNode
@@ -1020,9 +1019,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             PatchgramRuntime.soundpad = settings.soundpad
             PatchgramRuntime.soundpadRouting = settings.soundpadRouting
             PatchgramRuntime.soundpadMonitorVolume = settings.soundpadMonitorVolume
-            PatchgramRuntime.contextShowSaveAsNotificationSound = settings.contextShowSaveAsNotificationSound
             PatchgramRuntime.contextShowSaveForSoundpad = settings.contextShowSaveForSoundpad
-            PatchgramNotificationSoundResolver.update(globalSound: settings.notificationSound, peerSounds: settings.peerNotificationSounds)
 
             if previousProxyMode != settings.proxyMode, let self {
                 let enabled = settings.proxyMode == .webSocket

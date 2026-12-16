@@ -6,7 +6,6 @@ import TelegramPresentationData
 import TelegramUIPreferences
 import PatchgramPreferences
 import PatchgramLegacyUI
-import PatchgramSounds
 import SwiftSignalKit
 import TelegramCore
 import Display
@@ -443,12 +442,7 @@ final class AuthorizedApplicationContext {
                                 if firstMessage.id.peerId == context.account.peerId, !firstMessage.flags.contains(.WasScheduled) {
                                 } else {
                                     if inAppNotificationSettings.playSounds {
-                                        // Patchgram: a chat with its own (or a global) Patchgram
-                                        // sound plays it in the foreground too; the stock chime is
-                                        // only the fallback.
-                                        if !PatchgramForegroundSoundPlayer.shared.playIncomingMessageSound(accountId: context.account.id.int64, peerId: firstMessage.id.peerId.toInt64()) {
-                                            serviceSoundManager.playIncomingMessageSound()
-                                        }
+                                        serviceSoundManager.playIncomingMessageSound()
                                     }
                                     if inAppNotificationSettings.vibrate {
                                         serviceSoundManager.playVibrationSound()

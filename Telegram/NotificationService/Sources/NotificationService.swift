@@ -1030,11 +1030,6 @@ private final class NotificationServiceHandler {
             let patchgramDisableTextSpoilers = patchgramSettings.disableTextSpoilers
             let patchgramDisableMediaSpoilers = patchgramSettings.disableMediaSpoilers
             let patchgramHideMoneyNotifications = (patchgramSettings.hideNotificationsEnabled && patchgramSettings.hideMoneyNotifications) || (patchgramSettings.disableAllPaidVisuals && patchgramSettings.disablePaidVisualsMoney)
-            // Patchgram notification sounds: the selection embeds the staged file name, so the
-            // override below is a dictionary lookup plus a fileExists — never a registry read or a
-            // file load, because this extension is memory-constrained.
-            let patchgramGlobalNotificationSound = patchgramSettings.notificationSound
-            let patchgramPeerNotificationSounds = patchgramSettings.peerNotificationSounds
 
             // Load only current authenticated server evidence before replaying updates.
             // Stored preferences and existing saved data survive a missing/expired lease.
@@ -1452,33 +1447,6 @@ private final class NotificationServiceHandler {
                                 }
                             } else if let sound = aps["sound"] as? String {
                                 content.sound = sound
-                            }
-
-                            // Patchgram: override the server-chosen tone when this chat (or the
-                            // global default) has a Patchgram sound. Applied only when the push
-                            // carried an audible sound at all — a muted chat's push has none, and
-                            // it must stay silent — and never for story pushes, which have their
-                            // own sound settings. Precedence: a per-chat Patchgram sound beats
-                            // everything; the Patchgram *global* stands down when the push carried
-                            // a cloud ringtone (aps["ringtone"]) — that is a tone the user picked
-                            // explicitly in stock Telegram, and a global fallback must not outrank
-                            // an explicit choice.
-                            if content.sound != nil, !content.silent, storyId == nil {
-                                let patchgramSoundKey = PatchgramNotificationSound.peerKey(accountId: recordId.int64, peerId: peerId.toInt64())
-                                var patchgramSound = patchgramPeerNotificationSounds[patchgramSoundKey]
-                                if patchgramSound == nil, aps["ringtone"] == nil {
-                                    patchgramSound = patchgramGlobalNotificationSound
-                                }
-                                if let patchgramSound {
-                                    let patchgramSoundPath = appGroupUrl.path + "/Library/Sounds/" + patchgramSound.fileName
-                                    if FileManager.default.fileExists(atPath: patchgramSoundPath) {
-                                        content.sound = patchgramSound.fileName
-                                        // The superseded cloud tone no longer needs fetching; the
-                                        // extension's time/memory budget is better spent on the
-                                        // message itself.
-                                        downloadNotificationSound = nil
-                                    }
-                                }
                             }
 
                             if let storyId {

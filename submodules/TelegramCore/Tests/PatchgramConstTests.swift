@@ -46,7 +46,7 @@ final class PatchgramConstTests: XCTestCase {
             PatchgramConst.API.challengesSuffix, PatchgramConst.API.sessionsSuffix,
             PatchgramConst.API.manifestSuffix, PatchgramConst.API.redoLayoutSuffix,
             PatchgramConst.API.registrationSuffix, PatchgramConst.API.appStoreRedeemSuffix,
-            PatchgramConst.API.callSoundsSnapshotSuffix, PatchgramConst.API.notificationSoundsSnapshotSuffix
+            PatchgramConst.API.callSoundsSnapshotSuffix
         ]
         for path in paths {
             XCTAssertTrue(path.hasPrefix("/") && !path.hasSuffix("/"), path)

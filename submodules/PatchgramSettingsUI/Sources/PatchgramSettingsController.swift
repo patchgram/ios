@@ -25,7 +25,6 @@ import PresentationDataUtils
 import AccountContext
 import PeerNameColorScreen
 import PatchgramLegacyUI
-import PatchgramSounds
 import AppBundle
 import ContextUI
 import PatchgramCallRecording
@@ -1510,7 +1509,6 @@ enum PatchgramContextMenuSetting {
     case editSticker
     case viewStickerSet
     case addToFavorites
-    case saveAsNotificationSound
     case saveForSoundpad
 }
 
@@ -1563,9 +1561,6 @@ func patchgramUpdateContextMenuSetting(context: AccountContext, setting: Patchgr
     case .addToFavorites:
         PatchgramRuntime.contextShowAddToFavorites = value
         _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { $0.withUpdatedContextShowAddToFavorites(value) }).start()
-    case .saveAsNotificationSound:
-        PatchgramRuntime.contextShowSaveAsNotificationSound = value
-        _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { $0.withUpdatedContextShowSaveAsNotificationSound(value) }).start()
     case .saveForSoundpad:
         PatchgramRuntime.contextShowSaveForSoundpad = value
         _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { $0.withUpdatedContextShowSaveForSoundpad(value) }).start()
@@ -5917,7 +5912,6 @@ private final class PatchgramMiscArguments {
     let presentRatingDefaultViewPicker: (Int32) -> Void
     let openPage: (PatchgramMiscPage) -> Void
     let openCallsSettings: () -> Void
-    let openNotificationSounds: () -> Void
 
     init(
         context: AccountContext,
@@ -5948,8 +5942,7 @@ private final class PatchgramMiscArguments {
         updateWalletSecretCaptureProtection: @escaping (Bool) -> Void,
         presentRatingDefaultViewPicker: @escaping (Int32) -> Void,
         openPage: @escaping (PatchgramMiscPage) -> Void,
-        openCallsSettings: @escaping () -> Void,
-        openNotificationSounds: @escaping () -> Void
+        openCallsSettings: @escaping () -> Void
     ) {
         self.context = context
         self.openStoriesSettings = openStoriesSettings
@@ -5981,7 +5974,6 @@ private final class PatchgramMiscArguments {
         self.presentRatingDefaultViewPicker = presentRatingDefaultViewPicker
         self.openPage = openPage
         self.openCallsSettings = openCallsSettings
-        self.openNotificationSounds = openNotificationSounds
     }
 }
 
@@ -6118,7 +6110,6 @@ private enum PatchgramMiscSection: Int32 {
     case voiceToText
     case telegramCodes
     case money
-    case sounds
     case rating
 }
 
@@ -6176,8 +6167,6 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
     case moneyHeader
     case walletSecretCaptureProtection(Bool, Int32)
     case moneyProtectionInfo
-    case soundsHeader
-    case notificationSounds
 
     var section: ItemListSectionId {
         switch self {
@@ -6207,8 +6196,6 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
             return PatchgramMiscSection.telegramCodes.rawValue
         case .ratingHeader, .ratingDefaultView, .ratingShowRemaining:
             return PatchgramMiscSection.rating.rawValue
-        case .soundsHeader, .notificationSounds:
-            return PatchgramMiscSection.sounds.rawValue
         }
     }
 
@@ -6302,10 +6289,6 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
         case .moneyProtectionInfo: return 39
         case .telegramCodesInfo:
             return 31
-        case .soundsHeader:
-            return 32
-        case .notificationSounds:
-            return 33
         }
     }
 
@@ -6541,12 +6524,6 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
         case .calls:
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramPhone", theme: presentationData.theme), title: patchgramLocalized("Calls"), label: "", sectionId: self.section, style: .blocks, action: {
                 arguments.openCallsSettings()
-            })
-        case .soundsHeader:
-            return ItemListSectionHeaderItem(presentationData: presentationData, text: patchgramLocalized("SOUNDS"), sectionId: self.section)
-        case .notificationSounds:
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramNotification", theme: presentationData.theme), title: patchgramLocalized("Notification sounds"), label: "", sectionId: self.section, style: .blocks, action: {
-                arguments.openNotificationSounds()
             })
         }
     }
@@ -6818,9 +6795,6 @@ private func patchgramMiscController(context: AccountContext, page: PatchgramMis
         },
         openCallsSettings: {
             pushControllerImpl?(patchgramCallsSettingsController(context: context))
-        },
-        openNotificationSounds: {
-            pushControllerImpl?(patchgramNotificationSoundsController(context: context))
         }
     )
 
@@ -6903,10 +6877,6 @@ private func patchgramMiscController(context: AccountContext, page: PatchgramMis
         entries.append(.ratingHeader)
         entries.append(.ratingDefaultView(settings.ratingDefaultView))
         entries.append(.ratingShowRemaining(settings.ratingShowRemaining))
-        if patchgramNotificationSoundsVisible {
-            entries.append(.soundsHeader)
-            entries.append(.notificationSounds)
-        }
         entries = entries.filter { entry in
             switch page {
             case .main:
@@ -8387,8 +8357,6 @@ extension PatchgramMiscEntry: PatchgramDeepLinkEntry {
         case .moneyHeader: return "moneyHeader"
         case .walletSecretCaptureProtection: return "walletSecretCaptureProtection"
         case .moneyProtectionInfo: return "moneyProtectionInfo"
-        case .soundsHeader: return "soundsHeader"
-        case .notificationSounds: return "notificationSounds"
         }
     }
 }

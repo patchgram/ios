@@ -51,7 +51,6 @@ ROUTE_KEYS = [
     ('premium_appstore_redeem', 'premiumAppStoreRedeem'),
     ('premium_appstore_claims_prefix', 'premiumAppStoreClaimsPrefix'),
     ('call_sounds_snapshot', 'callSoundsSnapshot'),
-    ('notification_sounds_snapshot', 'notificationSoundsSnapshot'),
     ('redo_models_granted_prefix', 'redoModelsGrantedPrefix'),
 ]
 

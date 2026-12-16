@@ -40,7 +40,6 @@
 			"premium_appstore_redeem": "/plus/store/redeem",
 			"premium_appstore_claims_prefix": "/plus/store/claims/",
 			"call_sounds_snapshot": "/sounds/calls/snapshot",
-			"notification_sounds_snapshot": "/sounds/alerts/snapshot",
 			"redo_models_granted_prefix": "/models/granted/"
 		}
 	}

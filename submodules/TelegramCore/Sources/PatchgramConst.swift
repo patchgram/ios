@@ -34,7 +34,6 @@ public enum PatchgramConst {
         public static let appStoreRedeemSuffix: String = Routes.premiumAppStoreRedeem
         public static let appStoreClaimsPrefix: String = Routes.premiumAppStoreClaimsPrefix
         public static let callSoundsSnapshotSuffix: String = Routes.callSoundsSnapshot
-        public static let notificationSoundsSnapshotSuffix: String = Routes.notificationSoundsSnapshot
         public static let redoModelsGrantedPrefix: String = Routes.redoModelsGrantedPrefix
     }
 

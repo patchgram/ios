@@ -205,7 +205,6 @@ public final class AccountContextImpl: AccountContext {
     
     private var experimentalUISettingsDisposable: Disposable?
     private var patchgramVerificationSync: PatchgramVerificationSync?
-    private var patchgramNotificationSoundsSync: PatchgramNotificationSoundsSync?
     private var patchgramSoundpadSync: PatchgramSoundpadSync?
     private var patchgramRedoModelsSync: PatchgramRedoModelsSync?
     private var patchgramSuggestedReactionFilesDisposable: Disposable?
@@ -702,7 +701,6 @@ public final class AccountContextImpl: AccountContext {
 
         if sharedContext.applicationBindings.isMainApp && !temp {
             self.patchgramVerificationSync = PatchgramVerificationSync(engine: self.engine)
-            self.patchgramNotificationSoundsSync = PatchgramNotificationSoundsSync(engine: self.engine)
             self.patchgramSoundpadSync = PatchgramSoundpadSync(engine: self.engine)
             self.patchgramRedoModelsSync = PatchgramRedoModelsSync(accountId: account.peerId.id._internalGetInt64Value())
             // "Suggest Reaction" is shared by all accounts and travels in settings profiles as emoji ids: each account
@@ -797,7 +795,6 @@ public final class AccountContextImpl: AccountContext {
         self.countriesConfigurationDisposable?.dispose()
         self.experimentalUISettingsDisposable?.dispose()
         self.patchgramVerificationSync = nil
-        self.patchgramNotificationSoundsSync = nil
         self.patchgramSoundpadSync = nil
         self.patchgramRedoModelsSync = nil
         self.patchgramSuggestedReactionFilesDisposable?.dispose()

@@ -9,7 +9,6 @@ import PatchgramPreferences
 import ItemListUI
 import AccountContext
 import PatchgramLegacyUI
-import PatchgramSounds
 
 private extension PatchgramContextMenuAction {
     var title: String {
@@ -19,7 +18,6 @@ private extension PatchgramContextMenuAction {
         case .shareCallStats: return patchgramLocalized("Share Call Stats")
         case .rateCall: return patchgramLocalized("Rate Call")
         case .saveTelegramTone: return patchgramLocalized("Save for Notifications")
-        case .saveAsNotificationSound: return patchgramLocalized("Save as notification sound")
         case .saveForSoundpad: return patchgramLocalized("Save for Soundpad")
         case .increaseSpeed: return patchgramLocalized("Increase Speed")
         case .sendGift: return patchgramLocalized("Send a Gift")
@@ -75,7 +73,6 @@ private extension PatchgramContextMenuAction {
         case .shareCallStats: return "Chat/Context Menu/Forward"
         case .rateCall: return "Chat/Context Menu/Rate"
         case .saveTelegramTone: return "Chat/Context Menu/DownloadTone"
-        case .saveAsNotificationSound: return "PatchgramNotification"
         case .saveForSoundpad: return "PatchgramSoundpad"
         case .increaseSpeed: return "Chat/Context Menu/Speed"
         case .sendGift: return "Chat/Context Menu/Gift"
@@ -143,7 +140,6 @@ private extension PatchgramContextMenuAction {
         case .editSticker: return .editSticker
         case .viewStickerSet: return .viewStickerSet
         case .addToFavorites: return .addToFavorites
-        case .saveAsNotificationSound: return .saveAsNotificationSound
         case .saveForSoundpad: return .saveForSoundpad
         default: return nil
         }
@@ -169,7 +165,6 @@ private extension PatchgramContextMenuAction {
         case .editSticker: return settings.contextShowEditSticker
         case .viewStickerSet: return settings.contextShowViewStickerSet
         case .addToFavorites: return settings.contextShowAddToFavorites
-        case .saveAsNotificationSound: return settings.contextShowSaveAsNotificationSound
         case .saveForSoundpad: return settings.contextShowSaveForSoundpad
         default: return !settings.contextMenuHiddenActions.contains(self.rawValue)
         }
@@ -254,7 +249,6 @@ func patchgramContextMenuSettingsController(context: AccountContext) -> ViewCont
             if action == .downloadSticker && !settings.stickerDownloads { continue }
             if action == .markReadUpToHere && !settings.readActions.messageMenu { continue }
             if action == .burn && !premiumState.active { continue }
-            if action == .saveAsNotificationSound && !patchgramNotificationSoundsVisible { continue }
             if action == .saveForSoundpad && (!premiumState.active || !settings.soundpad) { continue }
             entries.append(.action(index, action, action.isShown(in: settings), isEditing))
         }

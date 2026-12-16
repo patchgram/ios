@@ -5,7 +5,7 @@ import TelegramCore
 
 // Keeps this account's granted Redo models (PatchgramRedoModelStore) fresh: grants are made and
 // revoked from the admin panel, so the list is polled every ten minutes, mirroring
-// PatchgramNotificationSoundsSync. Only the recipes of granted models are downloaded, and only
+// PatchgramSoundpadSync. Only the recipes of granted models are downloaded, and only
 // when they change.
 public final class PatchgramRedoModelsSync {
     private let disposable: Disposable

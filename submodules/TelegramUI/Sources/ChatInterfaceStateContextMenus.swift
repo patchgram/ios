@@ -1615,9 +1615,8 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             }
         }
 
-        // Patchgram: save an audio message locally as a notification sound. Unlike the stock row
-        // above (which uploads to Telegram's cloud under its 5 s / 300 KB server limits), this
-        // stages the file on-device with the fork's own 29 s ceiling — voice notes included.
+        // Patchgram: save an audio message to the soundpad, voice notes included. The file stays on
+        // this device, unlike the stock row above, which uploads a tone to Telegram's cloud.
         if message.minAutoremoveOrClearTimeout == nil {
             for media in message.effectiveMedia {
                 guard let file = media as? TelegramMediaFile, let size = file.size, size < 5 * 1024 * 1024, let duration = file.duration, duration > 0, duration <= 60 else {
@@ -1719,36 +1718,6 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     })
                 }
 
-                var didAppendPatchgramSoundAction = false
-
-                // Tied to the sounds screen: the two appear and disappear together, rather than the
-                // row outliving the settings page it refers to.
-                if patchgramNotificationSoundsVisible {
-                    actions.append(.action(ContextMenuActionItem(id: PatchgramContextMenuAction.saveAsNotificationSound, text: patchgramLocalized("Save as notification sound"), icon: { theme in
-                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/DownloadTone"), color: theme.actionSheet.primaryTextColor)
-                    }, action: { _, f in
-                        f(.default)
-                        stageAudio { tempFile in
-                            PatchgramNotificationSoundStore.add(fromURL: URL(fileURLWithPath: tempFile.path), title: resolvedTitle, source: .message, completion: { result in
-                                Queue.mainQueue().async {
-                                    EngineTempBox.shared.dispose(tempFile)
-                                    switch result {
-                                    case .success:
-                                        controllerInteraction.displayUndo(.notificationSoundAdded(title: patchgramLocalized("Sound added"), text: patchgramLocalized("Pick it in any chat's notification settings, or set it as the default in Patchgram settings."), action: nil))
-                                    case .failure:
-                                        controllerInteraction.displayUndo(.info(title: nil, text: stageFailedText, timeout: nil, customUndoText: nil))
-                                    }
-                                }
-                            })
-                        }
-                    })))
-                    if !PatchgramRuntime.contextShowSaveAsNotificationSound {
-                        patchgramActions.append(actions.removeLast())
-                    } else {
-                        didAppendPatchgramSoundAction = true
-                    }
-                }
-
                 // `PatchgramRuntime.soundpad` already folds in the premium check, so this one
                 // condition covers both "the feature is on" and "this account may use it".
                 if PatchgramRuntime.soundpad && PatchgramRuntime.contextShowSaveForSoundpad {
@@ -1782,10 +1751,6 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                             })
                         }
                     })))
-                    didAppendPatchgramSoundAction = true
-                }
-
-                if didAppendPatchgramSoundAction {
                     actions.append(.separator)
                 }
                 break

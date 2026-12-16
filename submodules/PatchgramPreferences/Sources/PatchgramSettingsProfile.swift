@@ -438,7 +438,6 @@ public enum PatchgramSettingsProfile {
         fields.append(patchgramProfileBoolField("contextShowMessageReplies", .contextMenu, "Message replies", reader: { $0.contextShowMessageReplies }, writer: { $0.contextShowMessageReplies = $1 }))
         fields.append(patchgramProfileBoolField("contextShowEmbed", .contextMenu, "Embed", reader: { $0.contextShowEmbed }, writer: { $0.contextShowEmbed = $1 }))
         fields.append(patchgramProfileBoolField("contextShowBurn", .contextMenu, "Burn", reader: { $0.contextShowBurn }, writer: { $0.contextShowBurn = $1 }))
-        fields.append(patchgramProfileBoolField("contextShowSaveAsNotificationSound", .contextMenu, "Save as notification sound", reader: { $0.contextShowSaveAsNotificationSound }, writer: { $0.contextShowSaveAsNotificationSound = $1 }))
 
         // MARK: Messages — other
         fields.append(patchgramProfileBoolField("hidePreviewLinks", .messages, "Hide Preview Links", reader: { $0.hidePreviewLinks }, writer: { $0.hidePreviewLinks = $1 }))
@@ -844,8 +843,6 @@ public enum PatchgramSettingsProfile {
         //     identifiers, which name something else on another device or nothing at all.
         //   extendedCachePeerExceptions, disableReadMessagesExceptions,
         //     disableWritingStatusExceptions — per-chat lists, same reason.
-        //   notificationSound, notificationSoundJson, peerNotificationSounds,
-        //     peerNotificationSoundsJson — references to sound files that exist only locally.
         //   usePatchgramDebugMenu, debugActivationClicks — how the debug menu is reached. A profile
         //     swap that silently opens or closes it is confusing rather than useful.
 

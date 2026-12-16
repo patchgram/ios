@@ -1969,8 +1969,6 @@ public final class PatchgramRuntime {
     public static var soundpadRouting: Int32 = 0
     public static var soundpadMonitorVolume: Int32 = 100
 
-    // Context-menu row on audio messages: save the audio locally as a Patchgram notification sound.
-    public static var contextShowSaveAsNotificationSound: Bool = true
     public static var contextShowSaveForSoundpad: Bool = true
 
     /// "Settings menu": ids of the stock settings rows and the folder suggestions the user has

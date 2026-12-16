@@ -10,7 +10,6 @@ import AsyncDisplayKit
 import TelegramUIPreferences
 import PatchgramPreferences
 import PatchgramCallRecording
-import PatchgramSounds
 import PatchgramLegacyUI
 import PatchgramChatFeatures
 import TelegramPresentationData
@@ -2651,10 +2650,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
         self.patchgramRemoveHiddenNotifications()
 
-        // Leftover pg_* sound files of interrupted imports; once per activation is plenty.
-        DispatchQueue.global(qos: .utility).async {
-            PatchgramNotificationSoundStore.sweepOrphans()
-        }
         // Call recordings the previous process never got to mix (killed mid-call or mid-mix).
         PatchgramCallRecordingSalvage.run()
 

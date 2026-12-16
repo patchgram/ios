@@ -4627,16 +4627,6 @@
         }
       }
     },
-    "Default sound": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Звук по умолчанию"
-          }
-        }
-      }
-    },
     "Delete": {
       "localizations": {
         "ru": {
@@ -5973,16 +5963,6 @@
         }
       }
     },
-    "Import from Files": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Импорт из Файлов"
-          }
-        }
-      }
-    },
     "Import from link": {
       "localizations": {
         "ru": {
@@ -6509,16 +6489,6 @@
         }
       }
     },
-    "My sounds": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Мои звуки"
-          }
-        }
-      }
-    },
     "My volume": {
       "localizations": {
         "ru": {
@@ -6685,16 +6655,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Нет"
-          }
-        }
-      }
-    },
-    "Notification sounds": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Звуки уведомлений"
           }
         }
       }
@@ -7211,22 +7171,6 @@
         }
       }
     },
-    "Pick it in any chat's notification settings, or set it as the default in Patchgram settings.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pick it in any chat's notification settings, or set it as the default in Patchgram settings."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите его в настройках уведомлений любого чата или сделайте звуком по умолчанию в настройках Patchgram."
-          }
-        }
-      }
-    },
     "Pin": {
       "localizations": {
         "ru": {
@@ -7243,16 +7187,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Тон"
-          }
-        }
-      }
-    },
-    "Played for every chat without a sound of its own. A chat's own sound is set from its profile.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Играет для всех чатов без собственного звука. Звук конкретного чата выбирается в его профиле."
           }
         }
       }
@@ -8073,16 +8007,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сохранить и удалить"
-          }
-        }
-      }
-    },
-    "Save as notification sound": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сделать звуком уведомления"
           }
         }
       }
@@ -9999,16 +9923,6 @@
         }
       }
     },
-    "Trimmed to 29 seconds — iOS does not play longer notification sounds.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Обрезан до 29 секунд — более длинные звуки уведомлений iOS не воспроизводит."
-          }
-        }
-      }
-    },
     "Turn Off": {
       "localizations": {
         "ru": {
@@ -10135,16 +10049,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Откройте запись звонков и настройку голоса."
-          }
-        }
-      }
-    },
-    "Up to 29 seconds. These sounds stay on this device and appear in every sound picker.": {
-      "localizations": {
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "До 29 секунд. Эти звуки хранятся на этом устройстве и появляются в каждом выборе звука."
           }
         }
       }

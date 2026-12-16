@@ -63,7 +63,6 @@ public enum PatchgramRuntime {
         "submodules/TelegramCore/Sources/PatchgramRoundVideoOrigin.swift",
         "submodules/TelegramCore/Sources/PatchgramRoundVideoSpoof.swift",
         "submodules/PatchgramPreferences/Sources/PatchgramProfileAppearance.swift",
-        "submodules/PatchgramPreferences/Sources/PatchgramNotificationSound.swift",
         "submodules/PatchgramPreferences/Sources/PatchgramRecentChatsSettings.swift",
         "submodules/PatchgramPreferences/Sources/PatchgramContextMenuAction.swift",
         "Tests/PatchgramSettings/LegacyProfilePayload.swift",

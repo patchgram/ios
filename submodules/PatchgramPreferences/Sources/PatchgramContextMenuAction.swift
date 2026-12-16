@@ -7,7 +7,6 @@ public enum PatchgramContextMenuAction: String, CaseIterable {
     case shareCallStats
     case rateCall
     case saveTelegramTone
-    case saveAsNotificationSound
     case saveForSoundpad
     case increaseSpeed
     case sendGift
@@ -80,7 +79,7 @@ public enum PatchgramContextMenuAction: String, CaseIterable {
 
     public static func hidden(_ stored: [String]) -> [String] {
         let requested = Set(stored)
-        let legacy: Set<Self> = [.selectFromUser, .saveToCloud, .hideForwardName, .restrict, .report, .reply, .pin, .saveMedia, .messageReplies, .embed, .burn, .patchgram, .sendLogs, .copyStickerId, .editSticker, .viewStickerSet, .addToFavorites, .saveAsNotificationSound, .saveForSoundpad]
+        let legacy: Set<Self> = [.selectFromUser, .saveToCloud, .hideForwardName, .restrict, .report, .reply, .pin, .saveMedia, .messageReplies, .embed, .burn, .patchgram, .sendLogs, .copyStickerId, .editSticker, .viewStickerSet, .addToFavorites, .saveForSoundpad]
         return allCases.filter { $0.canHide && !legacy.contains($0) && requested.contains($0.rawValue) }.map(\.rawValue)
     }
 }
