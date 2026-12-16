@@ -885,6 +885,19 @@ Misc → Stories → "Hide my view" (`PatchgramRuntime.hideMyStoryView`, Premium
 `max_read_id` then stays behind this device's: a path that stores the server's value must go through
 `_internal_mergedStoryMaxReadId`, or the next story list refresh makes those stories unseen again.
 
+## Patchgram device name
+
+The pencil beside the device's name in the current session's sheet (Settings → Devices, `RecentSessionScreen`;
+`pg://settings/device-name` stops at the session's row) changes the `device_model` this account's session reports in
+`initConnection`. Empty restores the device's own name (`PatchgramDeviceName`). Per account, not a profile field.
+
+- **It is stored in the account's `NetworkSettings` (`deviceName`)**, not in the Patchgram settings: every process that
+  connects reads it through `initializedNetwork`, and an extension reporting the default name would put it back.
+- `Network.updateDeviceModelName` changes the context's `MTApiEnvironment`; both engines (`MTProto.m`,
+  `RustNetworkSession.swift`) reset the connection on a changed `deviceModel`, as on a changed language, and the changed
+  `apiInitializationHash` makes them send `initConnection` again.
+- The current session's icon comes from the device's own name, since a typed one says nothing about the model.
+
 ## Patchgram file rename
 
 "Rename File" in the message menu (`PatchgramContextMenuAction.renameFile`, after Edit) changes a document's

@@ -2836,6 +2836,7 @@ static bool isBytesEqualConstTime(uint8_t const *bytes1, uint8_t const *bytes2, 
 - (void)contextApiEnvironmentUpdated:(MTContext *)context apiEnvironment:(MTApiEnvironment *)apiEnvironment {
     [[MTProto managerQueue] dispatchOnQueue:^{
         NSString *previousLangPackCode = _apiEnvironment.langPackCode;
+        NSString *previousDeviceModel = _apiEnvironment.deviceModel;
         MTSocksProxySettings *previousSocksProxySettings = _apiEnvironment.socksProxySettings;
         
         _apiEnvironment = apiEnvironment;
@@ -2847,6 +2848,10 @@ static bool isBytesEqualConstTime(uint8_t const *bytes1, uint8_t const *bytes2, 
         }
         
         if (![_apiEnvironment.langPackCode isEqualToString:previousLangPackCode]) {
+            resetConnection = true;
+        }
+        
+        if (![_apiEnvironment.deviceModel isEqualToString:previousDeviceModel]) {
             resetConnection = true;
         }
         

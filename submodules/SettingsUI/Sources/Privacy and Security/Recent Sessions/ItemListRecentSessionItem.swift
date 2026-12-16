@@ -47,12 +47,13 @@ final class ItemListRecentSessionItem: ListViewItem, ItemListItem, ItemListRevea
     let setSessionIdWithRevealedOptions: (Int64?, Int64?) -> Void
     let removeSession: (Int64) -> Void
     let action: (() -> Void)?
+    let tag: ItemListItemTag?
 
     var hasActiveRevealOptions: Bool {
         return self.revealed
     }
     
-    init(presentationData: ItemListPresentationData, systemStyle: ItemListSystemStyle, dateTimeFormat: PresentationDateTimeFormat, session: RecentAccountSession, enabled: Bool, editable: Bool, editing: Bool, revealed: Bool, sectionId: ItemListSectionId, setSessionIdWithRevealedOptions: @escaping (Int64?, Int64?) -> Void, removeSession: @escaping (Int64) -> Void, action: (() -> Void)?) {
+    init(presentationData: ItemListPresentationData, systemStyle: ItemListSystemStyle, dateTimeFormat: PresentationDateTimeFormat, session: RecentAccountSession, enabled: Bool, editable: Bool, editing: Bool, revealed: Bool, sectionId: ItemListSectionId, setSessionIdWithRevealedOptions: @escaping (Int64?, Int64?) -> Void, removeSession: @escaping (Int64) -> Void, action: (() -> Void)?, tag: ItemListItemTag? = nil) {
         self.presentationData = presentationData
         self.systemStyle = systemStyle.patchgramResolved
         self.dateTimeFormat = dateTimeFormat
@@ -65,6 +66,7 @@ final class ItemListRecentSessionItem: ListViewItem, ItemListItem, ItemListRevea
         self.setSessionIdWithRevealedOptions = setSessionIdWithRevealedOptions
         self.removeSession = removeSession
         self.action = action
+        self.tag = tag
     }
     
     func nodeConfiguredForParams(async: @escaping (@escaping () -> Void) -> Void, params: ListViewItemLayoutParams, synchronousLoads: Bool, neighbors: ListViewItemNeighbors, completion: @escaping (ListViewItemNode, @escaping () -> (Signal<Void, NoError>?, (ListViewItemApply) -> Void)) -> Void) {
@@ -117,7 +119,8 @@ final class ItemListRecentSessionItem: ListViewItem, ItemListItem, ItemListRevea
 
 func iconForSession(_ session: RecentAccountSession) -> (UIImage?, UIColor?, String?, [String]?) {
     let platform = session.platform.lowercased()
-    let device = session.deviceModel.lowercased()
+    // The current session may carry a name the user typed; its icon stays this device's.
+    let device = (session.isCurrent ? PatchgramDeviceName.systemName : session.deviceModel).lowercased()
     let systemVersion = session.systemVersion.lowercased()
 
     if device.contains("xbox") {
@@ -169,7 +172,7 @@ private func trimmedLocationName(_ session: RecentAccountSession) -> String {
     return country
 }
 
-class ItemListRecentSessionItemNode: ItemListRevealOptionsItemNode {
+class ItemListRecentSessionItemNode: ItemListRevealOptionsItemNode, ItemListItemNode {
     private let backgroundNode: ASDisplayNode
     private let topStripeNode: ASDisplayNode
     private let bottomStripeNode: ASDisplayNode
@@ -193,6 +196,17 @@ class ItemListRecentSessionItemNode: ItemListRevealOptionsItemNode {
     
     private var editableControlNode: ItemListEditableControlNode?
     private var isHighlighted = false
+    
+    var tag: ItemListItemTag? {
+        return self.layoutParams?.0.tag
+    }
+    
+    func displayHighlight() {
+        self.setHighlighted(true, at: CGPoint(), animated: false)
+        Queue.mainQueue().after(1.2, { [weak self] in
+            self?.setHighlighted(false, at: CGPoint(), animated: true)
+        })
+    }
     
     override public var canBeSelected: Bool {
         if let item = self.layoutParams?.0, let _ = item.action {

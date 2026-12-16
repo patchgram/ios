@@ -4617,6 +4617,36 @@
         }
       }
     },
+    "Device Name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя устройства"
+          }
+        }
+      }
+    },
+    "Edit Device Name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить имя устройства"
+          }
+        }
+      }
+    },
+    "This name is shown in the list of devices of your account. Leave the field empty to restore the default one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это имя видно в списке устройств аккаунта. Оставьте поле пустым, чтобы вернуть стандартное."
+          }
+        }
+      }
+    },
     "Default": {
       "localizations": {
         "ru": {

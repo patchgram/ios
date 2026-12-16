@@ -1585,7 +1585,7 @@ final class RustNetworkSession: NetworkEngineSession, RustEngineEventHandler {
                 self.applyPaused()
             }
             self.reportConnectionState()
-        } else if previous.langPackCode != apiEnvironment.langPackCode {
+        } else if previous.langPackCode != apiEnvironment.langPackCode || previous.deviceModel != apiEnvironment.deviceModel {
             self.resetConnection()
         }
     }

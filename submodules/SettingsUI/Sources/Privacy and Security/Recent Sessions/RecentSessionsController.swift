@@ -99,6 +99,7 @@ private struct SortIndex: Comparable {
 
 public enum RecentSessionsEntryTag: ItemListItemTag, Equatable {
     case edit
+    case currentSession
     case terminateOtherSessions
     case autoTerminate
     
@@ -370,7 +371,7 @@ private enum RecentSessionsEntry: ItemListNodeEntry {
             }, removeSession: { _ in
             }, action: {
                 arguments.openSession(session)
-            })
+            }, tag: RecentSessionsEntryTag.currentSession)
         case let .terminateOtherSessions(_, text):
             return ItemListPeerActionItem(presentationData: presentationData, systemStyle: .glass, icon: PresentationResourcesItemList.blockDestructiveIcon(presentationData.theme), title: text, sectionId: self.section, height: .generic, color: .destructive, editing: false, action: {
                 arguments.terminateOtherSessions()
@@ -890,6 +891,8 @@ public func recentSessionsController(context: AccountContext, activeSessionsCont
             updateSessionDisposable.set(activeSessionsContext.updateSessionAcceptsSecretChats(session, accepts: value).start())
         }, updateAcceptIncomingCalls: { value in
             updateSessionDisposable.set(activeSessionsContext.updateSessionAcceptsIncomingCalls(session, accepts: value).start())
+        }, updateDeviceName: { value, updated in
+            activeSessionsContext.updateCurrentDeviceName(value, updated: updated)
         }, remove: { completion in
             removeSessionImpl(session.hash, {
                 completion()

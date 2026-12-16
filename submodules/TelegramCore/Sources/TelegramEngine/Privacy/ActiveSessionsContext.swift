@@ -155,6 +155,19 @@ private final class ActiveSessionsContextImpl {
         |> ignoreValues
     }
     
+    func updateCurrentDeviceName(_ value: String) -> String {
+        assert(Queue.mainQueue().isCurrent())
+        
+        let name = PatchgramDeviceName.normalized(value)
+        let displayName = name ?? self.account.networkArguments.deviceModelName ?? PatchgramDeviceName.systemName
+        self._state = ActiveSessionsContextState(isLoadingMore: self._state.isLoadingMore, sessions: self._state.sessions.map { session in
+            return session.isCurrent ? session.withUpdatedDeviceModel(displayName) : session
+        }, ttlDays: self._state.ttlDays)
+        
+        let _ = _internal_updateDeviceName(account: self.account, name: name).startStandalone()
+        return displayName
+    }
+    
     func updateAuthorizationTTL(days: Int32) -> Signal<Never, UpadteAuthorizationTTLError> {
         self._state = ActiveSessionsContextState(isLoadingMore: self._state.isLoadingMore, sessions: self._state.sessions, ttlDays: days)
         
@@ -222,6 +235,14 @@ public final class ActiveSessionsContext {
                 }))
             }
             return disposable
+        }
+    }
+    
+    /// Renames the current session and reconnects with the new name; an empty one restores the device's own. `updated`
+    /// gets the name as it is shown from now on.
+    public func updateCurrentDeviceName(_ value: String, updated: @escaping (String) -> Void) {
+        self.impl.with { impl in
+            updated(impl.updateCurrentDeviceName(value))
         }
     }
     

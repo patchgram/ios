@@ -285,6 +285,7 @@ let patchgramSettingsSearchEntries: [PatchgramSettingsSearchEntry] = [
     PatchgramSettingsSearchEntry(path: "misc/upload-download-boost/upload-boost", title: "Upload Boost", parents: ["Misc", "Upload/Download Boost"], icon: "PatchgramUpload"),
     PatchgramSettingsSearchEntry(path: "settings/crash-logs", title: "Crash Logs", parents: ["Settings"], icon: "PatchgramMenuSettings"),
     PatchgramSettingsSearchEntry(path: "settings/debug-type", title: "Debug Type", parents: ["Settings"], icon: "PatchgramMenuSettings"),
+    PatchgramSettingsSearchEntry(path: "settings/device-name", title: "Device Name", parents: ["Settings"], icon: "PatchgramMenuSettings"),
     PatchgramSettingsSearchEntry(path: "settings/language", title: "Language", parents: ["Settings"], icon: "PatchgramMenuSettings"),
     PatchgramSettingsSearchEntry(path: "settings/lowercase-mode", title: "Lowercase mode", parents: ["Settings"], icon: "PatchgramMenuSettings"),
     PatchgramSettingsSearchEntry(path: "settings/match-app-language", title: "Match app language", parents: ["Settings"], icon: "PatchgramMenuSettings"),

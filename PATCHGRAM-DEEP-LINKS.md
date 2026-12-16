@@ -379,6 +379,7 @@
 | `pg://settings` | Open the section | — |
 | `pg://settings/crash-logs` | Crash Logs | — |
 | `pg://settings/debug-type` | Debug Type | — |
+| `pg://settings/device-name` | Device Name | — |
 | `pg://settings/language` | Language | — |
 | `pg://settings/lowercase-mode` | Lowercase mode | — |
 | `pg://settings/match-app-language` | Match app language | — |

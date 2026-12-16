@@ -835,6 +835,30 @@ NSString *suffix = @"";
     return [self getSysInfoByName:"hw.machine"];
 }
 
+- (MTApiEnvironment *)withUpdatedDeviceModelName:(NSString *)deviceModelName {
+    MTApiEnvironment *result = [[MTApiEnvironment alloc] initWithDeviceModelName:deviceModelName];
+    
+    result.apiId = self.apiId;
+    result.appVersion = self.appVersion;
+    result.layer = self.layer;
+    
+    result.langPack = self.langPack;
+    
+    result->_langPackCode = self.langPackCode;
+    
+    result.disableUpdates = self.disableUpdates;
+    result.tcpPayloadPrefix = self.tcpPayloadPrefix;
+    result.datacenterAddressOverrides = self.datacenterAddressOverrides;
+    result.accessHostOverride = self.accessHostOverride;
+    result->_socksProxySettings = self.socksProxySettings;
+    result->_networkSettings = self.networkSettings;
+    result->_systemCode = self.systemCode;
+    
+    [result _updateApiInitializationHash];
+    
+    return result;
+}
+
 - (MTApiEnvironment *)withUpdatedLangPackCode:(NSString *)langPackCode {
     MTApiEnvironment *result = [[MTApiEnvironment alloc] initWithDeviceModelName:_deviceModelName];
     

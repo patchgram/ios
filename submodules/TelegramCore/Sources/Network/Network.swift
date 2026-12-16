@@ -580,7 +580,7 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
             
             let serialization = Serialization()
             
-            var apiEnvironment = MTApiEnvironment(deviceModelName: arguments.deviceModelName)
+            var apiEnvironment = MTApiEnvironment(deviceModelName: networkSettings?.deviceName ?? arguments.deviceModelName)
             
             apiEnvironment.apiId = arguments.apiId
             apiEnvironment.langPack = arguments.languagesCategory
@@ -1136,6 +1136,17 @@ public final class Network: NSObject {
     
     public func dropConnectionStatus() {
         _connectionStatus.set(.single(.waitingForNetwork))
+    }
+
+    /// Every session of the context reconnects and reports the name in its next `initConnection` (both engines treat it as
+    /// they treat a changed language).
+    func updateDeviceModelName(_ name: String?) {
+        self.context.updateApiEnvironment { environment in
+            guard let environment, environment.deviceModelName != name else {
+                return nil
+            }
+            return environment.withUpdatedDeviceModelName(name)
+        }
     }
 
     public func setPatchgramWebSocketProxyEnabled(_ enabled: Bool) {

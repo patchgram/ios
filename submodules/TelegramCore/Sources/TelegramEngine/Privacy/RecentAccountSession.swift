@@ -90,6 +90,10 @@ public struct RecentAccountSession: Equatable {
         return RecentAccountSession(hash: self.hash, deviceModel: self.deviceModel, platform: self.platform, systemVersion: self.systemVersion, apiId: self.apiId, appName: self.appName, appVersion: self.appVersion, creationDate: self.creationDate, activityDate: self.activityDate, ip: self.ip, country: self.country, region: self.region, flags: flags)
     }
     
+    func withUpdatedDeviceModel(_ deviceModel: String) -> RecentAccountSession {
+        return RecentAccountSession(hash: self.hash, deviceModel: deviceModel, platform: self.platform, systemVersion: self.systemVersion, apiId: self.apiId, appName: self.appName, appVersion: self.appVersion, creationDate: self.creationDate, activityDate: self.activityDate, ip: self.ip, country: self.country, region: self.region, flags: self.flags)
+    }
+    
     func withUpdatedAcceptsIncomingCalls(_ accepts: Bool) -> RecentAccountSession {
         var flags = self.flags
         if accepts {

@@ -8005,6 +8005,8 @@ public func patchgramSettingsDeepLinkController(context: AccountContext, link: P
     case "misc/telegram-codes-money": return patchgramMiscController(context: context, page: .telegramCodes, deepLinkEntry: link.entry)
     case "misc/rating": return patchgramMiscController(context: context, page: .rating, deepLinkEntry: link.entry)
     case "settings": return patchgramSettingsPageController(context: context, deepLinkEntry: link.entry)
+    case "settings/devices":
+        return recentSessionsController(context: context, activeSessionsContext: context.engine.privacy.activeSessions(), webSessionsContext: context.engine.privacy.webSessions(), websitesOnly: false, focusOnItemTag: .currentSession)
     case "appearance/stickers-emojis-keyboard": return patchgramStickersAndEmojisController(context: context, deepLinkEntry: link.entry)
     case "appearance/new-design": return patchgramNewDesignController(context: context, deepLinkEntry: link.entry)
     case "misc/stories": return patchgramStoriesSettingsController(context: context, deepLinkEntry: link.entry)

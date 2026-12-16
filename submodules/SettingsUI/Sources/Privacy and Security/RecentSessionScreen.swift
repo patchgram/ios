@@ -25,6 +25,9 @@ import Markdown
 import AppBundle
 import TextFormat
 import ChatbotSetupScreen
+import PatchgramDesignCore
+import PlainButtonComponent
+import PromptUI
 
 private func botRecipientsCategoryCount(_ categories: TelegramBusinessRecipients.Categories) -> Int {
     var count = 0
@@ -194,6 +197,8 @@ private final class RecentSessionSheetContent: CombinedComponent {
         var allowSecretChats: Bool?
         var allowIncomingCalls: Bool?
         var botPeer: EnginePeer?
+        /// The current session's name once it was changed here; the subject keeps the old one.
+        var updatedDeviceName: String?
         fileprivate var connectedBotRecipients: ConnectedBotRecipientsState?
         
         weak var controller: RecentSessionScreen?
@@ -298,6 +303,16 @@ private final class RecentSessionSheetContent: CombinedComponent {
             self.updated()
         }
         
+        func editDeviceName(current: String) {
+            self.controller?.editDeviceName(current: current, updated: { [weak self] name in
+                guard let self else {
+                    return
+                }
+                self.updatedDeviceName = name
+                self.updated()
+            })
+        }
+        
         func terminate() {
             guard let controller = self.controller else {
                 return
@@ -382,6 +397,7 @@ private final class RecentSessionSheetContent: CombinedComponent {
         let icon = Child(ZStack<Empty>.self)
         let avatar = Child(AvatarComponent.self)
         let title = Child(BalancedTextComponent.self)
+        let editNameButton = Child(PlainButtonComponent.self)
         let description = Child(MultilineTextComponent.self)
         let recipientsModeSection = Child(ListSectionComponent.self)
         let recipientsSummarySection = Child(ListSectionComponent.self)
@@ -511,7 +527,7 @@ private final class RecentSessionSheetContent: CombinedComponent {
             
             switch component.subject {
             case let .session(session):
-                titleString = session.deviceModel
+                titleString = state.updatedDeviceName ?? session.deviceModel
                 if session.isCurrent {
                     subtitleText = .plain(NSAttributedString(string: strings.Presence_online, font: Font.regular(15.0), textColor: theme.actionSheet.controlAccentColor))
                 } else {
@@ -618,7 +634,7 @@ private final class RecentSessionSheetContent: CombinedComponent {
             let titleFont = Font.bold(24.0)
             let title = title.update(
                 component: BalancedTextComponent(
-                    text: .markdown(text: titleString, attributes: MarkdownAttributes(body: MarkdownAttributeSet(font: titleFont, textColor: theme.actionSheet.primaryTextColor), bold: MarkdownAttributeSet(font: titleFont, textColor: theme.actionSheet.controlAccentColor), link: MarkdownAttributeSet(font: titleFont, textColor: theme.actionSheet.primaryTextColor), linkAttribute: { _ in return nil })),
+                    text: .plain(NSAttributedString(string: titleString, font: titleFont, textColor: theme.actionSheet.primaryTextColor)),
                     horizontalAlignment: .center,
                     maximumNumberOfLines: 2
                 ),
@@ -629,6 +645,30 @@ private final class RecentSessionSheetContent: CombinedComponent {
                 .position(CGPoint(x: context.availableSize.width / 2.0, y: contentHeight + title.size.height / 2.0))
                 .accessibilityTraits(.header)
             )
+            if case let .session(session) = component.subject, session.isCurrent {
+                // The name stays centered; the pencil takes the margin beside it.
+                let iconSize = CGSize(width: 24.0, height: 24.0)
+                let buttonInset: CGFloat = 8.0
+                let editNameButton = editNameButton.update(
+                    component: PlainButtonComponent(
+                        content: AnyComponent(BundleIconComponent(
+                            name: "Chat/Context Menu/Edit",
+                            tintColor: theme.actionSheet.controlAccentColor,
+                            maxSize: iconSize
+                        )),
+                        contentInsets: UIEdgeInsets(top: buttonInset, left: buttonInset, bottom: buttonInset, right: buttonInset),
+                        action: {
+                            state.editDeviceName(current: titleString)
+                        },
+                        accessibility: ComponentAccessibility(label: patchgramLocalized("Edit Device Name"))
+                    ),
+                    availableSize: CGSize(width: iconSize.width + buttonInset * 2.0, height: iconSize.height + buttonInset * 2.0),
+                    transition: .immediate
+                )
+                context.add(editNameButton
+                    .position(CGPoint(x: (context.availableSize.width + title.size.width) / 2.0 + 4.0 + iconSize.width / 2.0, y: contentHeight + title.size.height / 2.0))
+                )
+            }
             contentHeight += title.size.height
             contentHeight += 2.0
             
@@ -1284,7 +1324,8 @@ private final class RecentSessionSheetComponent: CombinedComponent {
                         theme: environment.theme,
                         statusBarHeight: environment.statusBarHeight,
                         safeInsets: environment.safeInsets,
-                        inputHeight: environment.inputHeight,
+                        // No text field of its own: the keyboard belongs to the device name alert above it.
+                        inputHeight: 0.0,
                         metrics: environment.metrics,
                         deviceMetrics: environment.deviceMetrics,
                         isDisplaying: environment.value.isVisible,
@@ -1320,6 +1361,7 @@ public class RecentSessionScreen: ViewControllerComponentContainer {
     private let subject: Subject
     fileprivate let updateAcceptSecretChats: (Bool) -> Void
     fileprivate let updateAcceptIncomingCalls: (Bool) -> Void
+    private let updateDeviceName: ((String, @escaping (String) -> Void) -> Void)?
     fileprivate let remove: (@escaping () -> Void) -> Void
     
     public init(
@@ -1327,12 +1369,14 @@ public class RecentSessionScreen: ViewControllerComponentContainer {
         subject: RecentSessionScreen.Subject,
         updateAcceptSecretChats: @escaping (Bool) -> Void,
         updateAcceptIncomingCalls: @escaping (Bool) -> Void,
+        updateDeviceName: ((String, @escaping (String) -> Void) -> Void)? = nil,
         remove: @escaping (@escaping () -> Void) -> Void
     ) {
         self.context = context
         self.subject = subject
         self.updateAcceptSecretChats = updateAcceptSecretChats
         self.updateAcceptIncomingCalls = updateAcceptIncomingCalls
+        self.updateDeviceName = updateDeviceName
         self.remove = remove
         
         super.init(
@@ -1357,6 +1401,28 @@ public class RecentSessionScreen: ViewControllerComponentContainer {
         super.viewDidLoad()
         
         self.view.disablesInteractiveModalDismiss = true
+    }
+    
+    /// `updated` gets the name the session shows from now on: the device's own one when the field was left empty.
+    fileprivate func editDeviceName(current: String, updated: @escaping (String) -> Void) {
+        guard let updateDeviceName = self.updateDeviceName else {
+            return
+        }
+        self.present(promptController(
+            context: self.context,
+            text: patchgramLocalized("Device Name"),
+            titleFont: .bold,
+            subtitle: patchgramLocalized("This name is shown in the list of devices of your account. Leave the field empty to restore the default one."),
+            value: current,
+            placeholder: PatchgramDeviceName.systemName,
+            characterLimit: PatchgramDeviceName.maximumLength,
+            apply: { value in
+                guard let value, value != current else {
+                    return
+                }
+                updateDeviceName(value, updated)
+            }
+        ), in: .window(.root))
     }
     
     fileprivate func terminate() {

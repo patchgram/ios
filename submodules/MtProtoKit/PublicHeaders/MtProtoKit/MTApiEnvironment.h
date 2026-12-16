@@ -80,6 +80,7 @@
 
 @property (nonatomic, copy) void (^ _Nullable passwordInputHandler)(void);
 
+- (MTApiEnvironment * _Nonnull)withUpdatedDeviceModelName:(NSString * _Nullable)deviceModelName;
 - (MTApiEnvironment * _Nonnull)withUpdatedLangPackCode:(NSString * _Nullable)langPackCode;
 - (MTApiEnvironment * _Nonnull)withUpdatedSocksProxySettings:(MTSocksProxySettings * _Nullable)socksProxySettings;
 - (MTApiEnvironment * _Nonnull)withUpdatedNetworkSettings:(MTNetworkSettings * _Nullable)networkSettings;
