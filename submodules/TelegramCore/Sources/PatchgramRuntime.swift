@@ -810,6 +810,8 @@ public final class PatchgramRuntime {
     public static var addCaptionForSticker: Bool = false
     /// Mirrors `PatchgramSettings.stickerDownloads`: whether menus offer downloading stickers as files.
     public static var stickerDownloads: Bool = false
+    /// Mirrors `PatchgramSettings.formattingToolbar`: whether a chat shows formatting buttons above the keyboard.
+    public static var formattingToolbar: Bool = false
     public static var stickerTimestamp: Bool = true
 
     // "Round & voice messages > Custom pitch": the pitch baked into a recorded voice message or

@@ -13601,6 +13601,36 @@
         }
       }
     },
+    "Formatting Toolbar": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Панель форматирования"
+          }
+        }
+      }
+    },
+    "New Line": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая строка"
+          }
+        }
+      }
+    },
+    "Shows formatting buttons above the keyboard in chats. With nothing selected, they format the word before the cursor.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывает в чатах кнопки форматирования над клавиатурой. Если ничего не выделено, форматируется слово перед курсором."
+          }
+        }
+      }
+    },
     "Download Stickers": {
       "localizations": {
         "ru": {

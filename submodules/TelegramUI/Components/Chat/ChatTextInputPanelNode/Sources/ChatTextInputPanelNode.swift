@@ -62,6 +62,7 @@ import ChatTextInputAudioRecordingCancelIndicator
 import ChatRecordingViewOnceButtonNode
 import ChatRecordingPreviewInputPanelNode
 import ChatInputContextPanelNode
+import ChatFormattingToolbar
 import RasterizedCompositionComponent
 import PatchgramDesignCore
 import RichTextEditorUIKit
@@ -441,6 +442,11 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     private let agentContainerExtraSideInset: CGFloat = 8.0
     private let agentContainerExtraBottomInset: CGFloat = 5.0
     private var agentToolbarView: AgentComposerToolbarView?
+    /// Patchgram "Formatting Toolbar" (`ChatTextInputPanelFormattingToolbar.swift`): whether this panel may show it
+    /// (a chat's own composer does), its view while shown, and whether a format applies to the word before the caret.
+    public var supportsFormattingToolbar: Bool = false
+    var formattingToolbarView: ChatFormattingToolbarView?
+    var formatsWordBeforeCaret: Bool = false
     /// The agent's settings (account-wide): its model and effort, which the chip shows and its menu changes. Kept fresh
     /// by the context while an agent chat is open.
     private var agentSettingsContext: AgentSettingsContext?
@@ -1814,7 +1820,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     }
     
     private func calculateTextFieldMetrics(width: CGFloat, sendActionControlsWidth: CGFloat, maxHeight: CGFloat, metrics: LayoutMetrics, bottomInset: CGFloat, interfaceState: ChatPresentationInterfaceState) -> (accessoryButtonsWidth: CGFloat, textFieldHeight: CGFloat, isOverflow: Bool) {
-        let maxHeight = max(maxHeight, 40.0)
+        let maxHeight = max(maxHeight - self.formattingToolbarHeight(interfaceState: interfaceState), 40.0)
         self.patchgramAIUsesAttachmentSlot = false
         
         var textFieldInsets = self.textFieldInsets(metrics: metrics, bottomInset: bottomInset)
@@ -2251,6 +2257,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             defaultGlassTintWithInnerColor = .init(kind: .panel, innerColor: interfaceState.theme.list.itemCheckColors.fillColor)
         }
         
+        let formattingToolbarInsets = (left: leftInset, right: rightInset)
         var leftInset = leftInset
         var rightInset = rightInset
         
@@ -5118,10 +5125,12 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             overscrollIsland.updateAnchor(container: container, anchorFrame: anchorFrame)
         }
 
+        var resultHeight = contentHeight
         if isAgentLayout && !isAgentCollapsed {
-            return contentHeight + self.agentContainerExtraBottomInset
+            resultHeight += self.agentContainerExtraBottomInset
         }
-        return contentHeight
+        resultHeight += self.updateFormattingToolbar(panelHeight: resultHeight, width: width, leftInset: formattingToolbarInsets.left, rightInset: formattingToolbarInsets.right, interfaceState: interfaceState, transition: transition)
+        return resultHeight
     }
     
     private func overscrollIslandAnchor() -> (container: UIView, anchorFrame: CGRect) {
@@ -6113,7 +6122,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             
             let baseWidth = width - leftInset - self.leftMenuInset - rightInset - self.rightSlowModeInset + self.currentTextInputBackgroundWidthOffset - additionalSideInsets.right
             let (_, textFieldHeight, _) = self.calculateTextFieldMetrics(width: baseWidth, sendActionControlsWidth: self.sendActionButtons.bounds.width, maxHeight: maxHeight, metrics: metrics, bottomInset: bottomInset, interfaceState: interfaceState)
-            let panelHeight = self.panelHeight(textFieldHeight: textFieldHeight, metrics: metrics, bottomInset: bottomInset)
+            let panelHeight = self.panelHeight(textFieldHeight: textFieldHeight, metrics: metrics, bottomInset: bottomInset) + self.formattingToolbarHeight(interfaceState: interfaceState)
             if !self.bounds.size.height.isEqual(to: panelHeight) {
                 self.updateHeight(animated)
             } else {
@@ -6689,7 +6698,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     
     private final func updateFormattingAttribute(_ attribute: NSAttributedString.Key, value: Any?) {
         self.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
-            return (chatTextInputAddFormattingAttribute(current, attribute: attribute, value: value), inputMode)
+            return (chatTextInputAddFormattingAttribute(self.formatsWordBeforeCaret ? chatTextInputStateSelectingWordBeforeCaret(current) : current, attribute: attribute, value: value), inputMode)
         }
     }
     

@@ -226,6 +226,7 @@ let patchgramSettingsSearchEntries: [PatchgramSettingsSearchEntry] = [
     PatchgramSettingsSearchEntry(path: "appearance/stickers-emojis-keyboard/download-stickers", title: "Download Stickers", parents: ["Appearance", "Stickers & Emojis & Keyboard"], icon: "Chat/Context Menu/Download"),
     PatchgramSettingsSearchEntry(path: "appearance/stickers-emojis-keyboard/emoji", title: "Emoji", parents: ["Appearance", "Stickers & Emojis & Keyboard"], icon: "PatchgramEmoji"),
     PatchgramSettingsSearchEntry(path: "appearance/stickers-emojis-keyboard/emoji-tab-first", title: "Emoji tab first", parents: ["Appearance", "Stickers & Emojis & Keyboard"], icon: "PatchgramEmoji"),
+    PatchgramSettingsSearchEntry(path: "appearance/stickers-emojis-keyboard/formatting-toolbar", title: "Formatting Toolbar", parents: ["Appearance", "Stickers & Emojis & Keyboard"], icon: "system:bold.italic.underline"),
     PatchgramSettingsSearchEntry(path: "appearance/stickers-emojis-keyboard/gift", title: "Gift", parents: ["Appearance", "Stickers & Emojis & Keyboard"], icon: "PatchgramEmoji"),
     PatchgramSettingsSearchEntry(path: "appearance/stickers-emojis-keyboard/recording-button", title: "Recording Button", parents: ["Appearance", "Stickers & Emojis & Keyboard"], icon: "Chat/Input/Text/IconMicrophone"),
     PatchgramSettingsSearchEntry(path: "appearance/stickers-emojis-keyboard/send-as", title: "Send as", parents: ["Appearance", "Stickers & Emojis & Keyboard"], icon: "PatchgramEmoji"),

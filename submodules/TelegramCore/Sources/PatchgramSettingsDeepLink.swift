@@ -260,6 +260,7 @@ public struct PatchgramSettingsDeepLink: Equatable {
         "appearance/stickers-emojis-keyboard/add-caption-for-sticker": .init(page: "appearance/stickers-emojis-keyboard", entry: "caption", requiresPremium: false),
         "appearance/stickers-emojis-keyboard/download-stickers": .init(page: "appearance/stickers-emojis-keyboard", entry: "downloadStickers", requiresPremium: false),
         "appearance/stickers-emojis-keyboard/sticker-downloads": .init(page: "appearance/stickers-emojis-keyboard", entry: "stickerDownloads", requiresPremium: false),
+        "appearance/stickers-emojis-keyboard/formatting-toolbar": .init(page: "appearance/stickers-emojis-keyboard", entry: "formattingToolbar", requiresPremium: false),
         "appearance/stickers-emojis-keyboard/recording-button": .init(page: "appearance/stickers-emojis-keyboard", entry: "recording", requiresPremium: false),
         "appearance/stickers-emojis-keyboard/confirm-before-sending": .init(page: "appearance/stickers-emojis-keyboard", entry: "confirmBeforeSending", requiresPremium: false),
         "appearance/stickers-emojis-keyboard/emoji-tab-first": .init(page: "appearance/stickers-emojis-keyboard", entry: "emojiTabFirst", requiresPremium: false),

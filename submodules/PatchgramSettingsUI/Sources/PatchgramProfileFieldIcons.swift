@@ -493,6 +493,9 @@ enum PatchgramProfileFieldIcons {
             ("system:play.rectangle", [
                 "openVideoFilesInGallery",
             ]),
+            ("system:bold.italic.underline", [
+                "formattingToolbar",
+            ]),
             ("system:at", [
                 "sendInlineResultsWithoutVia",
             ]),

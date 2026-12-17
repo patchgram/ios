@@ -93,6 +93,7 @@ private enum PatchgramKeyboardEntryTag: ItemListItemTag, Equatable {
 private struct PatchgramStickerKeyboardArguments {
     let updateButton: (PatchgramKeyboardButton, Bool) -> Void
     let presentRecordingButtonPicker: () -> Void
+    let updateFormattingToolbar: (Bool) -> Void
     let updateConfirmation: (Int, Bool) -> Void
     let toggleConfirmationExpansion: () -> Void
     let updateSize: (Int32) -> Void
@@ -113,6 +114,8 @@ private enum PatchgramStickerKeyboardEntry: ItemListNodeEntry {
     case keyboardHeader
     case button(PatchgramKeyboardButton, Bool)
     case recording(Bool, Bool)
+    case formattingToolbar(Bool)
+    case formattingToolbarInfo
     case confirmBeforeSending([Bool], Bool)
     case emojiTabFirst(Bool)
     case standardEmojisFirst(Bool)
@@ -124,7 +127,7 @@ private enum PatchgramStickerKeyboardEntry: ItemListNodeEntry {
         switch self {
         case .sizeHeader, .size, .timestamp: return 0
         case .caption: return 1
-        case .keyboardHeader, .button, .recording: return 2
+        case .keyboardHeader, .button, .recording, .formattingToolbar, .formattingToolbarInfo: return 2
         case .confirmBeforeSending: return 3
         case .emojiTabFirst, .standardEmojisFirst: return 4
         case .downloadStickers, .stickerDownloads, .downloadStickersInfo: return 5
@@ -139,12 +142,14 @@ private enum PatchgramStickerKeyboardEntry: ItemListNodeEntry {
         case .keyboardHeader: return 5
         case let .button(button, _): return 6 + button.rawValue
         case .recording: return 14
-        case .confirmBeforeSending: return 15
-        case .emojiTabFirst: return 16
-        case .standardEmojisFirst: return 17
-        case .downloadStickers: return 18
-        case .stickerDownloads: return 19
-        case .downloadStickersInfo: return 20
+        case .formattingToolbar: return 15
+        case .formattingToolbarInfo: return 16
+        case .confirmBeforeSending: return 17
+        case .emojiTabFirst: return 18
+        case .standardEmojisFirst: return 19
+        case .downloadStickers: return 20
+        case .stickerDownloads: return 21
+        case .downloadStickersInfo: return 22
         }
     }
     static func <(lhs: Self, rhs: Self) -> Bool { lhs.stableId < rhs.stableId }
@@ -168,6 +173,10 @@ private enum PatchgramStickerKeyboardEntry: ItemListNodeEntry {
             })
         case let .recording(voice, roundVideo):
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("Chat/Input/Text/IconMicrophone", theme: presentationData.theme), title: patchgramLocalized("Recording Button"), label: patchgramRecordingButtonLabel(voice: voice, roundVideo: roundVideo), labelStyle: .detailText, sectionId: self.section, style: .blocks, action: arguments.presentRecordingButtonPicker, tag: PatchgramKeyboardEntryTag.recording)
+        case let .formattingToolbar(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon(systemName: "bold.italic.underline", theme: presentationData.theme), title: patchgramLocalized("Formatting Toolbar"), value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: arguments.updateFormattingToolbar)
+        case .formattingToolbarInfo:
+            return ItemListTextItem(presentationData: presentationData, text: .plain(patchgramLocalized("Shows formatting buttons above the keyboard in chats. With nothing selected, they format the word before the cursor.")), sectionId: self.section)
         case let .confirmBeforeSending(values, expanded):
             let names = ["Stickers", "GIF", "Voice & Round Messages"]
             let icons = ["Chat/Input/Text/AccessoryIconStickers", "PatchgramGIF", "Chat/Input/Text/IconMicrophone"]
@@ -228,6 +237,13 @@ func patchgramStickersAndEmojisController(context: AccountContext, deepLinkEntry
             (title: patchgramLocalized("Voice Recording"), isSelected: voice, action: { apply(!voice, roundVideo) }),
             (title: patchgramLocalized("Round Videos"), isSelected: roundVideo, action: { apply(voice, !roundVideo) })
         ])
+    }, updateFormattingToolbar: { value in
+        PatchgramRuntime.formattingToolbar = value
+        let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
+            var updated = current
+            updated.formattingToolbar = value
+            return updated
+        }).start()
     }, updateConfirmation: { index, value in
         let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { current in
             var updated = current
@@ -301,6 +317,8 @@ func patchgramStickersAndEmojisController(context: AccountContext, deepLinkEntry
             entries.append(.button(button, button.isInverted ? !storedValue : storedValue))
         }
         entries.append(.recording(settings.voiceRecordingButton, settings.roundVideoRecordingButton))
+        entries.append(.formattingToolbar(settings.formattingToolbar))
+        entries.append(.formattingToolbarInfo)
         entries.append(.confirmBeforeSending([settings.confirmBeforeSendingStickers, settings.confirmBeforeSendingGIFs, settings.confirmBeforeSendingVoiceAndRoundMessages], expanded))
         entries.append(.emojiTabFirst(settings.emojiTabFirst))
         entries.append(.standardEmojisFirst(settings.standardEmojisFirst))
@@ -335,6 +353,8 @@ extension PatchgramStickerKeyboardEntry: PatchgramDeepLinkEntry {
         case .keyboardHeader: return "keyboardHeader"
         case .button: return "button"
         case .recording: return "recording"
+        case .formattingToolbar: return "formattingToolbar"
+        case .formattingToolbarInfo: return "formattingToolbarInfo"
         case .confirmBeforeSending: return "confirmBeforeSending"
         case .emojiTabFirst: return "emojiTabFirst"
         case .standardEmojisFirst: return "standardEmojisFirst"

@@ -421,6 +421,8 @@ public struct PatchgramSettings: Codable, Equatable {
     // "Stickers & Emojis — Download Stickers": offer Download in sticker, emoji and pack menus. Off by
     // default; with it off no menu shows the item.
     public var stickerDownloads: Bool = false
+    // "Keyboard — Formatting Toolbar": a row of formatting buttons above the keyboard in chats. Off by default.
+    public var formattingToolbar: Bool = false
     // Downloader: links to the other sites the Cobalt instance supports (YouTube, Instagram, VK, …)
     // are downloaded too. Off by default: a link to such a site is an ordinary thing to share.
     public var linkDownloadOtherSites: Bool = false
@@ -1074,6 +1076,7 @@ public struct PatchgramSettings: Codable, Equatable {
         self.storyPoster = try container.decodeIfPresent(Bool.self, forKey: "storyPoster") ?? true
         self.addCaptionForSticker = try container.decodeIfPresent(Bool.self, forKey: "addCaptionForSticker") ?? false
         self.stickerDownloads = try container.decodeIfPresent(Bool.self, forKey: "stickerDownloads") ?? false
+        self.formattingToolbar = try container.decodeIfPresent(Bool.self, forKey: "formattingToolbar") ?? false
         self.linkDownloadOtherSites = try container.decodeIfPresent(Bool.self, forKey: "linkDownloadOtherSites") ?? false
         self.linkDownloadVideoQuality = try container.decodeIfPresent(Int32.self, forKey: "linkDownloadVideoQuality") ?? -1
         self.linkDownloadMode = try container.decodeIfPresent(Int32.self, forKey: "linkDownloadMode") ?? 0
@@ -1378,6 +1381,7 @@ public struct PatchgramSettings: Codable, Equatable {
         try container.encode(self.storyPoster, forKey: "storyPoster")
         try container.encode(self.addCaptionForSticker, forKey: "addCaptionForSticker")
         try container.encode(self.stickerDownloads, forKey: "stickerDownloads")
+        try container.encode(self.formattingToolbar, forKey: "formattingToolbar")
         try container.encode(self.linkDownloadOtherSites, forKey: "linkDownloadOtherSites")
         try container.encode(self.linkDownloadVideoQuality, forKey: "linkDownloadVideoQuality")
         try container.encode(self.linkDownloadMode, forKey: "linkDownloadMode")
@@ -1667,6 +1671,7 @@ public struct PatchgramSettings: Codable, Equatable {
             && lhs.storyPoster == rhs.storyPoster
             && lhs.addCaptionForSticker == rhs.addCaptionForSticker
             && lhs.stickerDownloads == rhs.stickerDownloads
+            && lhs.formattingToolbar == rhs.formattingToolbar
             && lhs.linkDownloadOtherSites == rhs.linkDownloadOtherSites
             && lhs.linkDownloadVideoQuality == rhs.linkDownloadVideoQuality
             && lhs.linkDownloadMode == rhs.linkDownloadMode

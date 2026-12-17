@@ -946,6 +946,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             PatchgramRuntime.storyPoster = settings.storyPoster
             PatchgramRuntime.addCaptionForSticker = settings.addCaptionForSticker
             PatchgramRuntime.stickerDownloads = settings.stickerDownloads
+            PatchgramRuntime.formattingToolbar = settings.formattingToolbar
             PatchgramRuntime.stickerTimestamp = settings.stickerTimestamp
             PatchgramRuntime.hideStories = settings.hideStories
             PatchgramRuntime.disableSwipeToRecordStory = settings.disableSwipeToRecordStory

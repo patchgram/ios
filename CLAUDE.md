@@ -593,6 +593,22 @@ Non-obvious:
   Its state object holds its job subscription strongly, because the final nil (job gone) is what
   dismisses it and the job's completion — its other owner — may already be released by then.
 
+## Patchgram formatting toolbar
+
+Appearance → Stickers & Emojis & Keyboard → "Formatting Toolbar" (`PatchgramSettings.formattingToolbar`, off by default,
+mirrored to `PatchgramRuntime`; a profile field, `formattingToolbar` in the backend's `PROFILE_FIELDS`;
+`pg://appearance/stickers-emojis-keyboard/formatting-toolbar`):
+Swiftgram's row of formatting buttons (`SGInputToolbar`) between a chat's input field and the keyboard. The SwiftUI row
+is `TelegramUI/Components/Chat/ChatFormattingToolbar`; its place in the panel and its actions are
+`ChatTextInputPanelNode/Sources/ChatTextInputPanelFormattingToolbar.swift`.
+
+- **It is part of the panel's height** (`formattingToolbarHeight`), and the field's maximum height is measured without
+  it. It shows only over the system keyboard (`inputMode` `.text`, the field focused): the expanded emoji panel is laid
+  out over `minimalHeight`, which does not count the row. Only a chat's own composer sets `supportsFormattingToolbar`.
+- With nothing selected a format applies to the word before the caret and leaves it selected, as in Swiftgram.
+- The native editor runs its own commands (`performNativeFormatShortcut`): the input-state path would flatten its
+  blocks. It has no Date button, since that editor has no dates to insert.
+
 ## Patchgram downloader
 
 Misc → Downloader (`pg://misc/downloader`, `PatchgramMiscPage.downloader`) holds every link-download switch: TikTok

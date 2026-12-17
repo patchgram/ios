@@ -278,6 +278,7 @@
 | `pg://appearance/stickers-emojis-keyboard/download-stickers` | Скачивание стикеров | — |
 | `pg://appearance/stickers-emojis-keyboard/emoji` | Эмодзи | — |
 | `pg://appearance/stickers-emojis-keyboard/emoji-tab-first` | Сначала вкладка эмодзи | — |
+| `pg://appearance/stickers-emojis-keyboard/formatting-toolbar` | Панель форматирования | — |
 | `pg://appearance/stickers-emojis-keyboard/gift` | Подарок | — |
 | `pg://appearance/stickers-emojis-keyboard/recording-button` | Кнопка записи | — |
 | `pg://appearance/stickers-emojis-keyboard/send-as` | Отправлять от имени | — |

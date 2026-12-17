@@ -591,6 +591,7 @@ public enum PatchgramSettingsProfile {
         fields.append(patchgramProfileBoolField("keyboardEmojiButton", .appearance, "Emoji", reader: { $0.keyboardEmojiButton }, writer: { $0.keyboardEmojiButton = $1 }))
         fields.append(patchgramProfileBoolField("keyboardGiftButton", .appearance, "Gift", reader: { $0.keyboardGiftButton }, writer: { $0.keyboardGiftButton = $1 }))
         fields.append(patchgramProfileBoolField("keyboardAIEditorButton", .appearance, "AI Editor", reader: { $0.keyboardAIEditorButton }, writer: { $0.keyboardAIEditorButton = $1 }))
+        fields.append(patchgramProfileBoolField("formattingToolbar", .appearance, "Formatting Toolbar", reader: { $0.formattingToolbar }, writer: { $0.formattingToolbar = $1 }))
         fields.append(patchgramProfileBoolField("emojiTabFirst", .appearance, "Emoji tab first", reader: { $0.emojiTabFirst }, writer: { $0.emojiTabFirst = $1 }))
         fields.append(patchgramProfileBoolField("standardEmojisFirst", .appearance, "Standard emojis first", reader: { $0.standardEmojisFirst }, writer: { $0.standardEmojisFirst = $1 }))
         fields.append(patchgramProfileBoolField("hideCustomVerification", .appearance, "Custom Verification", reader: { $0.hideCustomVerification }, writer: { $0.hideCustomVerification = $1 }))

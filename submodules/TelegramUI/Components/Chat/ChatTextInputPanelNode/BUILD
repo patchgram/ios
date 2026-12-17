@@ -21,6 +21,7 @@ swift_library(
     ],
     deps = [
         "//submodules/TelegramUI/Components/AgentConnectScreen",
+        "//submodules/TelegramUI/Components/Chat/ChatFormattingToolbar",
         "//submodules/Display",
         "//submodules/AsyncDisplayKit",
         "//submodules/SSignalKit/SwiftSignalKit",

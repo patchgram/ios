@@ -278,6 +278,7 @@
 | `pg://appearance/stickers-emojis-keyboard/download-stickers` | Download Stickers | — |
 | `pg://appearance/stickers-emojis-keyboard/emoji` | Emoji | — |
 | `pg://appearance/stickers-emojis-keyboard/emoji-tab-first` | Emoji tab first | — |
+| `pg://appearance/stickers-emojis-keyboard/formatting-toolbar` | Formatting Toolbar | — |
 | `pg://appearance/stickers-emojis-keyboard/gift` | Gift | — |
 | `pg://appearance/stickers-emojis-keyboard/recording-button` | Recording Button | — |
 | `pg://appearance/stickers-emojis-keyboard/send-as` | Send as | — |
