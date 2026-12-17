@@ -19,16 +19,6 @@ public enum ChatFormattingToolbarAction: Hashable {
     case strikethrough
     case code
 
-    /// Whether the button formats the word before the caret when nothing is selected.
-    public var formatsText: Bool {
-        switch self {
-        case .newLine, .clearFormatting:
-            return false
-        default:
-            return true
-        }
-    }
-
     fileprivate var systemImageName: String? {
         switch self {
         case .newLine: return "return"
@@ -63,6 +53,9 @@ public struct ChatFormattingToolbarItem: Equatable, Identifiable {
 
 private final class ChatFormattingToolbarModel: ObservableObject {
     @Published var items: [ChatFormattingToolbarItem] = []
+    @Published var activeActions: Set<ChatFormattingToolbarAction> = []
+    @Published var activeColor: UIColor = .systemBlue
+    @Published var activeForegroundColor: UIColor = .white
     @Published var usesGlass: Bool = false
     var performAction: (ChatFormattingToolbarAction) -> Void = { _ in }
 }
@@ -73,13 +66,8 @@ public final class ChatFormattingToolbarView: UIView {
 
     private let model = ChatFormattingToolbarModel()
     private let host: UIHostingController<ChatFormattingToolbarContent>
-    private let hasSelection: () -> Bool
-    private let action: (ChatFormattingToolbarAction) -> Void
-    private var actionGeneration: Int = 0
 
-    public init(hasSelection: @escaping () -> Bool, action: @escaping (ChatFormattingToolbarAction) -> Void) {
-        self.hasSelection = hasSelection
-        self.action = action
+    public init(action: @escaping (ChatFormattingToolbarAction) -> Void) {
         self.host = UIHostingController(rootView: ChatFormattingToolbarContent(model: self.model))
         self.host.view.backgroundColor = .clear
         if #available(iOS 16.4, *) {
@@ -93,9 +81,7 @@ public final class ChatFormattingToolbarView: UIView {
         self.disablesInteractiveTransitionGestureRecognizer = true
         self.addSubview(self.host.view)
 
-        self.model.performAction = { [weak self] action in
-            self?.perform(action)
-        }
+        self.model.performAction = action
     }
 
     required init?(coder: NSCoder) {
@@ -107,7 +93,7 @@ public final class ChatFormattingToolbarView: UIView {
         self.host.view.frame = self.bounds
     }
 
-    public func update(items: [ChatFormattingToolbarItem], isDark: Bool, usesGlass: Bool) {
+    public func update(items: [ChatFormattingToolbarItem], activeColor: UIColor, activeForegroundColor: UIColor, isDark: Bool, usesGlass: Bool) {
         let style: UIUserInterfaceStyle = isDark ? .dark : .light
         if self.overrideUserInterfaceStyle != style {
             self.overrideUserInterfaceStyle = style
@@ -115,30 +101,21 @@ public final class ChatFormattingToolbarView: UIView {
         if self.model.items != items {
             self.model.items = items
         }
+        if self.model.activeColor != activeColor {
+            self.model.activeColor = activeColor
+        }
+        if self.model.activeForegroundColor != activeForegroundColor {
+            self.model.activeForegroundColor = activeForegroundColor
+        }
         if self.model.usesGlass != usesGlass {
             self.model.usesGlass = usesGlass
         }
     }
 
-    /// Drops an action that still waits for its button's animation: the row is going away.
-    public func cancelPendingAction() {
-        self.actionGeneration += 1
-    }
-
-    private func perform(_ action: ChatFormattingToolbarAction) {
-        self.actionGeneration += 1
-        // Selecting the word makes the glass button's press animation stutter, so let it settle first. With text
-        // already selected, and for the buttons that select nothing, the action runs at once.
-        guard #available(iOS 26.0, *), self.model.usesGlass, action.formatsText, !self.hasSelection() else {
-            self.action(action)
-            return
-        }
-        let generation = self.actionGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-            guard let self, self.actionGeneration == generation else {
-                return
-            }
-            self.action(action)
+    /// The formats the text at the caret or in the selection has: their buttons are filled.
+    public func updateActiveActions(_ activeActions: Set<ChatFormattingToolbarAction>) {
+        if self.model.activeActions != activeActions {
+            self.model.activeActions = activeActions
         }
     }
 }
@@ -150,14 +127,17 @@ private struct ChatFormattingToolbarContent: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12.0) {
                 ForEach(self.model.items) { item in
+                    let isActive = self.model.activeActions.contains(item.action)
                     Button(action: {
                         self.model.performAction(item.action)
                     }) {
                         self.icon(item.action)
-                            .foregroundColor(.primary)
+                            .foregroundColor(isActive ? Color(uiColor: self.model.activeForegroundColor) : .primary)
                     }
-                    .buttonStyle(ChatFormattingToolbarButtonStyle(usesGlass: self.model.usesGlass))
+                    .buttonStyle(ChatFormattingToolbarButtonStyle(usesGlass: self.model.usesGlass, fillColor: isActive ? Color(uiColor: self.model.activeColor) : nil))
+                    .animation(.easeInOut(duration: 0.2), value: isActive)
                     .accessibilityLabel(Text(item.title))
+                    .accessibilityAddTraits(isActive ? .isSelected : [])
                     // The two editing buttons stand apart from the formats.
                     .padding(.trailing, item.action == .clearFormatting ? 8.0 : 0.0)
                 }
@@ -227,6 +207,8 @@ private struct ChatFormattingToolbarFlatBackground: View {
 
 private struct ChatFormattingToolbarButtonStyle: ButtonStyle {
     let usesGlass: Bool
+    /// Set on the button of an active format.
+    let fillColor: Color?
 
     private var size: CGFloat {
         return 39.0
@@ -238,11 +220,12 @@ private struct ChatFormattingToolbarButtonStyle: ButtonStyle {
             configuration.label
                 .frame(width: self.size, height: self.size)
                 .contentShape(Circle())
-                .glassEffect(.regular.interactive(), in: Circle())
+                .glassEffect(.regular.tint(self.fillColor).interactive(), in: Circle())
         } else {
             configuration.label
                 .frame(width: self.size, height: self.size)
                 .contentShape(Circle())
+                .background(Circle().fill(self.fillColor ?? .clear))
                 .background(ChatFormattingToolbarFlatBackground())
                 .overlay(Circle().fill(Color.black.opacity(configuration.isPressed ? 0.08 : 0.0)))
                 .scaleEffect(configuration.isPressed ? 0.95 : 1.0)

@@ -446,6 +446,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     /// (a chat's own composer does), its view while shown, and whether a format applies to the word before the caret.
     public var supportsFormattingToolbar: Bool = false
     var formattingToolbarView: ChatFormattingToolbarView?
+    var formattingToolbarTyping: ChatFormattingToolbarTyping?
     var formatsWordBeforeCaret: Bool = false
     /// The agent's settings (account-wide): its model and effort, which the chip shows and its menu changes. Kept fresh
     /// by the context while an agent chat is open.
@@ -778,6 +779,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             self.extendedSearchLayout = extendedSearchLayout
             self.updateTextNodeText(animated: animated)
             self.updateSpoiler()
+            self.formattingToolbarStateDidChange()
         }
     }
     
@@ -826,6 +828,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             self.updatingInputState = false
             self.updateTextNodeText(animated: false)
             self.updateSpoiler()
+            self.formattingToolbarStateDidChange()
         }
     }
     
@@ -5292,6 +5295,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             return
         }
         self.dictationStorage?.userEditedText()
+        self.formattingToolbarUserEditedText()
         if let richTextInputNode = self.richTextInputNode, let presentationInterfaceState = self.presentationInterfaceState, let context = self.context {
             let baseFontSize = chatTextInputBaseFontSize(for: presentationInterfaceState.fontSize)
             let fullTranslucency = self.context?.sharedContext.energyUsageSettings.fullTranslucency ?? true
@@ -5304,6 +5308,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             self.interfaceInteraction?.updateTextInputStateAndMode({ _, inputMode in return (inputTextState, inputMode) })
             self.interfaceInteraction?.updateInputLanguage({ _ in return self.richTextInputNode?.primaryLanguage })
             self.updateTextNodeText(animated: true)
+            self.updateFormattingToolbarActiveActions()
         }
     }
     
@@ -6218,6 +6223,8 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
                 self.inputMenu.hide()
             }
 
+            self.formattingToolbarStateDidChange()
+
             let baseFontSize = chatTextInputBaseFontSize(for: presentationInterfaceState.fontSize)
             richTextInputNode.refreshTextInputTypingAttributes(textColor: presentationInterfaceState.theme.chat.inputPanel.primaryTextColor, baseFontSize: baseFontSize)
 
@@ -6789,6 +6796,10 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         
         self.applyFormattingAttribute(ChatTextInputAttributes.spoiler, value: nil)
 
+        self.updateInputSpoilersRevealed(animated: animated)
+    }
+
+    func updateInputSpoilersRevealed(animated: Bool) {
         // The node owns the spoiler-reveal flow now; the panel just hands it the live theme inputs.
         if let richTextInputNode = self.richTextInputNode, let presentationInterfaceState = self.presentationInterfaceState, let context = self.context {
             richTextInputNode.updateSpoilersRevealed(context: context, baseFontSize: chatTextInputBaseFontSize(for: presentationInterfaceState.fontSize), textColor: presentationInterfaceState.theme.chat.inputPanel.inputTextColor, primaryTextColor: presentationInterfaceState.theme.chat.inputPanel.primaryTextColor, accentTextColor: presentationInterfaceState.theme.chat.inputPanel.panelControlAccentColor, availableEmojis: (self.context?.animatedEmojiStickersValue.keys).flatMap(Set.init) ?? Set(), emojiViewProvider: self.emojiViewProvider, animated: animated)

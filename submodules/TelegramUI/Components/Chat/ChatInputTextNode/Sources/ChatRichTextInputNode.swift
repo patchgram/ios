@@ -376,6 +376,21 @@ public protocol ChatRichTextInputNode: AnyObject {
     /// menu can show a command that cannot apply (Italic inside a pull quote) as disabled.
     func canPerformFormatAction(_ action: ChatRichTextFormatAction) -> Bool
 
+    /// The formats the native engine reports at the caret or over the whole selection. Empty on the legacy backend,
+    /// whose formats are attributes of `attributedText`.
+    func activeFormatActions() -> Set<ChatRichTextFormatAction>
+
+    /// Whether text can be typed with formats chosen before it (`setTypingFormats`).
+    var supportsTypingFormats: Bool { get }
+
+    /// The inline formats the native engine gives to text typed from now on, in place of those of the text before the
+    /// caret; nil goes back to the latter. The caller drops them when the caret moves. A no-op on the legacy backend,
+    /// where the panel formats the typed text itself.
+    func setTypingFormats(_ formats: Set<ChatRichTextFormatAction>?)
+
+    /// Keeps spoilers uncovered wherever the selection is, while text is typed as a spoiler.
+    var keepsSpoilersRevealed: Bool { get set }
+
     /// The link URL the current selection carries (for prefilling a link editor), or nil.
     func currentRichTextLinkURL() -> String?
 
@@ -459,6 +474,22 @@ public protocol ChatRichTextInputNode: AnyObject {
 }
 
 public extension ChatRichTextInputNode {
+    func activeFormatActions() -> Set<ChatRichTextFormatAction> {
+        return []
+    }
+
+    var supportsTypingFormats: Bool {
+        return true
+    }
+
+    func setTypingFormats(_ formats: Set<ChatRichTextFormatAction>?) {
+    }
+
+    var keepsSpoilersRevealed: Bool {
+        get { return false }
+        set { }
+    }
+
     func setTransientTextColors(_ runs: [(range: NSRange, color: UIColor)]) {
     }
     
@@ -506,7 +537,7 @@ public extension ChatRichTextInputNode {
     func updateSpoilersRevealed(context: AnyObject, baseFontSize: CGFloat, textColor: UIColor, primaryTextColor: UIColor, accentTextColor: UIColor, availableEmojis: Set<String>, emojiViewProvider: ((ChatTextInputTextCustomEmojiAttribute) -> UIView)?, animated: Bool) {
         // Detect whether the caret/selection now intersects a spoiler (same scan the host used to run).
         let selectionRange = self.selectedRange
-        var revealed = false
+        var revealed = self.keepsSpoilersRevealed
         if let attributedText = self.attributedText {
             attributedText.enumerateAttributes(in: NSMakeRange(0, attributedText.length), options: [], using: { attributes, range, _ in
                 if let _ = attributes[ChatTextInputAttributes.spoiler] {
@@ -576,6 +607,7 @@ final class ChatRichTextInputNodeImpl: ASDisplayNode, ChatRichTextInputNode {
     // The node owns the spoilers-revealed state (was a host-side flag). Drives the dust alpha in
     // `updateRichRendering` and the `spoilersRevealed:` decoration arg the host now reads back from here.
     var spoilersRevealed: Bool = false
+    var keepsSpoilersRevealed: Bool = false
 
     // Most recent values supplied by the host via updateRichRendering. The internal
     // layout-driven refresh (onUpdateLayout) reuses them so it renders with the same

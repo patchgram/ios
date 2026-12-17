@@ -2198,6 +2198,9 @@ class DocumentCanvasView: UIView {
     /// rather than asking twice (`CaretRevealLayoutPassTests`): each ask is a full host layout pass.
     var selectionChangeFollowsContentSizeChange = false
 
+    /// See `RichTextEditorView.typingFormats`.
+    var typingFormats: CharacterAttributes?
+
     final func notifyContentSizeChanged() {
         if suppressHostChangeNotification { return }   // step 1 of a two-step paste stays off-screen (no flash)
         onContentSizeChange?()

@@ -960,6 +960,38 @@ public final class RichTextEditorChatInputNode: ASDisplayNode, ChatRichTextInput
         }
     }
 
+    public var supportsTypingFormats: Bool {
+        return self.editorView is RichTextEditorView
+    }
+
+    public func setTypingFormats(_ formats: Set<ChatRichTextFormatAction>?) {
+        (self.editorView as? RichTextEditorView)?.typingFormats = formats.map { formats -> CharacterAttributes in
+            var attributes = CharacterAttributes()
+            attributes.bold = formats.contains(.bold)
+            attributes.italic = formats.contains(.italic)
+            attributes.underline = formats.contains(.underline)
+            attributes.strikethrough = formats.contains(.strikethrough)
+            attributes.inlineCode = formats.contains(.monospace)
+            attributes.spoiler = formats.contains(.spoiler)
+            return attributes
+        }
+    }
+
+    public func activeFormatActions() -> Set<ChatRichTextFormatAction> {
+        let state = self.editorView.currentState()
+        var result: Set<ChatRichTextFormatAction> = []
+        if state.bold { result.insert(.bold) }
+        if state.italic { result.insert(.italic) }
+        if state.underline { result.insert(.underline) }
+        if state.strikethrough { result.insert(.strikethrough) }
+        if state.code { result.insert(.monospace) }
+        if state.spoiler { result.insert(.spoiler) }
+        if state.blockQuoteDepth > 0 { result.insert(.quote) }
+        if state.isPullQuote { result.insert(.pullQuote) }
+        if state.isCodeBlock { result.insert(.code) }
+        return result
+    }
+
     public func performRichPaste() {
         self.editorView.pasteFromPasteboard()
     }

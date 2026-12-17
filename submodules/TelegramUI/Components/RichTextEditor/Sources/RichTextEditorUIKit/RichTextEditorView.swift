@@ -348,6 +348,14 @@ public final class RichTextEditorView: UIView, UIScrollViewDelegate {
 
     public func currentState() -> EditorState { canvas.currentState() }
 
+    /// The inline formats (bold, italic, underline, strikethrough, inline code, spoiler) of text typed from now on, in
+    /// place of those it would take from the text before the caret. The host drops them (nil) when the caret moves.
+    /// They apply in paragraphs only: code, pull quotes and author lines have styles of their own.
+    public var typingFormats: CharacterAttributes? {
+        get { canvas.typingFormats }
+        set { canvas.typingFormats = newValue }
+    }
+
     public override convenience init(frame: CGRect) {
         self.init(frame: frame, inputBackend: .legacy)
     }

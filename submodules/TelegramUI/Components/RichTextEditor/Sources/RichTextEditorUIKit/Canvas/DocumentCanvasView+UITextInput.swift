@@ -148,6 +148,31 @@ extension DocumentCanvasView: UITextInput {
     }
 
     func typingAttributeDict(region: LeafTextRegion, atLocal location: Int) -> [NSAttributedString.Key: Any] {
+        let inherited = inheritedTypingAttributeDict(region: region, atLocal: location)
+        guard let typingFormats, case .paragraph = region.ref else { return inherited }
+        let box = boxes.compactMap { $0 as? BlockBox }.first { region.ref == .paragraph($0.id) }
+            ?? (activeStack(at: region.globalStart + location).flatMap { $0.box as? BlockBox })
+        let boxMapper = box?.mapper ?? mapper
+        let style = box?.style ?? .body
+        var ca = boxMapper.characterAttributes(from: inherited, style: style)
+        if ca.emoji != nil || ca.formula != nil || ca.button != nil {
+            ca = CharacterAttributes()   // an atom's attributes are not a typing style
+        }
+        if ca.inlineCode != typingFormats.inlineCode {
+            ca.fontSize = nil   // the pinned size is the other face's
+        }
+        ca.bold = typingFormats.bold
+        ca.italic = typingFormats.italic
+        ca.underline = typingFormats.underline
+        ca.strikethrough = typingFormats.strikethrough
+        ca.inlineCode = typingFormats.inlineCode
+        ca.spoiler = typingFormats.spoiler
+        var attrs = boxMapper.attributes(for: ca, style: style)
+        attrs[.paragraphStyle] = inherited[.paragraphStyle]
+        return attrs
+    }
+
+    private func inheritedTypingAttributeDict(region: LeafTextRegion, atLocal location: Int) -> [NSAttributedString.Key: Any] {
         let storage = region.layout.attributedString
         if storage.length == 0 {
             // An empty image caption is render-only centered (not in the model), so the next typed
