@@ -227,6 +227,12 @@ public class MinimizedContainerImpl: ASDisplayNode, MinimizedContainer, ASScroll
         
         func updateLayout(size: CGSize, insets: UIEdgeInsets, isExpanded: Bool, transition: ContainedViewLayoutTransition) {
             self.validLayout = (size, insets, isExpanded)
+            // The item outlives an Old Design switch (see `updateBottomEdgeImage`).
+            let cornerRadius: CGFloat = PatchgramDesign.isLegacyDesignEnabled ? 10.0 : 25.0
+            if self.cornerRadius != cornerRadius {
+                self.cornerRadius = cornerRadius
+                self.containerNode.cornerRadius = cornerRadius
+            }
             
             var topInset = insets.top
             if size.width < size.height {
@@ -324,6 +330,7 @@ public class MinimizedContainerImpl: ASDisplayNode, MinimizedContainer, ASScroll
     public var statusBarStyleUpdated: (() -> Void)?
     
     private let bottomEdgeView: UIImageView
+    private var bottomEdgeIsLegacyDesign: Bool?
     private let blurView: BlurView
     private let dimView: UIView
     private let scrollView: ScrollViewImpl
@@ -352,33 +359,6 @@ public class MinimizedContainerImpl: ASDisplayNode, MinimizedContainer, ASScroll
         self.bottomEdgeView = UIImageView()
         self.bottomEdgeView.contentMode = .scaleToFill
         
-        if PatchgramDesign.isLegacyDesignEnabled {
-            self.bottomEdgeView.image = generateImage(CGSize(width: 22.0, height: 24.0), rotatedContext: { size, context in
-                context.setFillColor(UIColor.black.cgColor)
-                context.fill(CGRect(origin: .zero, size: size))
-
-                context.setBlendMode(.clear)
-                context.setFillColor(UIColor.clear.cgColor)
-
-                let path = UIBezierPath(roundedRect: CGRect(x: 0, y: -10, width: 22, height: 20), cornerRadius: 10)
-                context.addPath(path.cgPath)
-                context.fillPath()
-            })?.stretchableImage(withLeftCapWidth: 11, topCapHeight: 12)
-        } else {
-            let bottomEdgeCornerRadius: CGFloat = 30.0
-            self.bottomEdgeView.image = generateImage(CGSize(width: bottomEdgeCornerRadius * 2.0 + 10.0, height: bottomEdgeCornerRadius + 10.0), rotatedContext: { size, context in
-                context.setFillColor(UIColor.black.cgColor)
-                context.fill(CGRect(origin: .zero, size: size))
-
-                context.setBlendMode(.clear)
-                context.setFillColor(UIColor.clear.cgColor)
-
-                let path = UIBezierPath(roundedRect: CGRect(x: 0.0, y: -bottomEdgeCornerRadius - 7.0, width: bottomEdgeCornerRadius * 2.0 + 10.0, height: bottomEdgeCornerRadius * 2.0 + 10.0), cornerRadius: bottomEdgeCornerRadius)
-                context.addPath(path.cgPath)
-                context.fillPath()
-            })?.stretchableImage(withLeftCapWidth: Int(bottomEdgeCornerRadius + 3), topCapHeight: Int(bottomEdgeCornerRadius + 3))
-        }
-        
         self.blurView = BlurView(effect: nil)
         self.dimView = UIView()
         self.dimView.alpha = 0.0
@@ -397,6 +377,7 @@ public class MinimizedContainerImpl: ASDisplayNode, MinimizedContainer, ASScroll
 
         super.init()
         
+        self.updateBottomEdgeImage()
         self.view.addSubview(self.bottomEdgeView)
         self.view.addSubview(self.blurView)
         self.view.addSubview(self.dimView)
@@ -829,6 +810,7 @@ public class MinimizedContainerImpl: ASDisplayNode, MinimizedContainer, ASScroll
         }
         self.blurView.isUserInteractionEnabled = self.isExpanded
         
+        self.updateBottomEdgeImage()
         let bottomEdgeHeight = (PatchgramDesign.isLegacyDesignEnabled ? 24.0 + 33.0 : 95.0) + layout.intrinsicInsets.bottom
         let bottomEdgeOrigin = layout.size.height - bottomEdgeHeight
         containerTransition.updateFrame(view: self.bottomEdgeView, frame: CGRect(origin: CGPoint(x: 0.0, y: layout.size.height - bottomEdgeHeight), size: CGSize(width: layout.size.width, height: bottomEdgeHeight)))
@@ -1239,6 +1221,44 @@ public class MinimizedContainerImpl: ASDisplayNode, MinimizedContainer, ASScroll
                 break
             }
         }
+    }
+    
+    /// The mask under the collapsed items, drawn for the design that is on. The container outlives an Old Design switch
+    /// (the rebuilt root controller adopts it), so it is redrawn when the design has changed since it was drawn.
+    private func updateBottomEdgeImage() {
+        let isLegacyDesign = PatchgramDesign.isLegacyDesignEnabled
+        if self.bottomEdgeIsLegacyDesign == isLegacyDesign {
+            return
+        }
+        self.bottomEdgeIsLegacyDesign = isLegacyDesign
+        let image: UIImage?
+        if PatchgramDesign.isLegacyDesignEnabled {
+            image = generateImage(CGSize(width: 22.0, height: 24.0), rotatedContext: { size, context in
+                context.setFillColor(UIColor.black.cgColor)
+                context.fill(CGRect(origin: .zero, size: size))
+
+                context.setBlendMode(.clear)
+                context.setFillColor(UIColor.clear.cgColor)
+
+                let path = UIBezierPath(roundedRect: CGRect(x: 0, y: -10, width: 22, height: 20), cornerRadius: 10)
+                context.addPath(path.cgPath)
+                context.fillPath()
+            })?.stretchableImage(withLeftCapWidth: 11, topCapHeight: 12)
+        } else {
+            let bottomEdgeCornerRadius: CGFloat = 30.0
+            image = generateImage(CGSize(width: bottomEdgeCornerRadius * 2.0 + 10.0, height: bottomEdgeCornerRadius + 10.0), rotatedContext: { size, context in
+                context.setFillColor(UIColor.black.cgColor)
+                context.fill(CGRect(origin: .zero, size: size))
+
+                context.setBlendMode(.clear)
+                context.setFillColor(UIColor.clear.cgColor)
+
+                let path = UIBezierPath(roundedRect: CGRect(x: 0.0, y: -bottomEdgeCornerRadius - 7.0, width: bottomEdgeCornerRadius * 2.0 + 10.0, height: bottomEdgeCornerRadius * 2.0 + 10.0), cornerRadius: bottomEdgeCornerRadius)
+                context.addPath(path.cgPath)
+                context.fillPath()
+            })?.stretchableImage(withLeftCapWidth: Int(bottomEdgeCornerRadius + 3), topCapHeight: Int(bottomEdgeCornerRadius + 3))
+        }
+        self.bottomEdgeView.image = image
     }
     
     public func collapsedHeight(layout: ContainerViewLayout) -> CGFloat {

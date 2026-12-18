@@ -496,6 +496,12 @@ extensions force-unwrap at launch. The bubble-free theme is built and recoloured
 It also covers `dataSizeString`'s `compact` format ("48 МБ", "131 МБ", "27,2 ГБ", "1 ГБ" for 1000 MB), with a
 `DataSizeStringFormatting` built from plain `FormattedString`s instead of the app's strings.
 
+`//submodules/TelegramUI/Components/MinimizedContainer:MinimizedContainerTests` pins the close button of a minimized
+app's header (`MinimizedHeaderCloseButton`): its content is the same component type in Old Design and the glass design,
+and one `ComponentView` laid out in one design and then the other does not trap. The minimized container outlives an
+Old Design switch, and a `ComponentView` force-casts the view it made first; build 118 crashed there when the content
+changed from `Image` to `BundleIconComponent`.
+
 The RichTextEditor SwiftPM package keeps its own suite (`swift test` / `Scripts/iostest.sh`). MtProtoKit's suite
 (`//submodules/MtProtoKit:MtProtoKitTests`) also runs on macOS: `swift test` in `submodules/MtProtoKit` (the package's
 test target puts the module's private headers on its search path).

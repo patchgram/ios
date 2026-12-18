@@ -6,7 +6,6 @@ import SwiftSignalKit
 import TelegramPresentationData
 import ComponentFlow
 import MultilineTextComponent
-import BundleIconComponent
 import PlainButtonComponent
 import PatchgramDesignCore
 
@@ -241,6 +240,8 @@ final class MinimizedHeaderNode: ASDisplayNode {
     
     func update(size: CGSize, insets: UIEdgeInsets, isExpanded: Bool, transition: ContainedViewLayoutTransition) {
         self.validLayout = (size, insets, isExpanded)
+        // The header outlives an Old Design switch (see `MinimizedHeaderCloseButton`).
+        self.backgroundView.layer.cornerRadius = PatchgramDesign.isLegacyDesignEnabled ? 10.0 : 25.0
                         
         if self.closeIcon == nil {
             self.closeIcon = generateCloseButtonImage()?.withRenderingMode(.alwaysTemplate)
@@ -285,25 +286,17 @@ final class MinimizedHeaderNode: ASDisplayNode {
             transition.updatePosition(layer: view.layer, position: titleFrame.center)
         }
             
-        let closeButtonContent: AnyComponent<Empty>
-        if PatchgramDesign.isLegacyDesignEnabled {
-            closeButtonContent = AnyComponent(
-                BundleIconComponent(
-                    name: "Instant View/Close",
-                    tintColor: self.theme.navigationBar.primaryTextColor
-                )
-            )
-        } else {
-            closeButtonContent = AnyComponent(
-                Image(image: self.closeIcon, tintColor: self.theme.navigationBar.primaryTextColor, size: CGSize(width: 14.0, height: 14.0))
-            )
-        }
-        let closeButtonSide: CGFloat = PatchgramDesign.isLegacyDesignEnabled ? 44.0 : 56.0
+        let closeButtonSpec = MinimizedHeaderCloseButton(
+            isLegacyDesign: PatchgramDesign.isLegacyDesignEnabled,
+            glassIcon: self.closeIcon,
+            tintColor: self.theme.navigationBar.primaryTextColor
+        )
+        let closeButtonSide = closeButtonSpec.side
         let _ = self.closeButton.update(
             transition: .immediate,
             component: AnyComponent(
                 PlainButtonComponent(
-                    content: closeButtonContent,
+                    content: closeButtonSpec.content,
                     effectAlignment: .center,
                     minSize: CGSize(width: closeButtonSide, height: closeButtonSide),
                     action: { [weak self] in
