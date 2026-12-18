@@ -303,12 +303,8 @@ class ItemListRecentSessionItemNode: ItemListRevealOptionsItemNode, ItemListItem
             
             let rightInset: CGFloat = params.rightInset
             
-            var appVersion = item.session.appVersion
-            appVersion = appVersion.replacingOccurrences(of: "APPSTORE", with: "").replacingOccurrences(of: "BETA", with: "Beta").trimmingTrailingSpaces()
-            if let openingRoundBraceRange = appVersion.range(of: " ("), let closingRoundBraceRange = appVersion.range(of: ")") {
-                appVersion = appVersion.replacingCharacters(in: openingRoundBraceRange.lowerBound ..< closingRoundBraceRange.upperBound, with: "")
-            }
-            
+            let appVersion = RecentSessionAppVersion.withoutBuildNumber(item.session.appVersion)
+
             var deviceString = ""
             if !item.session.deviceModel.isEmpty {
                 deviceString = item.session.deviceModel

@@ -12,6 +12,12 @@ value box, using `@testable import Postbox`; add new Postbox regression tests un
 action (chat search's scope switch, "Show More", "Clear") keeps its full width at the trailing edge and the title is
 cut with an ellipsis 8 pt before it; without an action the title keeps its old width.
 
+`//submodules/SettingsUI:SettingsUITests` pins, among others, how Settings > Devices shows a session's `app_version`
+(`RecentSessionAppVersion`): the field is whatever another client sent in `initConnection`, so any string must come out
+as text. The list drops the build number between the first " (" and the first ")" after it; it used to take the first
+")" anywhere, and a version such as ") а (" built a range with its bounds reversed and crashed the screen.
+`RecentSessionAppVersion.swift` is Foundation-only, so the test also runs on the Mac with `swiftc` and `xctest`.
+
 `//submodules/TelegramCallsUI:TelegramCallsUITests` drives `SharedCallAudioContext` through a fake
 `ManagedAudioSession` (implementable from outside through `ManagedAudioSessionControl`'s public closure initializer).
 Creating the context builds a real tgcalls audio device, which is fine in the simulator test process. It also pins

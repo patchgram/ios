@@ -536,8 +536,7 @@ private final class RecentSessionSheetContent: CombinedComponent {
                 }
                 subtitleHighlightAction = nil
                 subtitleTapAction = nil
-                var appVersion = session.appVersion
-                appVersion = appVersion.replacingOccurrences(of: "APPSTORE", with: "").replacingOccurrences(of: "BETA", with: "Beta").trimmingTrailingSpaces()
+                let appVersion = RecentSessionAppVersion.cleaned(session.appVersion)
                 applicationTitle = strings.AuthSessions_View_Application
                 applicationString =  "\(session.appName) \(appVersion)"
                 ipString = nil
