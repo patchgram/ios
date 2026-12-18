@@ -131,14 +131,17 @@ public func parseMarkdownIntoAttributedString(_ string: String, attributes: Mark
                             }
                             result.append(NSAttributedString(string: bold, attributes: boldAttributes))
                         } else {
-                            if remainingRange.length != 0 {
-                                result.append(NSAttributedString(string: nsString.substring(with: NSMakeRange(remainingRange.location, 1)), attributes: bodyAttributes))
-                                remainingRange = NSMakeRange(range.location + 1, remainingRange.length - 1)
-                            }
+                            // No closing "**": the first "*" is text, and parsing goes on right after it. This used
+                            // to append the character after the "**" and keep a range that ended two characters
+                            // short of the string, so text was lost, and a "**" at its end ("***x") gave the next
+                            // search a negative length, which throws NSRangeException.
+                            result.append(NSAttributedString(string: nsString.substring(with: NSMakeRange(range.location, 1)), attributes: bodyAttributes))
+                            remainingRange = NSMakeRange(range.location + 1, wholeRange.length - (range.location + 1))
                         }
                     } else {
                         if result.string.hasSuffix("\\") {
-                            result.deleteCharacters(in: NSMakeRange(result.string.count - 1, 1))
+                            // UTF-16 length: a character count is shorter after an emoji and would cut it in half.
+                            result.deleteCharacters(in: NSMakeRange(result.length - 1, 1))
                         }
                         result.append(NSAttributedString(string: nsString.substring(with: NSMakeRange(remainingRange.location, 1)), attributes: bodyAttributes))
                         remainingRange = NSMakeRange(range.location + 1, remainingRange.length - 1)

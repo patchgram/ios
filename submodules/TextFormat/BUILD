@@ -35,6 +35,8 @@ swift_library(
     ]),
     deps = [
         ":TextFormat",
+        # Needed by MarkdownParserTests: the parser formats arguments other people control.
+        "//submodules/Markdown:Markdown",
         "//submodules/TelegramCore:TelegramCore",
         "//submodules/TelegramPresentationData:TelegramPresentationData",
         "//submodules/Postbox:Postbox",

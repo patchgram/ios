@@ -3,7 +3,12 @@
 What each app-side test target pins, and what it shows about running app code in a test process. Run one
 with `Make.py test --target <label>` (root `CLAUDE.md`, "Running tests").
 
-`//submodules/TextFormat:TextFormatTests` covers the mention/date link codecs.
+`//submodules/TextFormat:TextFormatTests` covers the mention/date link codecs. It also pins
+`parseMarkdownIntoAttributedString` (`MarkdownParserTests`), which formats localized strings whose arguments other
+people control, such as the bot connection banner's device and location: a "**" without its closing pair is text (it
+used to lose text, and "***x" threw `NSRangeException`), and the escape before a "*" is removed by UTF-16 length. The
+parser imports UIKit only for fonts and colours, so the test also runs on the Mac with `UIFont`/`UIColor` read as
+`NSFont`/`NSColor`.
 
 `//submodules/Postbox:PostboxTests` covers `SqliteValueBox` and individual Postbox tables directly against an in-memory
 value box, using `@testable import Postbox`; add new Postbox regression tests under `submodules/Postbox/Tests/`.
