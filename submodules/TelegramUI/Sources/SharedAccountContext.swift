@@ -1459,6 +1459,36 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             PatchgramRuntime.accountPeerIds = peerIds
         })
 
+        // Device Name for All Sessions: every signed-in account, and the one being signed in to, takes the shared name
+        // (`applyGlobalDeviceName`, once per revision, so a session renamed by hand keeps its name until the shared one
+        // changes). An account that appears later takes it as soon as it is published here.
+        let _ = (combineLatest(queue: .mainQueue(),
+            self.activeAccountContexts
+            |> map { _, accounts, currentAuth -> [AnyObject] in
+                var items: [AnyObject] = accounts.map { $0.1 as AnyObject }
+                if let currentAuth {
+                    items.append(currentAuth)
+                }
+                return items
+            }
+            |> distinctUntilChanged(isEqual: { lhs, rhs in
+                return lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { $0 === $1 }
+            }),
+            patchgramSettingsSignal(accountManager: self.accountManager)
+            |> map { settings -> PatchgramGlobalDeviceNameState in
+                return PatchgramGlobalDeviceNameState(enabled: settings.globalDeviceName, name: settings.globalDeviceNameValue, revision: settings.globalDeviceNameRevision)
+            }
+            |> distinctUntilChanged
+        )).start(next: { items, state in
+            for item in items {
+                if let context = item as? AccountContext {
+                    let _ = context.engine.privacy.applyGlobalDeviceName(enabled: state.enabled, name: state.name, revision: state.revision).startStandalone()
+                } else if let account = item as? UnauthorizedAccount {
+                    let _ = account.applyGlobalDeviceName(enabled: state.enabled, name: state.name, revision: state.revision).startStandalone()
+                }
+            }
+        })
+
         self.activeAccountsWithInfoPromise.set(self.activeAccountContexts
         |> mapToSignal { primary, accounts, _ -> Signal<(primary: AccountRecordId?, accounts: [AccountWithInfo]), NoError> in
             return combineLatest(accounts.map { _, context, _ -> Signal<AccountWithInfo?, NoError> in
@@ -6442,4 +6472,10 @@ private func makeChatMessageFeedItemTheme(_ theme: PresentationTheme) -> Present
         outgoing: theme.chat.message.outgoing.withUpdated(actionButtonsTextColor: buttonText)
     )
     return theme.withUpdated(chat: theme.chat.withUpdated(message: message))
+}
+
+private struct PatchgramGlobalDeviceNameState: Equatable {
+    let enabled: Bool
+    let name: String?
+    let revision: Int32
 }

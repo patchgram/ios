@@ -659,6 +659,7 @@ private final class RecentSessionSheetContent: CombinedComponent {
                         action: {
                             state.editDeviceName(current: titleString)
                         },
+                        tag: recentSessionDeviceNameButtonTag,
                         accessibility: ComponentAccessibility(label: patchgramLocalized("Edit Device Name"))
                     ),
                     availableSize: CGSize(width: iconSize.width + buttonInset * 2.0, height: iconSize.height + buttonInset * 2.0),
@@ -1349,6 +1350,9 @@ private final class RecentSessionSheetComponent: CombinedComponent {
     }
 }
 
+/// The current session's rename button, which Change Device Name highlights.
+private let recentSessionDeviceNameButtonTag = GenericComponentViewTag()
+
 public class RecentSessionScreen: ViewControllerComponentContainer {
     public enum Subject {
         case session(RecentAccountSession)
@@ -1362,10 +1366,14 @@ public class RecentSessionScreen: ViewControllerComponentContainer {
     fileprivate let updateAcceptIncomingCalls: (Bool) -> Void
     private let updateDeviceName: ((String, @escaping (String) -> Void) -> Void)?
     fileprivate let remove: (@escaping () -> Void) -> Void
+    private var highlightsDeviceNameButton: Bool
     
+    /// `highlightsDeviceNameButton`: the rename button pulses once the sheet is up (Change Device Name,
+    /// `pg://settings/device-name`).
     public init(
         context: AccountContext,
         subject: RecentSessionScreen.Subject,
+        highlightsDeviceNameButton: Bool = false,
         updateAcceptSecretChats: @escaping (Bool) -> Void,
         updateAcceptIncomingCalls: @escaping (Bool) -> Void,
         updateDeviceName: ((String, @escaping (String) -> Void) -> Void)? = nil,
@@ -1377,6 +1385,7 @@ public class RecentSessionScreen: ViewControllerComponentContainer {
         self.updateAcceptIncomingCalls = updateAcceptIncomingCalls
         self.updateDeviceName = updateDeviceName
         self.remove = remove
+        self.highlightsDeviceNameButton = highlightsDeviceNameButton
         
         super.init(
             context: context,
@@ -1400,6 +1409,52 @@ public class RecentSessionScreen: ViewControllerComponentContainer {
         super.viewDidLoad()
         
         self.view.disablesInteractiveModalDismiss = true
+    }
+    
+    override public func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        
+        if self.highlightsDeviceNameButton {
+            self.highlightsDeviceNameButton = false
+            // After the sheet has risen, so the pulse is seen.
+            Queue.mainQueue().after(0.35, { [weak self] in
+                self?.highlightDeviceNameButton()
+            })
+        }
+    }
+    
+    private func highlightDeviceNameButton() {
+        guard let view = self.node.hostView.findTaggedView(tag: recentSessionDeviceNameButtonTag) else {
+            return
+        }
+        let accentColor = self.context.sharedContext.currentPresentationData.with { $0 }.theme.actionSheet.controlAccentColor
+        let highlightLayer = SimpleLayer()
+        let side = max(view.bounds.width, view.bounds.height)
+        highlightLayer.frame = CGRect(x: (view.bounds.width - side) / 2.0, y: (view.bounds.height - side) / 2.0, width: side, height: side)
+        highlightLayer.cornerRadius = side / 2.0
+        highlightLayer.backgroundColor = accentColor.withAlphaComponent(0.18).cgColor
+        highlightLayer.opacity = 0.0
+        view.layer.insertSublayer(highlightLayer, at: 0)
+        
+        let duration: Double = 1.8
+        let opacity = CAKeyframeAnimation(keyPath: "opacity")
+        opacity.values = [0.0, 1.0, 0.35, 1.0, 0.0] as [NSNumber]
+        opacity.keyTimes = [0.0, 0.2, 0.45, 0.7, 1.0] as [NSNumber]
+        opacity.duration = duration
+        opacity.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        opacity.isRemovedOnCompletion = true
+        highlightLayer.add(opacity, forKey: "opacity")
+        
+        let scale = CAKeyframeAnimation(keyPath: "transform.scale")
+        scale.values = [1.0, 1.15, 1.0, 1.15, 1.0] as [NSNumber]
+        scale.keyTimes = [0.0, 0.2, 0.45, 0.7, 1.0] as [NSNumber]
+        scale.duration = duration
+        scale.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        view.layer.add(scale, forKey: "patchgramHighlight")
+        
+        Queue.mainQueue().after(duration, { [weak highlightLayer] in
+            highlightLayer?.removeFromSuperlayer()
+        })
     }
     
     /// `updated` gets the name the session shows from now on: the device's own one when the field was left empty.

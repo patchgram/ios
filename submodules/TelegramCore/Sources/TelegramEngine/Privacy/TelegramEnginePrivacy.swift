@@ -21,6 +21,11 @@ public extension TelegramEngine {
             return ActiveSessionsContext(account: self.account)
         }
 
+        /// Device Name for All Sessions: see `_internal_applyGlobalDeviceName`.
+        public func applyGlobalDeviceName(enabled: Bool, name: String?, revision: Int32) -> Signal<Never, NoError> {
+            return _internal_applyGlobalDeviceName(account: self.account, enabled: enabled, name: name, revision: revision)
+        }
+
         public func webSessions() -> WebSessionsContext {
             return WebSessionsContext(account: self.account)
         }

@@ -346,14 +346,15 @@
 | `pg://misc/stories/story-poster` | Постер из историй | — |
 | `pg://misc/stories/warn-before-view` | Предупреждать перед просмотром | — |
 
-### Коды Telegram и Деньги
+### Безопасность и сессии
 
 | Ссылка | Функция | Premium |
 |---|---|---|
-| `pg://misc/telegram-codes-money` | Коды Telegram и Деньги | — |
-| `pg://misc/telegram-codes-money/protect-from-screenshots` | Защита от скриншотов | — |
-| `pg://misc/telegram-codes-money/spoiler-for-codes` | Спойлер на коды | — |
-| `pg://misc/telegram-codes-money/wallet-secret-capture-protection` | Защита от скриншотов | — |
+| `pg://misc/security-sessions` | Безопасность и сессии | — |
+| `pg://misc/security-sessions/device-name-for-all-sessions` | Имя устройства для всех сессий | — |
+| `pg://misc/security-sessions/protect-from-screenshots` | Защита от скриншотов | — |
+| `pg://misc/security-sessions/spoiler-for-codes` | Спойлер на коды | — |
+| `pg://misc/security-sessions/wallet-secret-capture-protection` | Защита от скриншотов | — |
 
 ### Переводчики
 
@@ -380,7 +381,7 @@
 | `pg://settings` | Открыть раздел | — |
 | `pg://settings/crash-logs` | Журналы сбоев | — |
 | `pg://settings/debug-type` | Меню отладки | — |
-| `pg://settings/device-name` | Имя устройства | — |
+| `pg://settings/device-name` | Изменить имя устройства | — |
 | `pg://settings/language` | Язык | — |
 | `pg://settings/lowercase-mode` | Строчные буквы | — |
 | `pg://settings/match-app-language` | Как в приложении | — |

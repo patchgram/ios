@@ -66,6 +66,14 @@ public struct PatchgramSettings: Codable, Equatable {
     /// Deliberately absent from `PatchgramSettingsProfile.fields`: it is a recording aid for this
     /// device, never saved to the backend or carried in a shared configuration.
     public var showTouches: Bool = false
+    /// Misc ▸ Security & Sessions ▸ Device Name for All Sessions: every account signed in on this device reports
+    /// `globalDeviceNameValue` as its session's device name (nil: the device's own), the ones signed in later too.
+    /// `globalDeviceNameRevision` moves on every switch-on and every new value, and an account takes the name once
+    /// per revision (`NetworkSettings.globalDeviceNameRevision`), so a session renamed by hand keeps its own name
+    /// until the shared one changes. Device-local like `showTouches`: not a profile field.
+    public var globalDeviceName: Bool = false
+    public var globalDeviceNameValue: String? = nil
+    public var globalDeviceNameRevision: Int32 = 0
     /// The ceiling on what Extended essentials keeps, in megabytes. Zero is no ceiling, which is the
     /// default — the saved material only grows by being sent something, so a fresh install has no
     /// reason to start trimming.
@@ -816,6 +824,9 @@ public struct PatchgramSettings: Codable, Equatable {
         self.otherProfileHideUsernamesOnCapture = try container.decodeIfPresent(Bool.self, forKey: "otherProfileHideUsernamesOnCapture") ?? false
         self.lowercaseInterface = try container.decodeIfPresent(Bool.self, forKey: "lowercaseInterface") ?? false
         self.showTouches = try container.decodeIfPresent(Bool.self, forKey: "showTouches") ?? false
+        self.globalDeviceName = try container.decodeIfPresent(Bool.self, forKey: "globalDeviceName") ?? false
+        self.globalDeviceNameValue = try container.decodeIfPresent(String.self, forKey: "globalDeviceNameValue")
+        self.globalDeviceNameRevision = try container.decodeIfPresent(Int32.self, forKey: "globalDeviceNameRevision") ?? 0
         // Patchgram: the key was `spyCache…` before the Extended Essentials rename. Reading the old
         // spelling as a fallback is what keeps an upgrading install's settings; a new install has
         // neither key and takes the default.
@@ -1182,6 +1193,9 @@ public struct PatchgramSettings: Codable, Equatable {
         try container.encode(self.otherProfileHideUsernamesOnCapture, forKey: "otherProfileHideUsernamesOnCapture")
         try container.encode(self.lowercaseInterface, forKey: "lowercaseInterface")
         try container.encode(self.showTouches, forKey: "showTouches")
+        try container.encode(self.globalDeviceName, forKey: "globalDeviceName")
+        try container.encodeIfPresent(self.globalDeviceNameValue, forKey: "globalDeviceNameValue")
+        try container.encode(self.globalDeviceNameRevision, forKey: "globalDeviceNameRevision")
         try container.encode(self.extendedCacheLimitMegabytes, forKey: "extendedCacheLimitMegabytes")
         try container.encode(self.extendedCacheAutoRemovePrivateHours, forKey: "extendedCacheAutoRemovePrivateHours")
         try container.encode(self.extendedCacheAutoRemoveGroupHours, forKey: "extendedCacheAutoRemoveGroupHours")
@@ -1475,6 +1489,9 @@ public struct PatchgramSettings: Codable, Equatable {
             && lhs.otherProfileHideUsernamesOnCapture == rhs.otherProfileHideUsernamesOnCapture
             && lhs.lowercaseInterface == rhs.lowercaseInterface
             && lhs.showTouches == rhs.showTouches
+            && lhs.globalDeviceName == rhs.globalDeviceName
+            && lhs.globalDeviceNameValue == rhs.globalDeviceNameValue
+            && lhs.globalDeviceNameRevision == rhs.globalDeviceNameRevision
             && lhs.extendedCacheLimitMegabytes == rhs.extendedCacheLimitMegabytes
             && lhs.extendedCacheAutoRemovePrivateHours == rhs.extendedCacheAutoRemovePrivateHours
             && lhs.extendedCacheAutoRemoveGroupHours == rhs.extendedCacheAutoRemoveGroupHours

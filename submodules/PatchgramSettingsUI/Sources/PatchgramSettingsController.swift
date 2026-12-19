@@ -187,7 +187,7 @@ private func patchgramSettingsIconDefaultContentScale(_ name: String) -> CGFloat
     case "PatchgramShow":
         // Its eye sits small in its canvas: this draws it as wide as the SF Symbol eye Exact View Counts used to show.
         return 1.2
-    case "Chat/Context Menu/Stars":
+    case "Chat/Context Menu/Stars", "Chat/Context Menu/Edit":
         // A context menu glyph fills its 24pt canvas.
         return 0.74
     default:
@@ -5912,6 +5912,9 @@ private final class PatchgramMiscArguments {
     let presentRatingDefaultViewPicker: (Int32) -> Void
     let openPage: (PatchgramMiscPage) -> Void
     let openCallsSettings: () -> Void
+    let openDeviceName: () -> Void
+    let updateGlobalDeviceName: (Bool) -> Void
+    let editGlobalDeviceName: (String?) -> Void
 
     init(
         context: AccountContext,
@@ -5942,7 +5945,10 @@ private final class PatchgramMiscArguments {
         updateWalletSecretCaptureProtection: @escaping (Bool) -> Void,
         presentRatingDefaultViewPicker: @escaping (Int32) -> Void,
         openPage: @escaping (PatchgramMiscPage) -> Void,
-        openCallsSettings: @escaping () -> Void
+        openCallsSettings: @escaping () -> Void,
+        openDeviceName: @escaping () -> Void,
+        updateGlobalDeviceName: @escaping (Bool) -> Void,
+        editGlobalDeviceName: @escaping (String?) -> Void
     ) {
         self.context = context
         self.openStoriesSettings = openStoriesSettings
@@ -5974,6 +5980,9 @@ private final class PatchgramMiscArguments {
         self.presentRatingDefaultViewPicker = presentRatingDefaultViewPicker
         self.openPage = openPage
         self.openCallsSettings = openCallsSettings
+        self.openDeviceName = openDeviceName
+        self.updateGlobalDeviceName = updateGlobalDeviceName
+        self.editGlobalDeviceName = editGlobalDeviceName
     }
 }
 
@@ -6109,6 +6118,7 @@ private enum PatchgramMiscSection: Int32 {
     case translation
     case voiceToText
     case telegramCodes
+    case sessions
     case money
     case rating
 }
@@ -6164,6 +6174,10 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
     case loginCodeSpoiler(Bool, Int32)
     case loginCodeCaptureProtection(Bool, Int32)
     case telegramCodesInfo
+    case sessionsHeader
+    case changeDeviceName
+    case globalDeviceName(Bool, String?)
+    case sessionsInfo
     case moneyHeader
     case walletSecretCaptureProtection(Bool, Int32)
     case moneyProtectionInfo
@@ -6194,6 +6208,8 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
             return PatchgramMiscSection.money.rawValue
         case .telegramCodesHeader, .loginCodeSpoiler, .loginCodeCaptureProtection, .telegramCodesInfo:
             return PatchgramMiscSection.telegramCodes.rawValue
+        case .sessionsHeader, .changeDeviceName, .globalDeviceName, .sessionsInfo:
+            return PatchgramMiscSection.sessions.rawValue
         case .ratingHeader, .ratingDefaultView, .ratingShowRemaining:
             return PatchgramMiscSection.rating.rawValue
         }
@@ -6284,6 +6300,10 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
             return 29
         case .loginCodeCaptureProtection:
             return 30
+        case .sessionsHeader: return 59
+        case .changeDeviceName: return 60
+        case .globalDeviceName: return 61
+        case .sessionsInfo: return 62
         case .moneyHeader: return 37
         case .walletSecretCaptureProtection: return 38
         case .moneyProtectionInfo: return 39
@@ -6296,7 +6316,7 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
     private var sortIndex: Int32 {
         switch self {
         case .rating: return 45
-        // Between Telegram Codes & Money (40) and Rating (45); sort keys must not repeat.
+        // Between Security & Sessions (40) and Rating (45); sort keys must not repeat.
         case .downloader: return 4 * 10 + 3
         // Under "Download from other sites" (50), above its footer (51).
         case .linkDownloadRichMessage: return 50 * 10 + 1
@@ -6501,6 +6521,24 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramText", theme: presentationData.theme), title: patchgramLocalized("Spoiler for codes"), value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: arguments.updateLoginCodeSpoiler)
         case let .loginCodeCaptureProtection(value, _):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramShield", theme: presentationData.theme), title: patchgramLocalized("Protect from screenshots"), value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: arguments.updateLoginCodeCaptureProtection)
+        case .sessionsHeader:
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: patchgramLocalized("TELEGRAM SESSIONS"), sectionId: self.section)
+        case .changeDeviceName:
+            // The pencil of the current session's sheet, tinted like every other row icon here rather than with the
+            // chat theme's accent.
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("Chat/Context Menu/Edit", theme: presentationData.theme), title: patchgramLocalized("Change Device Name"), label: "", sectionId: self.section, style: .blocks, action: {
+                arguments.openDeviceName()
+            })
+        case let .globalDeviceName(value, name):
+            // One row, as New Design's Profile: the switch applies the name, the name is under the title, and a tap on
+            // the row asks for it.
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramAccounts", theme: presentationData.theme), title: patchgramLocalized("Device Name for All Sessions"), text: name ?? PatchgramDeviceName.systemName, value: value, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.updateGlobalDeviceName(value)
+            }, action: {
+                arguments.editGlobalDeviceName(name)
+            })
+        case .sessionsInfo:
+            return ItemListTextItem(presentationData: presentationData, text: .plain(patchgramLocalized("Every account signed in on this device shows this name in its list of devices, the ones you sign in to later too. A session renamed by hand keeps its name until this one changes.")), sectionId: self.section)
         case .moneyHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: patchgramLocalized("Money"), sectionId: self.section)
         case let .walletSecretCaptureProtection(value, _):
@@ -6518,7 +6556,7 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
                 arguments.openPage(.translators)
             })
         case .telegramCodes:
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramShield", theme: presentationData.theme), title: patchgramLocalized("Telegram Codes & Money"), label: "", sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramShield", theme: presentationData.theme), title: patchgramLocalized("Security & Sessions"), label: "", sectionId: self.section, style: .blocks, action: {
                 arguments.openPage(.telegramCodes)
             })
         case .calls:
@@ -6527,6 +6565,12 @@ private enum PatchgramMiscEntry: ItemListNodeEntry {
             })
         }
     }
+}
+
+/// Change Device Name (Misc ▸ Security & Sessions, `pg://settings/device-name`): Devices, with the current session's
+/// sheet opened over it and its rename button highlighted.
+private func patchgramDeviceNameController(context: AccountContext) -> ViewController {
+    return recentSessionsController(context: context, activeSessionsContext: context.engine.privacy.activeSessions(), webSessionsContext: context.engine.privacy.webSessions(), websitesOnly: false, focusOnItemTag: .currentSession, opensCurrentSessionDeviceName: true)
 }
 
 private enum PatchgramMiscPage {
@@ -6543,7 +6587,7 @@ private enum PatchgramMiscPage {
         case .downloader: return "Downloader"
         case .boosts: return "Upload/Download Boost"
         case .translators: return "Translators"
-        case .telegramCodes: return "Telegram Codes & Money"
+        case .telegramCodes: return "Security & Sessions"
         case .rating: return "Rating"
         }
     }
@@ -6795,6 +6839,51 @@ private func patchgramMiscController(context: AccountContext, page: PatchgramMis
         },
         openCallsSettings: {
             pushControllerImpl?(patchgramCallsSettingsController(context: context))
+        },
+        openDeviceName: {
+            pushControllerImpl?(patchgramDeviceNameController(context: context))
+        },
+        updateGlobalDeviceName: { value in
+            let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { settings in
+                var settings = settings
+                if settings.globalDeviceName != value {
+                    settings.globalDeviceName = value
+                    // Switching on gives every account the name again, the ones renamed by hand too.
+                    if value {
+                        settings.globalDeviceNameRevision += 1
+                    }
+                }
+                return settings
+            }).start()
+        },
+        editGlobalDeviceName: { current in
+            let currentName = current ?? PatchgramDeviceName.systemName
+            presentControllerImpl?(promptController(
+                context: context,
+                text: patchgramLocalized("Device Name"),
+                titleFont: .bold,
+                subtitle: patchgramLocalized("Every account signed in on this device shows this name in its list of devices. Leave the field empty to restore the default one."),
+                value: currentName,
+                placeholder: PatchgramDeviceName.systemName,
+                characterLimit: PatchgramDeviceName.maximumLength,
+                apply: { value in
+                    guard let value else {
+                        return
+                    }
+                    let name = PatchgramDeviceName.normalized(value)
+                    let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { settings in
+                        var settings = settings
+                        if settings.globalDeviceNameValue != name {
+                            settings.globalDeviceNameValue = name
+                            // A new name reaches every account, the ones renamed by hand too.
+                            if settings.globalDeviceName {
+                                settings.globalDeviceNameRevision += 1
+                            }
+                        }
+                        return settings
+                    }).start()
+                }
+            ))
         }
     )
 
@@ -6871,6 +6960,10 @@ private func patchgramMiscController(context: AccountContext, page: PatchgramMis
         entries.append(.loginCodeSpoiler(settings.loginCodeSpoiler, protectionRevision))
         entries.append(.loginCodeCaptureProtection(settings.loginCodeCaptureProtection, protectionRevision))
         entries.append(.telegramCodesInfo)
+        entries.append(.sessionsHeader)
+        entries.append(.changeDeviceName)
+        entries.append(.globalDeviceName(settings.globalDeviceName, settings.globalDeviceNameValue))
+        entries.append(.sessionsInfo)
         entries.append(.moneyHeader)
         entries.append(.walletSecretCaptureProtection(settings.walletSecretCaptureProtection, protectionRevision))
         entries.append(.moneyProtectionInfo)
@@ -6880,7 +6973,7 @@ private func patchgramMiscController(context: AccountContext, page: PatchgramMis
         entries = entries.filter { entry in
             switch page {
             case .main:
-                return ![PatchgramMiscSection.downloads.rawValue, PatchgramMiscSection.otherSites.rawValue, PatchgramMiscSection.downloadQuality.rawValue, PatchgramMiscSection.boosts.rawValue, PatchgramMiscSection.translation.rawValue, PatchgramMiscSection.voiceToText.rawValue, PatchgramMiscSection.telegramCodes.rawValue, PatchgramMiscSection.money.rawValue, PatchgramMiscSection.rating.rawValue].contains(entry.section)
+                return ![PatchgramMiscSection.downloads.rawValue, PatchgramMiscSection.otherSites.rawValue, PatchgramMiscSection.downloadQuality.rawValue, PatchgramMiscSection.boosts.rawValue, PatchgramMiscSection.translation.rawValue, PatchgramMiscSection.voiceToText.rawValue, PatchgramMiscSection.telegramCodes.rawValue, PatchgramMiscSection.sessions.rawValue, PatchgramMiscSection.money.rawValue, PatchgramMiscSection.rating.rawValue].contains(entry.section)
             case .downloader:
                 return entry.section == PatchgramMiscSection.downloads.rawValue || entry.section == PatchgramMiscSection.otherSites.rawValue || entry.section == PatchgramMiscSection.downloadQuality.rawValue
             case .boosts:
@@ -6888,7 +6981,7 @@ private func patchgramMiscController(context: AccountContext, page: PatchgramMis
             case .translators:
                 return entry.section == PatchgramMiscSection.translation.rawValue || entry.section == PatchgramMiscSection.voiceToText.rawValue
             case .telegramCodes:
-                return entry.section == PatchgramMiscSection.telegramCodes.rawValue || entry.section == PatchgramMiscSection.money.rawValue
+                return entry.section == PatchgramMiscSection.telegramCodes.rawValue || entry.section == PatchgramMiscSection.sessions.rawValue || entry.section == PatchgramMiscSection.money.rawValue
             case .rating:
                 return entry.section == PatchgramMiscSection.rating.rawValue
             }
@@ -8002,11 +8095,12 @@ public func patchgramSettingsDeepLinkController(context: AccountContext, link: P
     case "misc/downloader": return patchgramMiscController(context: context, page: .downloader, deepLinkEntry: link.entry)
     case "misc/upload-download-boost": return patchgramMiscController(context: context, page: .boosts, deepLinkEntry: link.entry)
     case "misc/translators": return patchgramMiscController(context: context, page: .translators, deepLinkEntry: link.entry)
-    case "misc/telegram-codes-money": return patchgramMiscController(context: context, page: .telegramCodes, deepLinkEntry: link.entry)
+    case "misc/security-sessions": return patchgramMiscController(context: context, page: .telegramCodes, deepLinkEntry: link.entry)
     case "misc/rating": return patchgramMiscController(context: context, page: .rating, deepLinkEntry: link.entry)
     case "settings": return patchgramSettingsPageController(context: context, deepLinkEntry: link.entry)
     case "settings/devices":
         return recentSessionsController(context: context, activeSessionsContext: context.engine.privacy.activeSessions(), webSessionsContext: context.engine.privacy.webSessions(), websitesOnly: false, focusOnItemTag: .currentSession)
+    case "settings/device-name": return patchgramDeviceNameController(context: context)
     case "appearance/stickers-emojis-keyboard": return patchgramStickersAndEmojisController(context: context, deepLinkEntry: link.entry)
     case "appearance/new-design": return patchgramNewDesignController(context: context, deepLinkEntry: link.entry)
     case "misc/stories": return patchgramStoriesSettingsController(context: context, deepLinkEntry: link.entry)
@@ -8356,6 +8450,10 @@ extension PatchgramMiscEntry: PatchgramDeepLinkEntry {
         case .loginCodeSpoiler: return "loginCodeSpoiler"
         case .loginCodeCaptureProtection: return "loginCodeCaptureProtection"
         case .telegramCodesInfo: return "telegramCodesInfo"
+        case .sessionsHeader: return "sessionsHeader"
+        case .changeDeviceName: return "changeDeviceName"
+        case .globalDeviceName: return "globalDeviceName"
+        case .sessionsInfo: return "sessionsInfo"
         case .moneyHeader: return "moneyHeader"
         case .walletSecretCaptureProtection: return "walletSecretCaptureProtection"
         case .moneyProtectionInfo: return "moneyProtectionInfo"

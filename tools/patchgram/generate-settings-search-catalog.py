@@ -51,7 +51,7 @@ EXTRA_PARENTS = {
     'messages/extended-essentials/exceptions': ['Disable read messages'],
     'messages/extended-essentials/disable-writing-status-exceptions': ['Disable writing status'],
     'misc/translators/service': ['TRANSLATE MESSAGES'],
-    'misc/telegram-codes-money/protect-from-screenshots': ['TELEGRAM CODES'],
+    'misc/security-sessions/protect-from-screenshots': ['TELEGRAM CODES'],
 }
 
 

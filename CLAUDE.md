@@ -941,9 +941,25 @@ Misc → Stories → "Hide my view" (`PatchgramRuntime.hideMyStoryView`, Premium
 
 ## Patchgram device name
 
-The pencil beside the device's name in the current session's sheet (Settings → Devices, `RecentSessionScreen`;
-`pg://settings/device-name` stops at the session's row) changes the `device_model` this account's session reports in
-`initConnection`. Empty restores the device's own name (`PatchgramDeviceName`). Per account, not a profile field.
+The pencil beside the device's name in the current session's sheet (Settings → Devices, `RecentSessionScreen`)
+changes the `device_model` this account's session reports in `initConnection`. Empty restores the device's own name
+(`PatchgramDeviceName`). Per account, not a profile field. Misc → Security & Sessions → Change Device Name and
+`pg://settings/device-name` open Devices with that sheet over it and the pencil pulsing
+(`recentSessionsController(opensCurrentSessionDeviceName:)`, `RecentSessionScreen(highlightsDeviceNameButton:)`).
+
+"Device Name for All Sessions" on the same page (`PatchgramSettings.globalDeviceName` / `globalDeviceNameValue`,
+device-local, not a profile field; `pg://misc/security-sessions/device-name-for-all-sessions`) gives every signed-in
+account, and the one being signed in to, the same name. `SharedAccountContextImpl` hands every account in
+`activeAccountContexts` to `applyGlobalDeviceName` whenever the accounts or the setting change:
+
+- **Once per revision.** `globalDeviceNameRevision` moves on every switch-on and every new value; an account records
+  the revision it took (`NetworkSettings.globalDeviceNameRevision`). A session renamed by hand afterwards keeps its
+  name until the shared one changes, which renames it again.
+- Switching off clears the account's revision and gives the device's own name back only to accounts still showing the
+  shared name.
+- `Network.updateDeviceModelName` reconnects only when the name differs, so a connected account sends the name at
+  once and one that is not connected with its next `initConnection`. The sign-in account stores it in the same
+  postbox, so the session a sign-in creates is named from its first connection.
 
 - **It is stored in the account's `NetworkSettings` (`deviceName`)**, not in the Patchgram settings: every process that
   connects reads it through `initializedNetwork`, and an extension reporting the default name would put it back.

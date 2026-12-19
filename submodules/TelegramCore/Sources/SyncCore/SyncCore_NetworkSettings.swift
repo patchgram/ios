@@ -10,6 +10,10 @@ public struct NetworkSettings: Codable {
     /// the account's database because every process that connects reads it: an extension that reported the default name
     /// would put it back on the server.
     public var deviceName: String?
+    /// The revision of Device Name for All Sessions (`PatchgramSettings.globalDeviceNameRevision`) this account last
+    /// took the shared name from; nil while the function is off. A name set by hand leaves it alone, so the account
+    /// keeps that name until the shared one changes.
+    public var globalDeviceNameRevision: Int32?
     
     public static var defaultSettings: NetworkSettings {
         return NetworkSettings(reducedBackupDiscoveryTimeout: false, applicationUpdateUrlPrefix: nil, backupHostOverride: nil, useNetworkFramework: nil, useExperimentalDownload: nil)
@@ -33,6 +37,7 @@ public struct NetworkSettings: Codable {
         self.useNetworkFramework = try container.decodeIfPresent(Bool.self, forKey: "useNetworkFramework_v2")
         self.useExperimentalDownload = try container.decodeIfPresent(Bool.self, forKey: "useExperimentalDownload_v2")
         self.deviceName = try? container.decodeIfPresent(String.self, forKey: "patchgramDeviceName")
+        self.globalDeviceNameRevision = try? container.decodeIfPresent(Int32.self, forKey: "patchgramGlobalDeviceNameRevision")
     }
     
     public func encode(to encoder: Encoder) throws {
@@ -44,5 +49,6 @@ public struct NetworkSettings: Codable {
         try container.encodeIfPresent(self.useNetworkFramework, forKey: "useNetworkFramework_v2")
         try container.encodeIfPresent(self.useExperimentalDownload, forKey: "useExperimentalDownload_v2")
         try container.encodeIfPresent(self.deviceName, forKey: "patchgramDeviceName")
+        try container.encodeIfPresent(self.globalDeviceNameRevision, forKey: "patchgramGlobalDeviceNameRevision")
     }
 }

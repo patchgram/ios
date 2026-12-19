@@ -642,7 +642,9 @@ private final class RecentSessionsContextReferenceContentSource: ContextReferenc
     }
 }
 
-public func recentSessionsController(context: AccountContext, activeSessionsContext: ActiveSessionsContext, webSessionsContext: WebSessionsContext, websitesOnly: Bool, focusOnItemTag: RecentSessionsEntryTag? = nil) -> ViewController & RecentSessionsController {
+/// `opensCurrentSessionDeviceName` (Patchgram's Change Device Name and `pg://settings/device-name`): once the list is on
+/// screen, the current session's sheet opens over it with its rename button highlighted.
+public func recentSessionsController(context: AccountContext, activeSessionsContext: ActiveSessionsContext, webSessionsContext: WebSessionsContext, websitesOnly: Bool, focusOnItemTag: RecentSessionsEntryTag? = nil, opensCurrentSessionDeviceName: Bool = false) -> ViewController & RecentSessionsController {
     let statePromise = ValuePromise(RecentSessionsControllerState(), ignoreRepeated: true)
     let stateValue = Atomic(value: RecentSessionsControllerState())
     let updateState: ((RecentSessionsControllerState) -> RecentSessionsControllerState) -> Void = { f in
@@ -756,6 +758,21 @@ public func recentSessionsController(context: AccountContext, activeSessionsCont
     actionsDisposable.add(updateAuthorizationTTLDisposable)
     
     let updateSessionDisposable = MetaDisposable()
+    
+    let openSessionImpl: (RecentAccountSession, Bool) -> Void = { session, highlightsDeviceNameButton in
+        let controller = RecentSessionScreen(context: context, subject: .session(session), highlightsDeviceNameButton: highlightsDeviceNameButton, updateAcceptSecretChats: { value in
+            updateSessionDisposable.set(activeSessionsContext.updateSessionAcceptsSecretChats(session, accepts: value).start())
+        }, updateAcceptIncomingCalls: { value in
+            updateSessionDisposable.set(activeSessionsContext.updateSessionAcceptsIncomingCalls(session, accepts: value).start())
+        }, updateDeviceName: { value, updated in
+            activeSessionsContext.updateCurrentDeviceName(value, updated: updated)
+        }, remove: { completion in
+            removeSessionImpl(session.hash, {
+                completion()
+            })
+        })
+        pushControllerImpl?(controller)
+    }
     actionsDisposable.add(updateSessionDisposable)
     
     let connectedBotAndPeerValue = Atomic<(TelegramAccountConnectedBot?, EnginePeer?)>(value: (nil, nil))
@@ -887,18 +904,7 @@ public func recentSessionsController(context: AccountContext, activeSessionsCont
             presentControllerImpl?(controller, nil)
         }
     }, openSession: { session in
-        let controller = RecentSessionScreen(context: context, subject: .session(session), updateAcceptSecretChats: { value in
-            updateSessionDisposable.set(activeSessionsContext.updateSessionAcceptsSecretChats(session, accepts: value).start())
-        }, updateAcceptIncomingCalls: { value in
-            updateSessionDisposable.set(activeSessionsContext.updateSessionAcceptsIncomingCalls(session, accepts: value).start())
-        }, updateDeviceName: { value, updated in
-            activeSessionsContext.updateCurrentDeviceName(value, updated: updated)
-        }, remove: { completion in
-            removeSessionImpl(session.hash, {
-                completion()
-            })
-        })
-        pushControllerImpl?(controller)
+        openSessionImpl(session, false)
     }, openConnectedBotSession: { bot in
         let controller = RecentSessionScreen(context: context, subject: .connectedBot(bot), updateAcceptSecretChats: { _ in
         }, updateAcceptIncomingCalls: { _ in
@@ -1114,6 +1120,21 @@ public func recentSessionsController(context: AccountContext, activeSessionsCont
     }
     findAutoTerminateReferenceNode = { [weak controller] in
         return controller?.itemNode(forTag: RecentSessionsEntryTag.autoTerminate) as? ItemListDisclosureItemNode
+    }
+    
+    if opensCurrentSessionDeviceName {
+        // The sheet opens once the list has appeared (a push still running would take it along) and the current
+        // session has loaded.
+        actionsDisposable.add((combineLatest(
+            didAppearValue.get() |> filter { $0 },
+            activeSessionsContext.state |> map { state in state.sessions.first(where: { $0.hash == 0 }) } |> filter { $0 != nil }
+        )
+        |> take(1)
+        |> deliverOnMainQueue).start(next: { _, session in
+            if let session {
+                openSessionImpl(session, true)
+            }
+        }))
     }
     
     if let focusOnItemTag {

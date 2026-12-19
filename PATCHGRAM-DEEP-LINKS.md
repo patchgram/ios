@@ -346,14 +346,15 @@
 | `pg://misc/stories/story-poster` | Story Poster | — |
 | `pg://misc/stories/warn-before-view` | Warn before View | — |
 
-### Telegram Codes & Money
+### Security & Sessions
 
 | Link | Function | Premium |
 |---|---|---|
-| `pg://misc/telegram-codes-money` | Telegram Codes & Money | — |
-| `pg://misc/telegram-codes-money/protect-from-screenshots` | Protect from screenshots | — |
-| `pg://misc/telegram-codes-money/spoiler-for-codes` | Spoiler for codes | — |
-| `pg://misc/telegram-codes-money/wallet-secret-capture-protection` | Protect from screenshots | — |
+| `pg://misc/security-sessions` | Security & Sessions | — |
+| `pg://misc/security-sessions/device-name-for-all-sessions` | Device Name for All Sessions | — |
+| `pg://misc/security-sessions/protect-from-screenshots` | Protect from screenshots | — |
+| `pg://misc/security-sessions/spoiler-for-codes` | Spoiler for codes | — |
+| `pg://misc/security-sessions/wallet-secret-capture-protection` | Protect from screenshots | — |
 
 ### Translators
 
@@ -380,7 +381,7 @@
 | `pg://settings` | Open the section | — |
 | `pg://settings/crash-logs` | Crash Logs | — |
 | `pg://settings/debug-type` | Debug Type | — |
-| `pg://settings/device-name` | Device Name | — |
+| `pg://settings/device-name` | Change Device Name | — |
 | `pg://settings/language` | Language | — |
 | `pg://settings/lowercase-mode` | Lowercase mode | — |
 | `pg://settings/match-app-language` | Match app language | — |

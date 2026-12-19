@@ -1,6 +1,66 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Security & Sessions": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Безопасность и сессии"
+          }
+        }
+      }
+    },
+    "TELEGRAM SESSIONS": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "СЕССИИ TELEGRAM"
+          }
+        }
+      }
+    },
+    "Change Device Name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить имя устройства"
+          }
+        }
+      }
+    },
+    "Device Name for All Sessions": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя устройства для всех сессий"
+          }
+        }
+      }
+    },
+    "Every account signed in on this device shows this name in its list of devices, the ones you sign in to later too. A session renamed by hand keeps its name until this one changes.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все аккаунты, в которые выполнен вход на этом устройстве, показывают это имя в списке устройств, в том числе те, в которые вы войдёте позже. Сессия, переименованная вручную, сохраняет своё имя, пока это не изменится."
+          }
+        }
+      }
+    },
+    "Every account signed in on this device shows this name in its list of devices. Leave the field empty to restore the default one.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все аккаунты на этом устройстве показывают это имя в списке устройств. Оставьте поле пустым, чтобы вернуть стандартное."
+          }
+        }
+      }
+    },
     "Deleted Messages": {
       "localizations": {
         "ru": {
