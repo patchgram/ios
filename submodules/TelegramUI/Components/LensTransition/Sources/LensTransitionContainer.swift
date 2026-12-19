@@ -40,9 +40,20 @@ public final class LensTransitionContainer: UIView {
     }
     private var cornerRadius: CGFloat = 30.0
     private var sourceLease: ContextMenuSourceLease?
+    private var sourceHold: MorphSourceHold?
     private var sourceTake: CrossWindowSourceTake.Claim?
     private var replacementVisibilityAssertion: AnyObject?
     private var closingLift: (() -> Void)?
+
+    /// Whether a menu's morph holds `view` (a menu's source): from the menu's opening until its close completes, which
+    /// UIKit reports only once every spring has settled, about a second after the close looks done. Until then UIKit draws
+    /// the source's native view at the geometry it landed on, whatever the app lays out: a source animating a change of
+    /// its own in that time (a bar pill's in-place change, tapped as soon as the menu is gone) is drawn wrong and jumps
+    /// into place at the end. Such a source takes a new native view first (`GlassContextExtractableContainer.renewGlass`),
+    /// which the morph does not hold.
+    public static func morphHolds(_ view: UIView) -> Bool {
+        return MorphSourceHold.holds(view)
+    }
 
     public static var isMorphSupported: Bool {
         if #available(iOS 26.0, *) {
@@ -71,6 +82,7 @@ public final class LensTransitionContainer: UIView {
     }
 
     private func restoreSourceViews() {
+        self.sourceHold = nil
         self.sourceLease = nil
         self.sourceTake = nil
         self.endClosingLift()
@@ -118,6 +130,7 @@ public final class LensTransitionContainer: UIView {
         self.sourceTake = CrossWindowSourceTake.claim(source: sourceView, into: self)
         let parameters = Self.previewParameters(sourceView: sourceView, sourceRect: sourceRect, sourcePath: sourcePath)
         self.originalSourceView = sourceView
+        self.sourceHold = MorphSourceHold(source: sourceView)
         self.sourceSizeAtOpen = (sourceView as? ContextExtractableContainer)?.normalState.size
         self.sourceLease = ContextMenuSourceLease(source: sourceView, decorations: ContextReferenceContentNode.additionalSourceViews(for: sourceView), makeContent: ContextReferenceContentNode.makeSourceContent(for: sourceView))
         // A glass source morphs through its native effect view, so its backdrop goes with its content; the glass itself
@@ -180,7 +193,7 @@ public final class LensTransitionContainer: UIView {
         // opening's source: keyed by that view's identity, it lands where the opening recorded
         // the view, and UIKit keeps the view hidden until the morph ends. A replacement view is a
         // destination the morph has not seen, so the close lands on it as it is now.
-        let replacement = currentSource.flatMap { $0.view !== self.originalSourceView && $0.view.window != nil ? $0.view : nil }
+        let replacement = currentSource.flatMap { $0.view !== self.originalSourceView && $0.view.window != nil ? $0.view : nil } ?? self.renewedResizedGlassSource(currentSource: currentSource)
         if #available(iOS 26.0, *), let morph = self.morph as? LiquidMorphTransition,
            let originalSourceView = self.originalSourceView, (replacement ?? originalSourceView).window != nil,
            let source = self.sourcePreview, self.backgroundView.window != nil,
@@ -233,6 +246,30 @@ public final class LensTransitionContainer: UIView {
             self?.finishDismissal()
             completion()
         })
+    }
+
+    /// A glass container that changed size while its menu was open (an action applied before the menu closes, such as the
+    /// archive's "…" > Select Chats turning the pill into Done) gets a new native view to close into, returned as the
+    /// close's destination. A close that takes over a running opening, as nearly every close does since UIKit reports an
+    /// opening complete only once every spring has settled, lands its morph on the geometry UIKit recorded for the opening's
+    /// native view, and holds that view there until the morph completes: the menu closed into the old pill's shape and
+    /// drew the new pill cut off inside it for about a second, then the pill jumped to its size. A view the morph has not
+    /// seen is landed on as it is now (as a replacement is).
+    private func renewedResizedGlassSource(currentSource: (view: UIView, sourceRect: CGRect, sourcePath: UIBezierPath?)?) -> UIView? {
+        guard let glass = self.originalSourceView as? GlassContextExtractableContainer, glass.window != nil, currentSource == nil || currentSource?.view === glass, let sizeAtOpen = self.sourceSizeAtOpen, let openedView = self.sourcePreview?.view else {
+            return nil
+        }
+        if glass.transitionView === openedView {
+            let size = glass.normalState.size
+            // A press scales the glass a little while the menu opens (`sizeAtOpen` can read 44.02 for a 44 pt circle).
+            guard size.width > 0.0, size.height > 0.0, abs(size.width - sizeAtOpen.width) > 1.0 || abs(size.height - sizeAtOpen.height) > 1.0 else {
+                return nil
+            }
+            glass.renewGlass()
+        }
+        // Renewed here, or already while the menu was open (`morphHolds`).
+        let renewed = glass.transitionView
+        return renewed !== openedView && renewed.window != nil ? renewed : nil
     }
 
     /// Explicit source paths are in source-view bounds coordinates. Otherwise UIKit infers UIButton/glass geometry;
@@ -391,3 +428,29 @@ private final class CrossWindowSourceTake {
 }
 
 private var crossWindowSourceTakeKey: UInt8 = 0
+
+/// Registers a menu's source for `LensTransitionContainer.morphHolds` while it lives; overlapping menus from one source
+/// each hold it.
+private final class MorphSourceHold {
+    private static var counts: [ObjectIdentifier: Int] = [:]
+
+    static func holds(_ view: UIView) -> Bool {
+        return (self.counts[ObjectIdentifier(view)] ?? 0) > 0
+    }
+
+    // Keyed by identity: should the source be freed while held, a view that reused its address would at worst renew its
+    // glass once.
+    private let id: ObjectIdentifier
+
+    init(source: UIView) {
+        assert(Thread.isMainThread)
+        self.id = ObjectIdentifier(source)
+        MorphSourceHold.counts[self.id, default: 0] += 1
+    }
+
+    deinit {
+        assert(Thread.isMainThread)
+        let count = (MorphSourceHold.counts[self.id] ?? 1) - 1
+        MorphSourceHold.counts[self.id] = count > 0 ? count : nil
+    }
+}

@@ -166,6 +166,31 @@ Opening and closing use the real source view as their shared identity, including
 
 The full Telegram build passed. The production overlapping-profile check and all 26 standard menu checks passed on iOS 26.0 and 27.0. The recorded second opening takes over without leaving the returning button visible. The build is installed on the requested iPhone 18 Pro; the installed framework hash matches the tested artifact.
 
+## An action that changes its source (2026-12-19)
+
+The archive's "…" ▸ Select Chats turns the pill it was opened from into Done. Three things kept that from looking right,
+each measured on the device with logs (iPhone 13 Pro Max, iOS 26):
+
+- **The change has to be made before the close starts, at its final size.** `animateOut` resolves the close's
+  destination from the source as it is then (a `ContextExtractableContainer` at its `normalState`). The action therefore
+  switches the header before it calls `a(.default)`, in a layout of its own without animation
+  (`editPressed(showsDoneAtOnce:)`, both chat list screens): entering edit mode lays the header out at once on the
+  bar's in-place spring, which starts at the old button's frame, so the container still read 44 x 44 when the close
+  began.
+- **A close that takes over a running opening lands on the geometry UIKit recorded for the opening's native view**, and
+  nearly every close does (`interrupts=1` on every Select Chats, even after waiting 3 s with the menu open: UIKit had not
+  yet reported the opening complete). UIKit draws that view where it landed until the close completes, about 1.2 s in,
+  so even with the right `normalState` the menu closed into More's circle and drew Done cut off inside it, then Done
+  jumped to its width. A glass container that changed size while its menu was open therefore gets a new native view
+  (`renewGlass`) and the close lands on it as on a replacement, as it is now
+  (`LensTransitionContainer.renewedResizedGlassSource`). The old native view leaves the hierarchy for good: UIKit does
+  not put it back when the morph completes (checked: no superview, one native view in the glass).
+- **Until the close completes, UIKit still draws the destination where it landed.** Done tapped 0.6 s after it appeared
+  shrank toward More around Done's centre and jumped onto More's place when the close completed. A source the morph holds
+  is listed in `LensTransitionContainer.morphHolds` from opening until the close completes; `NavigationBarComponent`
+  gives such a capsule a new native view before any in-place animation (`releaseFromContextMenuMorph`), so the
+  animation is drawn as the bar lays it out. This covers every bar capsule, not only the archive's.
+
 ## Dismissal during presentation (2026-09-29)
 
 A close requested while the menu is still opening starts immediately and takes over the running morph. Before this, `LensTransitionContainer.animateOut` held the close until the opening's completion, and `ContextControllerNode.animateOut` disables interaction at the first dismiss request, so an outside tap left an open menu that ignored every tap until the opening finished. That wait is long. UIKit reports a morph complete only when every spring has settled: on the iOS 27 simulator the opening completes 1.27 s after it starts and a close 1.67 s after it starts, while the menu reaches full size in about 0.25 s.

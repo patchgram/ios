@@ -3757,6 +3757,13 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     }
     
     @objc func editPressed() {
+        self.editPressed(showsDoneAtOnce: false)
+    }
+
+    /// `showsDoneAtOnce`: the header takes Done in a layout of its own, without animation, before the list enters edit
+    /// mode (whose state update lays the header out at once on a spring from the old button). A menu action that enters
+    /// edit mode from the pill it was opened from passes true (see `openArchiveMoreMenu`).
+    func editPressed(showsDoneAtOnce: Bool) {
         if self.secondaryContext == nil {
             if case .chatList(.root) = self.chatListDisplayNode.effectiveContainerNode.location {
                 self.effectiveContext?.leftButton = NavigationBarComponent.Button(id: "done",
@@ -3775,6 +3782,9 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 )
                 (self.navigationController as? NavigationController)?.updateMasterDetailsBlackout(.master, transition: .animated(duration: 0.5, curve: .spring))
             }
+        }
+        if showsDoneAtOnce, let layout = self.validLayout {
+            self.updateLayout(layout: layout, transition: .immediate)
         }
         
         //TODO:update search enabled
@@ -4181,12 +4191,12 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 items.append(.action(ContextMenuActionItem(text: presentationData.strings.ChatList_ContextSelectChats, icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Select"), color: theme.contextMenu.primaryColor)
                 }, action: { [weak self] _, a in
+                    // Done goes in before the menu closes, at its final size: the menu closes into the pill as it is
+                    // when the close starts (docs/context-menu-liquid-morph.md, "An action that changes its source").
+                    // Switched after `a`, or on the edit-mode spring (which starts at More's circle), the menu closed
+                    // into More's circle and drew Done cut off in it.
+                    self?.editPressed(showsDoneAtOnce: true)
                     a(.default)
-                    
-                    guard let self else {
-                        return
-                    }
-                    self.editPressed()
                 })))
             }
 

@@ -3,6 +3,7 @@ import UIKit
 import Display
 import ComponentFlow
 import GlassBackgroundComponent
+import LensTransition
 
 /// A glass container of the bar's row: the left capsule, or a right pill by index from the edge (0: the outermost).
 enum NavigationBarCapsuleSlot: Hashable {
@@ -380,9 +381,20 @@ extension NavigationBarComponent.View {
         }
     }
 
+    /// A capsule a menu's morph still holds (`LensTransitionContainer.morphHolds`: UIKit draws its native view where the
+    /// close landed until the close completes, about a second after it looks done) takes a new native view before it
+    /// animates, so the animation is seen as the bar lays it out: Done tapped as soon as the archive's "…" menu had
+    /// closed into it shrank toward More off its place and jumped there when the close completed.
+    private func releaseFromContextMenuMorph(_ container: GlassContextExtractableContainer) {
+        if LensTransitionContainer.morphHolds(container) {
+            container.renewGlass()
+        }
+    }
+
     /// A capsule whose items changed (or that the change creates) animates to `frame`: an existing one morphs and
     /// pulses with its old items dematerializing, a new one materializes; the new items materialize either way.
     func startInPlaceChange(container: GlassContextExtractableContainer, slot: NavigationBarCapsuleSlot, isNew: Bool, frame: CGRect, tintColor: GlassBackgroundView.TintColor, isDark: Bool, leaving: NavigationBarInPlaceCapsule.Items?) {
+        self.releaseFromContextMenuMorph(container)
         let itemsView = self.inPlaceItemsView(slot)
         let motion = self.inPlaceMotion
         let capsule: NavigationBarInPlaceCapsule
@@ -453,6 +465,7 @@ extension NavigationBarComponent.View {
 
     /// A capsule the change removes dematerializes where it is, with its items, then leaves.
     func startInPlaceRemoval(container: GlassContextExtractableContainer, slot: NavigationBarCapsuleSlot, tintColor: GlassBackgroundView.TintColor, isDark: Bool, leaving: NavigationBarInPlaceCapsule.Items?) {
+        self.releaseFromContextMenuMorph(container)
         let capsule: NavigationBarInPlaceCapsule
         var isAppearing = false
         if let current = self.inPlaceCapsule(for: container) {
@@ -549,6 +562,8 @@ extension NavigationBarComponent.View {
     /// it is not the partner's frame (a pill that was leaving and comes back). `partnerMove` is where the partner is and
     /// where this layout puts it: a partner with no change of its own springs between them, its items with it.
     func startInPlaceMatched(container: GlassContextExtractableContainer, slot: NavigationBarCapsuleSlot, isRemoval: Bool, frame: CGRect, source insertionSource: CGRect? = nil, partner: GlassContextExtractableContainer, partnerFrame: CGRect, partnerMove: (from: CGRect, to: CGRect), partnerTintColor: GlassBackgroundView.TintColor, tintColor: GlassBackgroundView.TintColor, isDark: Bool, leaving: NavigationBarInPlaceCapsule.Items?) {
+        self.releaseFromContextMenuMorph(container)
+        self.releaseFromContextMenuMorph(partner)
         let motion = self.inPlaceMotion
         let time = self.inPlaceTime
         if !isRemoval {

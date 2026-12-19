@@ -488,7 +488,10 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
 
     // MARK: Edit mode (CLC: editPressed, donePressed)
 
-    func editPressed() {
+    /// `showsDoneAtOnce`: the header takes Done in an update of its own, without animation, before the list enters edit
+    /// mode (whose state update can lay the header out at once on a spring from the old button). A menu action that
+    /// enters edit mode from the pill it was opened from passes true (see `openArchiveMoreMenu`).
+    func editPressed(showsDoneAtOnce: Bool = false) {
         // With the inline forum open its own header shows Done (its model follows the forum's edit state; CLC:3458).
         if self.inlineData != nil {
         } else if case .chatList(.root) = self.location {
@@ -501,6 +504,9 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
                 self?.donePressed()
             })
             (self.navigationController as? NavigationController)?.updateMasterDetailsBlackout(.master, transition: .animated(duration: 0.5, curve: .spring))
+        }
+        if showsDoneAtOnce {
+            self.headerContentUpdated(transition: .immediate)
         }
         self.didBeginSelectingChatsWhileEditing = false
         self.chatListDisplayNode.effectiveContainerNode.updateState { state in
@@ -581,12 +587,12 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
                 items.append(.action(ContextMenuActionItem(text: presentationData.strings.ChatList_ContextSelectChats, icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Select"), color: theme.contextMenu.primaryColor)
                 }, action: { [weak self] _, a in
+                    // Done goes in before the menu closes, at its final size: the menu closes into the pill as it is
+                    // when the close starts (docs/context-menu-liquid-morph.md, "An action that changes its source").
+                    // Switched after `a`, or on the edit-mode spring (which starts at More's circle), the menu closed
+                    // into More's circle and drew Done cut off in it (as in CLC's archive menu).
+                    self?.editPressed(showsDoneAtOnce: true)
                     a(.default)
-                    
-                    guard let self else {
-                        return
-                    }
-                    self.editPressed()
                 })))
             }
 
