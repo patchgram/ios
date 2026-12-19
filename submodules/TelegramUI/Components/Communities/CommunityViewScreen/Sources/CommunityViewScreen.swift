@@ -1896,6 +1896,12 @@ private final class CommunityViewScreenComponent: Component {
             return PatchgramDesign.isLegacyDesignEnabled ? 0.0 : 16.0
         }
         private let sheetSearchOverlayTopOffset: CGFloat = 20.0
+        /// Old Design: an open search covers the sheet from its bar's top edge down, status bar included, as 12.0's
+        /// searches do. The 12.0 bar is shorter than the status bar plus the 20pt gap the glass overlay leaves under
+        /// it, and the list's first section showed through that gap as a second search field.
+        private var legacySheetSearchCoversBar: Bool {
+            return PatchgramDesign.isLegacyDesignEnabled && (self.searchDisplayController != nil || self.disappearingSearchDisplayController != nil)
+        }
 
         private var component: CommunityViewScreenComponent?
         private weak var state: EmptyComponentState?
@@ -2989,11 +2995,34 @@ private final class CommunityViewScreenComponent: Component {
         }
 
         private func sheetSearchOverlayFrame(navigationBarFrame: CGRect, availableSize: CGSize, statusBarHeight: CGFloat) -> CGRect {
-            let originY = max(navigationBarFrame.minY + self.sheetSearchOverlayTopOffset, statusBarHeight + self.sheetSearchOverlayTopOffset)
+            let originY: CGFloat
+            if self.legacySheetSearchCoversBar {
+                originY = max(0.0, navigationBarFrame.minY)
+            } else {
+                originY = max(navigationBarFrame.minY + self.sheetSearchOverlayTopOffset, statusBarHeight + self.sheetSearchOverlayTopOffset)
+            }
             return CGRect(
                 origin: CGPoint(x: navigationBarFrame.minX, y: originY),
                 size: CGSize(width: navigationBarFrame.width, height: max(1.0, availableSize.height - originY))
             )
+        }
+
+        /// The search's layout inside the sheet's overlay: only an Old Design overlay that starts under the status bar
+        /// tells the search bar about it, so its field lands below the clock.
+        private func sheetSearchContainerLayout(overlayFrame: CGRect, environment: EnvironmentType) -> ContainerViewLayout {
+            var layout = self.containerLayout(
+                availableSize: overlayFrame.size,
+                environment: environment,
+                mode: .sheet,
+                safeInsets: UIEdgeInsets(top: 0.0, left: 0.0, bottom: environment.safeInsets.bottom, right: 0.0)
+            )
+            if self.legacySheetSearchCoversBar {
+                let statusBarHeight = max(0.0, environment.statusBarHeight - overlayFrame.minY)
+                if statusBarHeight > 0.0 {
+                    layout.statusBarHeight = statusBarHeight
+                }
+            }
+            return layout
         }
 
         private func updateSearchDisplayControllers(containerLayout: ContainerViewLayout, navigationHeight: CGFloat, transition: ComponentTransition) {
@@ -3039,12 +3068,7 @@ private final class CommunityViewScreenComponent: Component {
                 self.searchOverlayNode.frame = overlayFrame
                 transition.setFrame(view: self.searchOverlayNode.view, frame: overlayFrame)
 
-                let containerLayout = self.containerLayout(
-                    availableSize: overlayFrame.size,
-                    environment: environment,
-                    mode: .sheet,
-                    safeInsets: UIEdgeInsets(top: 0.0, left: 0.0, bottom: environment.safeInsets.bottom, right: 0.0)
-                )
+                let containerLayout = self.sheetSearchContainerLayout(overlayFrame: overlayFrame, environment: environment)
                 self.updateSearchDisplayControllers(containerLayout: containerLayout, navigationHeight: frame.height, transition: transition)
             }
         }
@@ -3308,16 +3332,12 @@ private final class CommunityViewScreenComponent: Component {
                         let searchOverlayFrame = self.sheetSearchOverlayFrame(navigationBarFrame: navigationBarFrame, availableSize: availableSize, statusBarHeight: environment.statusBarHeight)
                         self.placeSearchOverlay(in: sheetView.containerView, frame: searchOverlayFrame, transition: transition)
 
-                        let searchContainerLayout = self.containerLayout(
-                            availableSize: searchOverlayFrame.size,
-                            environment: environment,
-                            mode: component.mode,
-                            safeInsets: UIEdgeInsets(top: 0.0, left: 0.0, bottom: environment.safeInsets.bottom, right: 0.0)
-                        )
+                        let searchContainerLayout = self.sheetSearchContainerLayout(overlayFrame: searchOverlayFrame, environment: environment)
                         self.updateSearchDisplayControllers(containerLayout: searchContainerLayout, navigationHeight: navigationHeight, transition: transition)
 
                         sheetView.containerView.bringSubviewToFront(self.searchOverlayNode.view)
-                        if let navigationBarComponentView = self.navigationBarView.view as? ChatListNavigationBar.View {
+                        // The Old Design search covers the bar (its title and buttons are hidden while it is open).
+                        if !self.legacySheetSearchCoversBar, let navigationBarComponentView = self.navigationBarView.view as? ChatListNavigationBar.View {
                             sheetView.containerView.bringSubviewToFront(navigationBarComponentView)
                         }
                     }
