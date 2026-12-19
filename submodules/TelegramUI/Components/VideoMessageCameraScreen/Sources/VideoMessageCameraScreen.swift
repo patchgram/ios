@@ -33,6 +33,7 @@ import ChatControllerInteraction
 import LottieComponent
 import GlassBackgroundComponent
 import PatchgramDesignCore
+import ChatMessageBackground
 
 private func storeUneditedVideoMessage(
     path: String,
@@ -1305,6 +1306,7 @@ public class VideoMessageCameraScreen: ViewController {
             self.zoomRangeDisposable?.dispose()
             self.patchgramPositionSnapshotDisposable?.dispose()
             self.idleTimerExtensionDisposable.dispose()
+            self.messageGlassSuspension?.end()
             self.backgroundView.removeFromSuperview()
         }
         
@@ -1551,12 +1553,22 @@ public class VideoMessageCameraScreen: ViewController {
         }
                 
         private var animatingIn = false
+        /// Holds the chat's bubble glass off while the blur fully covers it (`MessageGlassSuspension`).
+        private var messageGlassSuspension: MessageGlassSuspension.Token?
         func animateIn() {
             self.animatingIn = true
             
             self.backgroundView.alpha = 0.0
             UIView.animate(withDuration: 0.4, animations: {
                 self.backgroundView.alpha = 1.0
+            }, completion: { [weak self] finished in
+                guard let self, finished, self.backgroundView.alpha == 1.0, self.backgroundView.superview != nil, self.messageGlassSuspension == nil else {
+                    return
+                }
+                if let controller = self.controller, controller.isDismissed {
+                    return
+                }
+                self.messageGlassSuspension = MessageGlassSuspension.begin()
             })
             
             let targetPosition = self.previewContainerView.center
@@ -1576,6 +1588,9 @@ public class VideoMessageCameraScreen: ViewController {
 
         func animateOut(completion: @escaping () -> Void) {
             self.camera?.stopCapture(invalidate: true)
+            // The glass is back before the blur starts to fade.
+            self.messageGlassSuspension?.end()
+            self.messageGlassSuspension = nil
                                     
             UIView.animate(withDuration: 0.25, animations: {
                 self.backgroundView.alpha = 0.0

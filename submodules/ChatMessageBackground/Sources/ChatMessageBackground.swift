@@ -596,19 +596,103 @@ public func bubbleMaskForType(_ type: ChatMessageBackgroundType, graphics: Princ
     return image
 }
 
+/// Takes every bubble's native glass off screen while something covers the chat, drawing each glass panel as a flat
+/// fill of about its tone instead (the video message recorder's full-screen blur, `VideoMessageCameraScreen`).
+///
+/// Every bubble's glass is a backdrop of its own, and while the camera preview or the recording animation makes the
+/// render server composite every frame it samples and refracts each of them again on every frame, covered or not:
+/// measured on an iPhone 13 Pro Max while recording a video message in a chat with Message glass on, 31 ms of GPU
+/// time per frame (41 fps, 292 hitches in 17 s) against 7 ms with the stock design's flat bubbles. Under the blur the
+/// flat fill is not told apart from the glass. Main thread only.
+public enum MessageGlassSuspension {
+    public final class Token {
+        private var isActive = true
+
+        fileprivate init() {
+        }
+
+        /// Puts the glass back once no other token holds it off. Ending a token twice does nothing.
+        public func end() {
+            guard self.isActive else {
+                return
+            }
+            self.isActive = false
+            MessageGlassSuspension.count -= 1
+            if MessageGlassSuspension.count == 0 {
+                MessageGlassSuspension.apply()
+            }
+        }
+
+        deinit {
+            guard self.isActive else {
+                return
+            }
+            if Thread.isMainThread {
+                self.end()
+            } else {
+                DispatchQueue.main.async {
+                    MessageGlassSuspension.count -= 1
+                    if MessageGlassSuspension.count == 0 {
+                        MessageGlassSuspension.apply()
+                    }
+                }
+            }
+        }
+    }
+
+    fileprivate private(set) static var count = 0
+    fileprivate static let views = NSHashTable<MessageGlassView>.weakObjects()
+
+    public static var isSuspended: Bool {
+        return self.count > 0
+    }
+
+    /// Holds the glass off until the token is ended or released.
+    public static func begin() -> Token {
+        self.count += 1
+        if self.count == 1 {
+            self.apply()
+        }
+        return Token()
+    }
+
+    fileprivate static func apply() {
+        let isSuspended = self.isSuspended
+        for view in self.views.allObjects {
+            view.updateSuspended(isSuspended)
+        }
+    }
+}
+
 /// Independent native glass panels provide their own rounded edges and refraction.
 /// Wallpaper masks must not trim these surfaces or their glass rims.
 private final class MessageGlassView: UIView {
-    private var panels: [(view: GlassBackgroundView, gradient: CAGradientLayer)] = []
+    private var panels: [(view: GlassBackgroundView, gradient: CAGradientLayer, flat: CALayer, flatGradient: CAGradientLayer)] = []
     private var isDark = false
     private var accent: UIColor = .clear
     private var outgoing = false
     private var cornerRadius: CGFloat = 16.0
     private var regions: [CGRect]?
+    private var isSuspended = MessageGlassSuspension.isSuspended
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         self.isUserInteractionEnabled = false
+        MessageGlassSuspension.views.add(self)
+    }
+
+    func updateSuspended(_ isSuspended: Bool) {
+        guard self.isSuspended != isSuspended else {
+            return
+        }
+        self.isSuspended = isSuspended
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for panel in self.panels {
+            panel.view.isHidden = isSuspended
+            panel.flat.isHidden = !isSuspended
+        }
+        CATransaction.commit()
     }
 
     required init?(coder: NSCoder) {
@@ -638,7 +722,9 @@ private final class MessageGlassView: UIView {
         // Captioned stickers already supply separate visible header/caption regions.
         let regions = (self.regions ?? [bodyRect]).filter { $0.width > 0.0 && $0.height > 0.0 }
         while self.panels.count > regions.count {
-            self.panels.removeLast().view.removeFromSuperview()
+            let panel = self.panels.removeLast()
+            panel.view.removeFromSuperview()
+            panel.flat.removeFromSuperlayer()
         }
         while self.panels.count < regions.count {
             let view = GlassBackgroundView()
@@ -646,8 +732,18 @@ private final class MessageGlassView: UIView {
             gradient.startPoint = CGPoint(x: 0.0, y: 0.0)
             gradient.endPoint = CGPoint(x: 1.0, y: 1.0)
             view.contentView.layer.addSublayer(gradient)
+            view.isHidden = self.isSuspended
             self.addSubview(view)
-            self.panels.append((view, gradient))
+            // The stand-in drawn while `MessageGlassSuspension` holds the glass off.
+            let flat = CALayer()
+            flat.masksToBounds = true
+            flat.isHidden = !self.isSuspended
+            let flatGradient = CAGradientLayer()
+            flatGradient.startPoint = gradient.startPoint
+            flatGradient.endPoint = gradient.endPoint
+            flat.addSublayer(flatGradient)
+            self.layer.addSublayer(flat)
+            self.panels.append((view, gradient, flat, flatGradient))
         }
         for (index, rect) in regions.enumerated() {
             let panel = self.panels[index]
@@ -657,10 +753,17 @@ private final class MessageGlassView: UIView {
             panel.view.update(size: rect.size, cornerRadius: self.cornerRadius, isDark: self.isDark, tintColor: .init(kind: .panel), transition: .immediate)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
+            let panelCornerRadius = min(self.cornerRadius, min(rect.width, rect.height) * 0.5)
+            let accentColors: [CGColor]? = self.outgoing ? [self.accent.withAlphaComponent(0.22).cgColor, self.accent.withAlphaComponent(0.06).cgColor] : nil
             panel.gradient.frame = CGRect(origin: .zero, size: rect.size)
-            panel.gradient.cornerRadius = min(self.cornerRadius, min(rect.width, rect.height) * 0.5)
+            panel.gradient.cornerRadius = panelCornerRadius
             panel.gradient.masksToBounds = true
-            panel.gradient.colors = self.outgoing ? [self.accent.withAlphaComponent(0.22).cgColor, self.accent.withAlphaComponent(0.06).cgColor] : nil
+            panel.gradient.colors = accentColors
+            panel.flat.frame = rect
+            panel.flat.cornerRadius = panelCornerRadius
+            panel.flat.backgroundColor = UIColor(white: self.isDark ? 0.25 : 1.0, alpha: 0.4).cgColor
+            panel.flatGradient.frame = CGRect(origin: .zero, size: rect.size)
+            panel.flatGradient.colors = accentColors
             CATransaction.commit()
         }
     }
