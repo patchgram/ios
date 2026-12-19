@@ -825,6 +825,16 @@ level (the default) or in the Patchgram submenu is a Context Menu setting like e
   them unconditionally, so ghost mode used to leak these reads. A new thread-read request must go through the same
   gate. The chat-list receipt item still skips forums: its whole-chat receipt reads the chat's history, not topics.
 
+## Patchgram: restriction reasons
+
+A bot, channel, group or message is hidden only by a restriction rule for every platform (`"all"`: the server
+withholds it from every client). Platform rules (`law-ios`, `porn-ios`, the platforms the app config adds through
+`restriction_add_platforms`) are store policy enforced by the client alone and are ignored:
+`RestrictionRule.patchgramBlocksAccess` in `TelegramCore/Sources/Utils/PeerUtils.swift` is the one gate, read by
+`Peer.restrictionText` (every chat, bot and Web App check) and `RestrictedContentMessageAttribute.platformText`
+(`PlatformRestrictionMatching`, every message bubble). The "sensitive" rule is not a block: it keeps `appliesTo` and
+the sensitive-content flow.
+
 ## Now Playing in re-signed installs
 
 `mediaremoted` takes the playing app's bundle id from the signature's `application-identifier` entitlement, not from

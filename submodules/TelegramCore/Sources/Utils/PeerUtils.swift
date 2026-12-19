@@ -11,6 +11,14 @@ public extension RestrictionRule {
             return component == "all" || component == platform || contentSettings.addContentRestrictionReasons.contains(component)
         })
     }
+
+    /// Patchgram: whether this rule hides a bot, channel, group or message. Only a rule for every platform ("all": the
+    /// server withholds the peer from every client) does; platform rules such as "law-ios" or "porn-ios", and the
+    /// platforms the app config adds (`restriction_add_platforms`), are store policy enforced by the client alone, so
+    /// they are ignored. The "sensitive" rule is not a block and keeps `appliesTo`.
+    var patchgramBlocksAccess: Bool {
+        return self.platform.split(separator: "-").contains(where: { $0 == "all" })
+    }
 }
 
 extension Array where Element == RestrictionRule {
@@ -41,7 +49,7 @@ public extension Peer {
         
         if let restrictionInfo = restrictionInfo {
             for rule in restrictionInfo.rules {
-                if rule.appliesTo(platform: platform, contentSettings: contentSettings) {
+                if rule.patchgramBlocksAccess, rule.reason != "sensitive" {
                     if !contentSettings.ignoresRestriction(reason: rule.reason, platform: rule.platform) {
                         let restrictionCode = rule.platform.isEmpty ? rule.reason : "\(rule.reason)-\(rule.platform)"
                         return rule.reason.isEmpty ? rule.text : "\(rule.text)\n(\(restrictionCode))"
