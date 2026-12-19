@@ -77,7 +77,7 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
         return true
     }
     
-    final class View: UIView {
+    final class View: UIView, UITextFieldDelegate {
         private let cancel = ComponentView<Empty>()
         private let silent = ComponentView<Empty>()
         
@@ -91,6 +91,15 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
         
         private let timeTitle = ComponentView<Empty>()
         private let timeValue = ComponentView<Empty>()
+        /// Patchgram: the keyboard button beside the time, which turns the time's bubble into a field to type it in.
+        private let timeKeyboardButton = ComponentView<Empty>()
+        private var timeTextField: UITextField?
+        private let timeTextFieldBackground = SimpleLayer()
+        private var isTypingTime = false
+        /// The day a typed time lands on (before the next-day rule): the day shown when typing began, or the one picked
+        /// in the calendar since. Without it, a time typed past today's moved the day, and every later digit was laid on
+        /// the next day.
+        private var typingBaseDay: Date?
         
         private let bottomSeparator = SimpleLayer()
         
@@ -161,6 +170,103 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                 } else {
                     self.date = next5MinDate
                 }
+            }
+        }
+        
+        private func beginTypingTime() {
+            self.isPickingTime = false
+            self.isPickingRepeatPeriod = false
+            self.isTypingTime = true
+            self.typingBaseDay = self.date ?? Date()
+            // The field is made by the update and focused there.
+            self.state?.updated(transition: .easeInOut(duration: 0.2))
+        }
+        
+        /// `apply`: take what was typed if it reads as a time (it was already taken while typing if it did).
+        private func endTypingTime(apply: Bool) {
+            guard self.isTypingTime else {
+                return
+            }
+            if apply, let text = self.timeTextField?.text {
+                let _ = self.applyTypedTime(text)
+            }
+            self.isTypingTime = false
+            self.timeTextField?.resignFirstResponder()
+            self.state?.updated(transition: .easeInOut(duration: 0.2))
+        }
+        
+        private func applyTypedTime(_ text: String) -> Bool {
+            let current = self.typingBaseDay ?? self.date ?? Date()
+            var localCalendar = Calendar(identifier: .gregorian)
+            localCalendar.timeZone = TimeZone.current
+            // The field takes 24-hour digits only (`patchgramMaskedTypedTime`), on any clock.
+            guard let time = patchgramParseTypedTime(text, uses12HourClock: false, currentHour: 0) else {
+                return false
+            }
+            var components = localCalendar.dateComponents([.era, .year, .month, .day], from: current)
+            components.hour = time.hour
+            components.minute = time.minute
+            components.second = time.second
+            guard var date = localCalendar.date(from: components) else {
+                return false
+            }
+            // As the picker does: a time already past today means the next day.
+            if let minDate = self.minDate, date < minDate, let nextDay = localCalendar.date(byAdding: .day, value: 1, to: date) {
+                date = nextDay
+            }
+            if let maxDate = self.maxDate, date > maxDate {
+                return false
+            }
+            self.date = date
+            self.datePicker?.date = date
+            return true
+        }
+        
+        @objc private func timeTextFieldChanged() {
+            // Taken as typed once the hour is whole.
+            if let text = self.timeTextField?.text, text.filter({ $0.isNumber }).count >= 2, self.applyTypedTime(text) {
+                self.state?.updated()
+            }
+        }
+        
+        private func shakeTimeTextField(_ textField: UITextField) {
+            let shake = CAKeyframeAnimation(keyPath: "position.x")
+            shake.values = [0.0, -8.0, 8.0, -6.0, 6.0, -3.0, 3.0, 0.0] as [NSNumber]
+            shake.duration = 0.4
+            shake.isAdditive = true
+            textField.layer.add(shake, forKey: "shake")
+            self.timeTextFieldBackground.add(shake, forKey: "shake")
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+        }
+        
+        func textField(_ textField: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool {
+            guard textField === self.timeTextField else {
+                return true
+            }
+            let current = textField.text ?? ""
+            let updated = (current as NSString).replacingCharacters(in: range, with: string)
+            guard let masked = patchgramMaskedTypedTime(previous: current, updated: updated, isDeletion: string.isEmpty) else {
+                // A digit that cannot start a valid time here (25:…, 12:7…), or not a digit at all.
+                self.shakeTimeTextField(textField)
+                return false
+            }
+            textField.text = masked
+            self.timeTextFieldChanged()
+            return false
+        }
+        
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            if self.applyTypedTime(textField.text ?? "") {
+                self.endTypingTime(apply: false)
+            } else {
+                self.shakeTimeTextField(textField)
+            }
+            return false
+        }
+        
+        func textFieldDidEndEditing(_ textField: UITextField) {
+            if textField === self.timeTextField {
+                self.endTypingTime(apply: true)
             }
         }
         
@@ -319,6 +425,9 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                 )
                 datePicker.valueUpdated = { [weak self] date in
                     if let self {
+                        if self.isTypingTime {
+                            self.typingBaseDay = date
+                        }
                         self.date = date
                         self.state?.updated()
                     }
@@ -420,6 +529,10 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                                 guard let self else {
                                     return
                                 }
+                                if self.isTypingTime {
+                                    self.endTypingTime(apply: true)
+                                    return
+                                }
                                 if self.isPickingRepeatPeriod {
                                     self.isPickingRepeatPeriod = false
                                 } else {
@@ -442,6 +555,121 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                         self.addSubview(timeValueView)
                     }
                     transition.setFrame(view: timeValueView, frame: timeValueFrameValue)
+                    transition.setAlpha(view: timeValueView, alpha: self.isTypingTime ? 0.0 : 1.0)
+                    timeValueView.isUserInteractionEnabled = !self.isTypingTime
+                }
+                
+                // Typing the time: the bubble becomes a field of its own width or wider, in the accent colour as the
+                // bubble is while its picker is open.
+                let timeFieldWidth = max(timeValueSize.width, 124.0)
+                let timeFieldFrame = CGRect(origin: CGPoint(x: availableSize.width - sideInset - timeFieldWidth, y: timeValueFrameValue.minY), size: CGSize(width: timeFieldWidth, height: timeValueSize.height))
+                if self.isTypingTime {
+                    let accentColor = environment.theme.actionSheet.controlAccentColor
+                    let textField: UITextField
+                    var textFieldTransition = transition
+                    if let current = self.timeTextField {
+                        textField = current
+                    } else {
+                        textFieldTransition = .immediate
+                        textField = UITextField()
+                        textField.font = Font.regular(17.0)
+                        textField.textAlignment = .center
+                        textField.keyboardType = .numbersAndPunctuation
+                        textField.returnKeyType = .done
+                        textField.autocorrectionType = .no
+                        textField.autocapitalizationType = .none
+                        textField.spellCheckingType = .no
+                        textField.smartDashesType = .no
+                        textField.text = patchgramTypedTimeText(hour: Int(timeinfo.tm_hour), minute: Int(timeinfo.tm_min), second: Int(timeinfo.tm_sec))
+                        textField.placeholder = "00:00"
+                        textField.delegate = self
+                        textField.accessibilityLabel = strings.ScheduleMessage_Time
+                        textField.addTarget(self, action: #selector(self.timeTextFieldChanged), for: .editingChanged)
+                        self.timeTextField = textField
+                        self.timeTextFieldBackground.frame = timeValueFrameValue
+                        self.timeTextFieldBackground.cornerRadius = timeValueFrameValue.height / 2.0
+                        self.timeTextFieldBackground.masksToBounds = true
+                        self.layer.addSublayer(self.timeTextFieldBackground)
+                        textField.frame = timeValueFrameValue
+                        self.addSubview(textField)
+                        self.timeTextFieldBackground.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
+                        textField.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
+                        // Typing replaces the time shown.
+                        DispatchQueue.main.async { [weak self, weak textField] in
+                            guard let self, let textField, self.timeTextField === textField else {
+                                return
+                            }
+                            textField.becomeFirstResponder()
+                            textField.selectedTextRange = textField.textRange(from: textField.beginningOfDocument, to: textField.endOfDocument)
+                        }
+                    }
+                    textField.textColor = accentColor
+                    textField.tintColor = accentColor
+                    textField.keyboardAppearance = environment.theme.overallDarkAppearance ? .dark : .light
+                    self.timeTextFieldBackground.backgroundColor = accentColor.withMultipliedAlpha(0.1).cgColor
+                    let animatedTransition: ComponentTransition = textFieldTransition.animation.isImmediate ? .easeInOut(duration: 0.2) : textFieldTransition
+                    animatedTransition.setFrame(layer: self.timeTextFieldBackground, frame: timeFieldFrame)
+                    animatedTransition.setFrame(view: textField, frame: timeFieldFrame.insetBy(dx: 10.0, dy: 0.0))
+                } else if let textField = self.timeTextField {
+                    self.timeTextField = nil
+                    let background = self.timeTextFieldBackground
+                    textField.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, removeOnCompletion: false, completion: { _ in
+                        textField.removeFromSuperview()
+                    })
+                    background.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, removeOnCompletion: false, completion: { [weak self] _ in
+                        guard let self, self.timeTextField == nil else {
+                            return
+                        }
+                        background.removeAllAnimations()
+                        background.removeFromSuperlayer()
+                    })
+                }
+                
+                let keyboardButtonSize = CGSize(width: timeValueSize.height, height: timeValueSize.height)
+                let _ = self.timeKeyboardButton.update(
+                    transition: transition,
+                    component: AnyComponent(
+                        PlainButtonComponent(
+                            content: AnyComponent(
+                                BundleIconComponent(
+                                    name: "Chat/Input/Text/AccessoryIconKeyboard",
+                                    tintColor: environment.theme.actionSheet.controlAccentColor,
+                                    maxSize: CGSize(width: 22.0, height: 22.0)
+                                )
+                            ),
+                            background: AnyComponent(
+                                FilledRoundedRectangleComponent(
+                                    color: self.isTypingTime ? environment.theme.actionSheet.controlAccentColor.withMultipliedAlpha(0.1) : environment.theme.actionSheet.primaryTextColor.withMultipliedAlpha(0.07),
+                                    cornerRadius: .minEdge,
+                                    smoothCorners: false
+                                )
+                            ),
+                            minSize: keyboardButtonSize,
+                            action: { [weak self] in
+                                guard let self else {
+                                    return
+                                }
+                                if self.isTypingTime {
+                                    self.endTypingTime(apply: true)
+                                } else {
+                                    self.beginTypingTime()
+                                }
+                            },
+                            animateScale: false,
+                            accessibility: ComponentAccessibility(label: patchgramLocalized("Enter time"), traits: self.isTypingTime ? .selected : [])
+                        )
+                    ),
+                    environment: {},
+                    containerSize: keyboardButtonSize
+                )
+                let keyboardButtonMaxX = self.isTypingTime ? timeFieldFrame.minX : timeValueFrameValue.minX
+                let keyboardButtonFrame = CGRect(origin: CGPoint(x: keyboardButtonMaxX - 8.0 - keyboardButtonSize.width, y: timeValueFrameValue.minY), size: keyboardButtonSize)
+                if let keyboardButtonView = self.timeKeyboardButton.view {
+                    if keyboardButtonView.superview == nil {
+                        self.addSubview(keyboardButtonView)
+                        keyboardButtonView.frame = keyboardButtonFrame
+                    }
+                    transition.setFrame(view: keyboardButtonView, frame: keyboardButtonFrame)
                 }
                 
                 contentHeight += 56.0
@@ -515,6 +743,10 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                             ),
                             action: { [weak self] in
                                 guard let self else {
+                                    return
+                                }
+                                if self.isTypingTime {
+                                    self.endTypingTime(apply: true)
                                     return
                                 }
                                 if self.isPickingTime {
@@ -707,6 +939,10 @@ private final class ChatScheduleTimeSheetContentComponent: Component {
                 contentHeight += buttonSize.height
             }
             contentHeight += buttonInsets.bottom
+            // While the time is typed the sheet rises above the keyboard (it keeps its bottom in view while there is one).
+            if self.isTypingTime, environment.inputHeight > 0.0 {
+                contentHeight += max(0.0, environment.inputHeight - environment.safeInsets.bottom)
+            }
             
             let contentSize = CGSize(width: availableSize.width, height: contentHeight)
             
@@ -2228,4 +2464,119 @@ private final class TimeMenuComponent: Component {
     public func update( view: View, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
         return view.update(component: self, availableSize: availableSize, state: state, environment: environment, transition: transition)
     }
+}
+
+/// Patchgram: the time the field opens with, 24-hour, seconds only when there are any.
+private func patchgramTypedTimeText(hour: Int, minute: Int, second: Int) -> String {
+    if second != 0 {
+        return String(format: "%02d:%02d:%02d", hour, minute, second)
+    }
+    return String(format: "%02d:%02d", hour, minute)
+}
+
+/// Patchgram: what the time field shows after an edit, or nil to refuse it. Digits only, at most 23:59:59: a colon
+/// follows every second digit as it is typed, and a digit that no valid time continues with is refused. Erasing a
+/// colon erases the digit before it.
+private func patchgramMaskedTypedTime(previous: String, updated: String, isDeletion: Bool) -> String? {
+    guard updated.allSatisfy({ ("0" ... "9").contains($0) || $0 == ":" }) else {
+        return nil
+    }
+    var digits = updated.filter { ("0" ... "9").contains($0) }.map { Int(String($0))! }
+    let previousDigitCount = previous.filter { ("0" ... "9").contains($0) }.count
+    if isDeletion && digits.count == previousDigitCount && !digits.isEmpty {
+        digits.removeLast()
+    }
+    guard digits.count <= 6 else {
+        return nil
+    }
+    for (index, digit) in digits.enumerated() {
+        switch index {
+        case 0:
+            if digit > 2 { return nil }
+        case 1:
+            if digits[0] == 2 && digit > 3 { return nil }
+        case 2, 4:
+            if digit > 5 { return nil }
+        default:
+            break
+        }
+    }
+    var result = ""
+    for (index, digit) in digits.enumerated() {
+        if index == 2 || index == 4 {
+            result.append(":")
+        }
+        result.append(String(digit))
+    }
+    if !isDeletion && (digits.count == 2 || digits.count == 4) {
+        result.append(":")
+    }
+    return result
+}
+
+/// Patchgram: a time typed in the schedule sheet's time field. Accepts "14:30", "14:30:15", "1430", "930", "9",
+/// "9.30" and an am/pm suffix ("9:30 pm", "9p"); on a 12-hour clock a time without one keeps the period shown.
+private func patchgramParseTypedTime(_ text: String, uses12HourClock: Bool, currentHour: Int) -> (hour: Int, minute: Int, second: Int)? {
+    var value = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+    var isPm: Bool?
+    let letters = value.filter { $0.isLetter }
+    if !letters.isEmpty {
+        if letters.hasPrefix("a") {
+            isPm = false
+        } else if letters.hasPrefix("p") {
+            isPm = true
+        } else {
+            return nil
+        }
+        value = String(value.filter { !$0.isLetter })
+    }
+    let parts = value.split(whereSeparator: { ":.,- ".contains($0) }).map(String.init)
+    var numbers: [Int] = []
+    if parts.count == 1 {
+        let digits = parts[0]
+        guard digits.count <= 6, digits.allSatisfy({ ("0" ... "9").contains($0) }) else {
+            return nil
+        }
+        let characters = Array(digits)
+        let hourLength = digits.count % 2 == 1 ? 1 : 2
+        guard let hour = Int(String(characters[0 ..< min(hourLength, characters.count)])) else {
+            return nil
+        }
+        numbers.append(hour)
+        var index = hourLength
+        while index < characters.count {
+            guard let part = Int(String(characters[index ..< index + 2])) else {
+                return nil
+            }
+            numbers.append(part)
+            index += 2
+        }
+    } else if parts.count >= 2 && parts.count <= 3 {
+        for part in parts {
+            guard part.count <= 2, let number = Int(part), number >= 0 else {
+                return nil
+            }
+            numbers.append(number)
+        }
+    } else {
+        return nil
+    }
+    var hour = numbers[0]
+    let minute = numbers.count > 1 ? numbers[1] : 0
+    let second = numbers.count > 2 ? numbers[2] : 0
+    guard minute < 60, second < 60 else {
+        return nil
+    }
+    if let isPm {
+        guard hour >= 1 && hour <= 12 else {
+            return nil
+        }
+        hour = hour % 12 + (isPm ? 12 : 0)
+    } else if uses12HourClock && hour >= 1 && hour <= 12 {
+        hour = hour % 12 + (currentHour >= 12 ? 12 : 0)
+    }
+    guard hour < 24 else {
+        return nil
+    }
+    return (hour, minute, second)
 }

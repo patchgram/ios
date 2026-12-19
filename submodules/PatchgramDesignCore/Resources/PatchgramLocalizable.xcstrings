@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Enter time": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ввести время"
+          }
+        }
+      }
+    },
     "Security & Sessions": {
       "localizations": {
         "ru": {

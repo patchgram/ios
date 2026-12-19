@@ -687,7 +687,10 @@ passed to both sheets there. The share extension keeps `ShareScreen`.
 popups drawn as the 12.0 context menu (blurred `contextMenu.backgroundColor` plate with the shadow image, a 0.42 s
 spring in from the source edge and a 0.2 s scale out, edge-to-edge rows). The Time popup picks hours, minutes and
 seconds in both designs (`UIPickerView`: `UIDatePicker` has no seconds wheel), and `DatePickerNode` keeps the seconds
-when another day is picked.
+when another day is picked. The keyboard button left of Time (both designs) turns the time's bubble into a field
+of 24-hour digits (`patchgramMaskedTypedTime`: a colon after every second digit, a digit no time up to 23:59:59
+continues with is refused). A whole hour on is applied as it is typed, on the day shown when typing began, with the
+picker's next-day rule, and the sheet rises above the keyboard meanwhile.
 
 ## Old Design: what outlives the switch
 
