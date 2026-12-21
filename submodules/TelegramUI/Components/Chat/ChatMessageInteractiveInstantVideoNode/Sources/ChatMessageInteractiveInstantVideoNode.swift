@@ -90,6 +90,8 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
     }
     
     private var videoNode: UniversalVideoNode?
+    /// A two-camera round video's picture-in-picture, kept above the playback ring with the video node's geometry.
+    private var dualRoundVideoOverlayNode: ASDisplayNode?
     private let secretVideoPlaceholderBackground: ASImageNode
     private let secretVideoPlaceholder: TransformImageNode
     
@@ -727,7 +729,7 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                         strongSelf.secretVideoPlaceholderBackground.image = secretVideoPlaceholderBackgroundImage
                     }
                     
-                    if let updatedInstantVideoBackgroundImage = updatedInstantVideoBackgroundImage, let decoration = strongSelf.videoNode?.decoration as? ChatBubbleInstantVideoDecoration, let decorationBackgroundNode = decoration.backgroundNode as? ASImageNode {
+                    if let updatedInstantVideoBackgroundImage = updatedInstantVideoBackgroundImage, let decorationBackgroundNode = strongSelf.videoNode?.decoration.backgroundNode as? ASImageNode {
                         decorationBackgroundNode.image = updatedInstantVideoBackgroundImage
                     }
                     
@@ -820,7 +822,7 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                                 })
                             }
                             let mediaManager = item.context.sharedContext.mediaManager
-                            let videoNode = UniversalVideoNode(context: item.context, postbox: item.context.account.postbox, audioSession: mediaManager.audioSession, manager: mediaManager.universalVideoManager, decoration: ChatBubbleInstantVideoDecoration(inset: 2.0, backgroundImage: instantVideoBackgroundImage, tapped: {
+                            let videoNode = UniversalVideoNode(context: item.context, postbox: item.context.account.postbox, audioSession: mediaManager.audioSession, manager: mediaManager.universalVideoManager, decoration: chatRoundVideoDecoration(file: telegramFile, backgroundImage: instantVideoBackgroundImage, tapped: {
                                 if let strongSelf = self {
                                     if let item = strongSelf.item {
                                         if strongSelf.infoBackgroundNode.alpha.isZero {
@@ -835,6 +837,13 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                                 videoNode.transform = previousVideoNode.transform
                             }
                             strongSelf.videoNode = videoNode
+                            strongSelf.dualRoundVideoOverlayNode?.removeFromSupernode()
+                            strongSelf.dualRoundVideoOverlayNode = nil
+                            if let decoration = videoNode.decoration as? ChatBubbleDualRoundVideoDecoration {
+                                strongSelf.dualRoundVideoOverlayNode = decoration.overlayNode
+                                strongSelf.addSubnode(decoration.overlayNode)
+                                decoration.attachFile(engine: item.context.engine, file: telegramFile)
+                            }
                             strongSelf.insertSubnode(videoNode, belowSubnode: previousVideoNode ?? strongSelf.dateAndStatusNode)
                             videoNode.canAttachContent = strongSelf.shouldAcquireVideoContext
                         
@@ -1049,6 +1058,11 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                         }
                         animation.animator.updatePosition(layer: videoNode.layer, position: displayVideoFrame.center, completion: nil)
                         videoNode.updateLayout(size: arguments.boundingSize, transition: animation.transition)
+                        if let overlayNode = strongSelf.dualRoundVideoOverlayNode {
+                            overlayNode.bounds = CGRect(origin: CGPoint(), size: videoFrame.size)
+                            animation.animator.updateScale(layer: overlayNode.layer, scale: imageScale, completion: nil)
+                            animation.animator.updatePosition(layer: overlayNode.layer, position: displayVideoFrame.center, completion: nil)
+                        }
                         
                         if let previousVideoNode = previousVideoNode {
                             animation.animator.updateScale(layer: previousVideoNode.layer, scale: imageScale, completion: nil)
@@ -1568,6 +1582,9 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                     }
                 }
                 self.addSubnode(playbackStatusNode)
+                if let overlayNode = self.dualRoundVideoOverlayNode {
+                    self.view.bringSubviewToFront(overlayNode.view)
+                }
                 
                 if let audioTranscriptionButton = self.audioTranscriptionButton {
                     audioTranscriptionButton.superview?.bringSubviewToFront(audioTranscriptionButton)
@@ -1575,6 +1592,8 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                 
                 self.playbackStatusNode = playbackStatusNode
             }
+            // A two-camera video draws its progress along its own shape.
+            playbackStatusNode.isHidden = self.dualRoundVideoOverlayNode != nil
             let playbackStatusFrame = videoFrame.insetBy(dx: 1.5, dy: 1.5)
             if playbackStatusNode.bounds.width > 0.0 && playbackStatusNode.bounds.width != playbackStatusFrame.width, let animator {
                 animator.animateScale(layer: playbackStatusNode.layer, from: playbackStatusNode.bounds.width / playbackStatusFrame.width, to: 1.0, completion: nil)
@@ -2473,4 +2492,15 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
         }
         return nil
     }
+}
+
+/// The bubble decoration for a round video: a two-camera one (layer 240 display metadata) gets its own.
+private func chatRoundVideoDecoration(file: TelegramMediaFile, backgroundImage: UIImage?, tapped: @escaping () -> Void) -> UniversalVideoDecoration {
+    if let metadata = file.videoDisplayMetadata, let dimensions = file.dimensions {
+        let timeline = DualRoundVideoTimeline(metadata: metadata, duration: file.duration ?? 0.0)
+        if timeline.isDual {
+            return ChatBubbleDualRoundVideoDecoration(inset: 2.0, backgroundImage: backgroundImage, metadata: metadata, dimensions: dimensions.cgSize, duration: file.duration ?? 0.0, tapped: tapped)
+        }
+    }
+    return ChatBubbleInstantVideoDecoration(inset: 2.0, backgroundImage: backgroundImage, tapped: tapped)
 }

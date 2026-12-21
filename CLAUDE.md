@@ -1159,6 +1159,8 @@ subsystem from elsewhere.
   `third-party/tinylid/`.
 - **Chat companion** (Utyan in private chats, its behavior, renderer and asset exporter; off since 2026-11-19, its
   resources not shipped): `submodules/TelegramUI/Components/Chat/ChatCompanion/CLAUDE.md`.
+- **Two-camera round videos** (layer 240, WIP: shown, not recorded; the atlas frame, tenths-of-a-pixel rectangles,
+  blank squares and PiP geometry measured off the official 13.5.2 beta): [`docs/dual-round-videos.md`](docs/dual-round-videos.md).
 - **Story captions** (word-timed subtitles in stories: asset-time timings, one renderer for preview and export, the
   transcription job, the DEBUG fixture): `submodules/TelegramUI/Components/MediaEditor/CLAUDE.md`.
 - **Smaller ones**: links with a login part (`submodules/UrlWhitelist/`), the code-block highlighter's recursion bound
