@@ -81,6 +81,18 @@ private func chatListSelectionWindowCanGrow(_ location: ChatListNodeLocation) ->
     }
 }
 
+/// Whether a picker's rows, already filtered, hold a chat. Its own rows (the header, "Create a New Group") are not one.
+private func chatListSelectionHasMatch(_ entries: [ChatListNodeEntry]) -> Bool {
+    return entries.contains(where: { entry in
+        switch entry {
+        case .PeerEntry, .ContactEntry, .GroupReferenceEntry, .TopPeer:
+            return true
+        default:
+            return false
+        }
+    })
+}
+
 private func isIncludedCommunityContainer(_ peer: EnginePeer?, filter: ChatListNodePeersFilter) -> Bool {
     if filter.contains(.includeCommunities), case .community = peer {
         return true
@@ -2702,7 +2714,7 @@ public final class ChatListNode: ListViewImpl {
                     case let .peerType(peerTypes, _, excludedPeerIds, includeCommunities):
                         if let peer = peer.peer, !peer.isDeleted && peer.id != context.account.peerId && !excludedPeerIds.contains(peer.id) {
                             if includeCommunities, case .community = peer {
-                                return peerTypes.contains(where: { peerType in
+                                let matches = peerTypes.contains(where: { peerType in
                                     switch peerType {
                                     case .group, .channel:
                                         return true
@@ -2710,6 +2722,10 @@ public final class ChatListNode: ListViewImpl {
                                         return false
                                     }
                                 })
+                                if matches {
+                                    isEmpty = false
+                                }
+                                return matches
                             }
                             var match = false
                             for peerType in peerTypes {
@@ -2852,16 +2868,17 @@ public final class ChatListNode: ListViewImpl {
             }
             if isEmpty {
                 entries = [.HeaderEntry]
-                // A peer picker shows only the chats that match, so "none matches" holds only for the whole list. A
-                // window cut short by a hole, or one that has chats past it which the picker is about to load
-                // (`growSelectionWindowIfNeeded`), is still loading: reported empty, the picker latches its empty
-                // screen and never shows the chats that load after.
-                if !isLoading, chatListNodeModeFiltersSelection(mode) {
-                    if update.hasHole {
-                        isLoading = true
-                    } else if update.list.hasEarlier, chatListSelectionWindowCanGrow(requestedLocation) {
-                        isLoading = true
-                    }
+            }
+            // A peer picker shows only the chats that match, so "none matches" holds only for the whole list. A window
+            // cut short by a hole, or one that has chats past it which the picker is about to load
+            // (`growSelectionWindowIfNeeded`), is still loading: reported empty, the picker drops its search bar and
+            // shows its empty screen. This goes by the rows, not by `isEmpty`: a chat of a requested kind that fails the
+            // request's conditions (a bot, when people are asked for) clears `isEmpty` without being shown.
+            if !isLoading, chatListNodeModeFiltersSelection(mode), !chatListSelectionHasMatch(entries) {
+                if update.hasHole {
+                    isLoading = true
+                } else if update.list.hasEarlier, chatListSelectionWindowCanGrow(requestedLocation) {
+                    isLoading = true
                 }
             }
             let linkedChats = patchgramPlaceLinkedChats(linkedChatsSnapshot, destination: context.account.id, filter: filter, entries: entries, hasLater: update.list.hasLater, editing: state.editing)

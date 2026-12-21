@@ -737,8 +737,10 @@ Type checks against the protocol (`is ChatListController`) work for any conforme
 folder and privacy pickers (`ContactMultiselectionControllerNode.swift:194`) and the profile's Saved Messages pane
 (`PeerInfoChatListPaneNode.swift:166`), in `.peers`/`.peerType` modes with `ContactsPeerItem` rows, additional
 categories and top peers. A picker shows only the chats that match, so it reports itself empty only once it has read
-the whole list: with no match in a window that holds a hole, or that has more chats past it, it stays loading (the
-picker latches its empty screen on the first non-loading empty state and drops its search bar). Its window grows from
+the whole list: with no match in a window that holds a hole, or that has more chats past it, it stays loading (on a
+non-loading empty state the picker drops its search bar and shows its empty screen, until a chat that matches comes).
+"No match" goes by the rows shown (`chatListSelectionHasMatch`), not by the filter's `isEmpty`: a chat of a requested
+kind that fails the request's conditions (a bot, when people are asked for) clears that flag. Its window grows from
 the top instead of navigating (`growSelectionWindowIfNeeded`: 200 chats more, up to 2000) whenever its last rows show or
 nothing matches, so a match far down (a channel the account administers but has not opened for months) still loads.
 `ChatListItem` is also built by search, the shimmers, the community view, the profile's personal

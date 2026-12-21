@@ -393,6 +393,8 @@ final class PeerSelectionControllerNode: ASDisplayNode {
                 strongSelf.isEmpty = true
                 strongSelf.controller?.navigationBar?.setContentNode(nil, animated: false)
                 strongSelf.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, actualNavigationBarHeight: actualNavigationBarHeight, transition: .immediate)
+            } else if case .notEmpty = state, strongSelf.isEmpty {
+                strongSelf.hideEmptyScreen()
             }
         }
 
@@ -1136,6 +1138,22 @@ final class PeerSelectionControllerNode: ASDisplayNode {
         if let (layout, navigationBarHeight, actualNavigationBarHeight) = self.containerLayout {
             self.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, actualNavigationBarHeight: actualNavigationBarHeight, transition: .immediate)
         }
+    }
+
+    /// A chat that matches came after the list was found empty (a new message, a chat created elsewhere): the list and
+    /// the search bar take the empty screen's place.
+    private func hideEmptyScreen() {
+        self.isEmpty = false
+        self.chatListNode?.isHidden = false
+        self.requirementsBackgroundNode?.isHidden = false
+        self.requirementsTextNode?.isHidden = false
+        self.requirementsSeparatorNode?.isHidden = false
+        self.emptyAnimationNode.isHidden = true
+        self.emptyAnimationNode.visibility = false
+        self.emptyTitleNode.isHidden = true
+        self.emptyTextNode.isHidden = true
+        self.emptyButton.view?.isHidden = true
+        self.controller?.restoreSearchBar()
     }
 
     func containerLayoutUpdated(_ layout: ContainerViewLayout, navigationBarHeight: CGFloat, actualNavigationBarHeight: CGFloat, transition: ContainedViewLayoutTransition) {
