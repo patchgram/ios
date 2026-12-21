@@ -58,6 +58,29 @@ public enum ChatListNodeMode {
     case peerType(type: [ReplyMarkupButtonRequestPeerType], hasCreate: Bool, excludedPeerIds: Set<EnginePeer.Id>, includeCommunities: Bool)
 }
 
+/// A picker's modes: the list shows only the chats that match, not the window it reads.
+private func chatListNodeModeFiltersSelection(_ mode: ChatListNodeMode) -> Bool {
+    switch mode {
+    case .chatList:
+        return false
+    case .peers, .peerType:
+        return true
+    }
+}
+
+/// A picker's window starts at 200 chats (`ChatListNode.init`) and grows by this many while its matches run out.
+private let chatListSelectionWindowStep = 200
+/// The most chats a picker reads; past it, what does not match stays "none", as it did at 200.
+private let chatListSelectionWindowLimit = 2000
+
+private func chatListSelectionWindowCanGrow(_ location: ChatListNodeLocation) -> Bool {
+    if case let .initial(count, _) = location {
+        return count < chatListSelectionWindowLimit
+    } else {
+        return false
+    }
+}
+
 private func isIncludedCommunityContainer(_ peer: EnginePeer?, filter: ChatListNodePeersFilter) -> Bool {
     if filter.contains(.includeCommunities), case .community = peer {
         return true
@@ -2238,11 +2261,11 @@ public final class ChatListNode: ListViewImpl {
         
         let chatListViewUpdate = self.chatListLocation.get()
         |> distinctUntilChanged
-        |> mapToSignal { request -> Signal<(ChatListNodeViewUpdate, ChatListFilter?), NoError> in
+        |> mapToSignal { request -> Signal<(ChatListNodeViewUpdate, ChatListNodeLocation), NoError> in
             let listLocation = request.location
             return chatListViewForLocation(chatListLocation: location, location: listLocation, account: context.account, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer, unreadOnly: request.unreadOnly)
             |> map { update in
-                return (update, listLocation.filter)
+                return (update, listLocation)
             }
         }
         
@@ -2523,7 +2546,8 @@ public final class ChatListNode: ListViewImpl {
             linkedChats
         )
         |> mapToQueue { (hideArchivedFolderByDefault, displayArchiveIntro, storageInfo, savedMessagesPeer, updateAndFilter, state, contacts, chatListFilters, accountIsPremiumAndPeer: ChatListNodeAccountPeerState, linkedChatsSnapshot: PatchgramLinkedChatsSnapshot) -> Signal<ChatListNodeListViewTransition, NoError> in
-            let (update, filter) = updateAndFilter
+            let (update, requestedLocation) = updateAndFilter
+            let filter = requestedLocation.filter
             let accountIsPremium = accountIsPremiumAndPeer.isPremium
             
             let previousHideArchivedFolderByDefaultValue = previousHideArchivedFolderByDefault.swap(hideArchivedFolderByDefault)
@@ -2828,6 +2852,17 @@ public final class ChatListNode: ListViewImpl {
             }
             if isEmpty {
                 entries = [.HeaderEntry]
+                // A peer picker shows only the chats that match, so "none matches" holds only for the whole list. A
+                // window cut short by a hole, or one that has chats past it which the picker is about to load
+                // (`growSelectionWindowIfNeeded`), is still loading: reported empty, the picker latches its empty
+                // screen and never shows the chats that load after.
+                if !isLoading, chatListNodeModeFiltersSelection(mode) {
+                    if update.hasHole {
+                        isLoading = true
+                    } else if update.list.hasEarlier, chatListSelectionWindowCanGrow(requestedLocation) {
+                        isLoading = true
+                    }
+                }
             }
             let linkedChats = patchgramPlaceLinkedChats(linkedChatsSnapshot, destination: context.account.id, filter: filter, entries: entries, hasLater: update.list.hasLater, editing: state.editing)
             if !linkedChats.isEmpty {
@@ -2835,7 +2870,7 @@ public final class ChatListNode: ListViewImpl {
                 entries.sort()
             }
             
-            let processedView = ChatListNodeView(originalList: update.list, filteredEntries: entries, isLoading: isLoading, filter: filter)
+            let processedView = ChatListNodeView(originalList: update.list, filteredEntries: entries, isLoading: isLoading, filter: filter, location: requestedLocation)
             let previousView = previousView.swap(processedView)
             let previousState = previousState.swap(state)
             
@@ -3033,7 +3068,14 @@ public final class ChatListNode: ListViewImpl {
             self?.updateListViews()
             if let strongSelf = self, let chatListView = (transactionOpaqueState as? ChatListOpaqueTransactionState)?.chatListView {
                 let originalList = chatListView.originalList
-                if let range = range.loadedRange {
+                if let range = range.loadedRange, chatListNodeModeFiltersSelection(strongSelf.mode) {
+                    // A picker's rows are the matching chats only, so their indices say nothing about the window's
+                    // items: it loads more when its last rows show.
+                    if range.lastIndex >= chatListView.filteredEntries.count - 5 {
+                        strongSelf.growSelectionWindowIfNeeded(chatListView: chatListView)
+                    }
+                    strongSelf.enqueueHistoryPreloadUpdate()
+                } else if let range = range.loadedRange {
                     var location: ChatListNodeLocation?
                     if range.firstIndex < 5, let lastItem = originalList.items.last, originalList.hasLater {
                         location = .navigation(index: lastItem.index, filter: strongSelf.chatListFilter)
@@ -3896,6 +3938,10 @@ public final class ChatListNode: ListViewImpl {
                         strongSelf.currentIsEmptyState = isEmptyState
                         strongSelf.isEmptyUpdated?(isEmptyState, transition.chatListView.filter != nil, isEmptyUpdate)
                     }
+                    if case .empty = isEmptyState, chatListNodeModeFiltersSelection(strongSelf.mode) {
+                        // No rows, so no range change will ask for more.
+                        strongSelf.growSelectionWindowIfNeeded(chatListView: transition.chatListView)
+                    }
                     
                     if !strongSelf.hasUpdatedAppliedChatListFilterValueOnce || transition.chatListView.filter != strongSelf.currentAppliedChatListFilterValue {
                         strongSelf.currentAppliedChatListFilterValue = transition.chatListView.filter
@@ -4077,6 +4123,19 @@ public final class ChatListNode: ListViewImpl {
             let location: ChatListNodeLocation = .scroll(index: .chatList(.absoluteUpperBound), sourceIndex: .chatList(.absoluteLowerBound), scrollPosition: .top(additionalDelta), animated: animated, filter: self.chatListFilter)
             self.setChatListLocation(location)
         }
+    }
+    
+    /// A peer picker reads the list from its top (`.initial`) and shows only the chats that match. When the chats it
+    /// has loaded run out and the list goes on past its window, the window grows from the top, so matches further
+    /// down (a channel the account administers but has not read for months) load without moving the ones above.
+    private func growSelectionWindowIfNeeded(chatListView: ChatListNodeView) {
+        guard chatListView.location == self.currentLocation, chatListView.originalList.hasEarlier, chatListSelectionWindowCanGrow(chatListView.location) else {
+            return
+        }
+        guard case let .initial(count, filter) = chatListView.location else {
+            return
+        }
+        self.setChatListLocation(.initial(count: min(count + chatListSelectionWindowStep, chatListSelectionWindowLimit), filter: filter))
     }
     
     private func setChatListLocation(_ location: ChatListNodeLocation) {

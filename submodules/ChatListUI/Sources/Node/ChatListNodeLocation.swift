@@ -27,12 +27,28 @@ public struct ChatListNodeViewUpdate {
     public let list: EngineChatList
     public let type: ViewUpdateType
     public let scrollPosition: ChatListNodeViewScrollPosition?
+    /// The window still holds a hole: chats past its items are not loaded yet. `list.isLoading` does not say so for a
+    /// window at the top of the list once it has any chat above its highest hole, and `list.hasEarlier` is set only
+    /// for a full window, so a window cut short by a hole otherwise reads as the whole list. A list that filters its
+    /// chats (a peer picker) must not report "nothing matches" from such a window.
+    public let hasHole: Bool
     
-    public init(list: EngineChatList, type: ViewUpdateType, scrollPosition: ChatListNodeViewScrollPosition?) {
+    public init(list: EngineChatList, type: ViewUpdateType, scrollPosition: ChatListNodeViewScrollPosition?, hasHole: Bool = false) {
         self.list = list
         self.type = type
         self.scrollPosition = scrollPosition
+        self.hasHole = hasHole
     }
+}
+
+private func chatListViewHasHole(_ view: ChatListView) -> Bool {
+    return view.entries.contains(where: { entry in
+        if case .HoleEntry = entry {
+            return true
+        } else {
+            return false
+        }
+    })
 }
 
 private func communityPeerId(item: EngineChatList.Item) -> EnginePeer.Id? {
@@ -72,14 +88,14 @@ func chatListNodeViewUpdateHidingUnavailableMessages(account: Account, update: C
                 let type: ViewUpdateType = hasEmittedUpdate ? .Generic : update.type
                 let scrollPosition: ChatListNodeViewScrollPosition? = hasEmittedUpdate ? nil : update.scrollPosition
                 hasEmittedUpdate = true
-                return ChatListNodeViewUpdate(list: result.list, type: type, scrollPosition: scrollPosition)
+                return ChatListNodeViewUpdate(list: result.list, type: type, scrollPosition: scrollPosition, hasHole: update.hasHole)
             }
         }).start(next: subscriber.putNext, completed: subscriber.putCompletion)
     }
 }
 
 private func chatListNodeViewUpdateWithUnavailableMessagesHidden(account: Account, update: ChatListNodeViewUpdate, type: ViewUpdateType, scrollPosition: ChatListNodeViewScrollPosition?, showDeletedMessages: Bool) -> Signal<ChatListNodeViewUpdate, NoError> {
-    let update = ChatListNodeViewUpdate(list: update.list, type: type, scrollPosition: scrollPosition)
+    let update = ChatListNodeViewUpdate(list: update.list, type: type, scrollPosition: scrollPosition, hasHole: update.hasHole)
     let signaledSaveDeletedMessages = showDeletedMessages
     let showDeletedMessages = PatchgramRuntime.saveDeletedMessages
     let hideBlockedMessages = PatchgramRuntime.hideBlockedMessages
@@ -112,7 +128,7 @@ private func chatListNodeViewUpdateWithUnavailableMessagesHidden(account: Accoun
             hasLater: update.list.hasLater,
             isLoading: update.list.isLoading
         )
-        return ChatListNodeViewUpdate(list: list, type: update.type, scrollPosition: update.scrollPosition)
+        return ChatListNodeViewUpdate(list: list, type: update.type, scrollPosition: update.scrollPosition, hasHole: update.hasHole)
     }
 
     var items = update.list.items
@@ -243,7 +259,7 @@ private func chatListNodeViewUpdateWithCommunitySummaries(account: Account, upda
         hasLater: update.list.hasLater,
         isLoading: update.list.isLoading
     )
-    let baseUpdate = ChatListNodeViewUpdate(list: baseList, type: update.type, scrollPosition: update.scrollPosition)
+    let baseUpdate = ChatListNodeViewUpdate(list: baseList, type: update.type, scrollPosition: update.scrollPosition, hasHole: update.hasHole)
 
     let communityIds = baseItems.compactMap { item in
         return communityPeerId(item: item)
@@ -282,7 +298,7 @@ private func chatListNodeViewUpdateWithCommunitySummaries(account: Account, upda
             hasLater: baseList.hasLater,
             isLoading: baseList.isLoading
         )
-        return ChatListNodeViewUpdate(list: list, type: updatedType, scrollPosition: updatedScrollPosition)
+        return ChatListNodeViewUpdate(list: list, type: updatedType, scrollPosition: updatedScrollPosition, hasHole: update.hasHole)
     }
 }
 
@@ -420,7 +436,7 @@ public func chatListViewForLocation(chatListLocation: ChatListControllerLocation
             signal = account.viewTracker.tailChatListView(groupId: groupId._asGroup(), filterPredicate: filterPredicate, count: count, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer)
             return signal
             |> map { view, updateType -> ChatListNodeViewUpdate in
-                return ChatListNodeViewUpdate(list: EngineChatList(view, accountPeerId: accountPeerId), type: updateType, scrollPosition: nil)
+                return ChatListNodeViewUpdate(list: EngineChatList(view, accountPeerId: accountPeerId), type: updateType, scrollPosition: nil, hasHole: chatListViewHasHole(view))
             }
             |> mapToSignal { update -> Signal<ChatListNodeViewUpdate, NoError> in
                 return chatListNodeViewUpdateWithCommunitySummaries(account: account, update: update)
@@ -442,7 +458,7 @@ public func chatListViewForLocation(chatListLocation: ChatListControllerLocation
                 } else {
                     genericType = updateType
                 }
-                return ChatListNodeViewUpdate(list: EngineChatList(view, accountPeerId: accountPeerId), type: genericType, scrollPosition: nil)
+                return ChatListNodeViewUpdate(list: EngineChatList(view, accountPeerId: accountPeerId), type: genericType, scrollPosition: nil, hasHole: chatListViewHasHole(view))
             }
             |> mapToSignal { update -> Signal<ChatListNodeViewUpdate, NoError> in
                 return chatListNodeViewUpdateWithCommunitySummaries(account: account, update: update)
@@ -468,7 +484,7 @@ public func chatListViewForLocation(chatListLocation: ChatListControllerLocation
                 } else {
                     genericType = updateType
                 }
-                return ChatListNodeViewUpdate(list: EngineChatList(view, accountPeerId: accountPeerId), type: genericType, scrollPosition: scrollPosition)
+                return ChatListNodeViewUpdate(list: EngineChatList(view, accountPeerId: accountPeerId), type: genericType, scrollPosition: scrollPosition, hasHole: chatListViewHasHole(view))
             }
             |> mapToSignal { update -> Signal<ChatListNodeViewUpdate, NoError> in
                 return chatListNodeViewUpdateWithCommunitySummaries(account: account, update: update)

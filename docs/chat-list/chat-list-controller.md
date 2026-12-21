@@ -156,7 +156,9 @@ is a `preconditionFailure` (`CLN:3556-3558`).
   state. The whole index is one window (no paging). Mute falls back to the peer's default; read counters fall back to the
   channel's. Every update is `.Generic` (never `.Initial`; `Loc:302`).
 - **Saved Messages sub-chats**: the saved-messages index plus the parent's interface state (drafts). No paging.
-- Holes reach the UI only as `EngineChatList.isLoading` (a top window shows chats above its highest hole).
+- Holes reach the UI as `EngineChatList.isLoading` (a top window shows chats above its highest hole, and is loading only
+  when it has none) and as `ChatListNodeViewUpdate.hasHole` (the window holds a hole anywhere). `hasEarlier` is set only
+  for a full window, so a window cut short by a hole reads as the whole list without `hasHole`.
 
 ### 3.3 Paging
 
@@ -734,7 +736,12 @@ Type checks against the protocol (`is ChatListController`) work for any conforme
 `ChatListNode` also runs the share/forward picker (`PeerSelectionControllerNode.swift:250`, with the same pager), the
 folder and privacy pickers (`ContactMultiselectionControllerNode.swift:194`) and the profile's Saved Messages pane
 (`PeerInfoChatListPaneNode.swift:166`), in `.peers`/`.peerType` modes with `ContactsPeerItem` rows, additional
-categories and top peers. `ChatListItem` is also built by search, the shimmers, the community view, the profile's personal
+categories and top peers. A picker shows only the chats that match, so it reports itself empty only once it has read
+the whole list: with no match in a window that holds a hole, or that has more chats past it, it stays loading (the
+picker latches its empty screen on the first non-loading empty state and drops its search bar). Its window grows from
+the top instead of navigating (`growSelectionWindowIfNeeded`: 200 chats more, up to 2000) whenever its last rows show or
+nothing matches, so a match far down (a channel the account administers but has not opened for months) still loads.
+`ChatListItem` is also built by search, the shimmers, the community view, the profile's personal
 channel (Profile v1 and v2), quick replies, business messages, in-chat search results and the theme and text-size
 previews. `ChatListShimmerNode` is used by the profile pane.
 

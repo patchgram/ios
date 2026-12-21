@@ -11,6 +11,8 @@ struct ChatListNodeView {
     let filteredEntries: [ChatListNodeEntry]
     let isLoading: Bool
     let filter: ChatListFilter?
+    /// The request this view answers; a peer picker grows its window from it (`growSelectionWindowIfNeeded`).
+    let location: ChatListNodeLocation
 }
 
 enum ChatListNodeViewTransitionReason {
