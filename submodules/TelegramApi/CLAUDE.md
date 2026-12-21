@@ -103,10 +103,13 @@ Compiler-invisible rules:
 
 ## Parking an API: the news feed, the agent, the bot profile widget, page block groups
 
-Four APIs each sit behind a condition so that it can be parked when a server layer drops it. **The news feed and the
-bot profile widget are on; the agent and page block groups are parked** (layer 236, the server's later schema of
-2026-11-30, which also dropped the unused SIM-binding API): TelegramCore wraps only the lines that name one of their Api
-symbols, and its `BUILD` and `Package.swift` define the conditions that are on for TelegramCore and its tests.
+Four APIs each sit behind a condition so that it can be parked when a server layer drops it. **The news feed, the bot
+profile widget and page block groups are on; the agent is parked.** Layer 240 (2026-12-21, read off the official
+13.5.2 beta's schema table, which brought back the agent, page block groups and the SIM-binding API) has the agent's
+entries in the schema again, but its TelegramCore code stays behind its condition until someone needs it; the
+SIM-binding API is in the schema with no code. TelegramCore wraps only the lines that name one of their Api symbols,
+and its `BUILD` and `Package.swift` define the conditions that are on for TelegramCore and its tests. `help.test` is
+left out of the schema: its generated `test()` collides with another generated declaration.
 
 - **The news feed**, `TELEGRAM_NEWS_FEED_API`: `feed.*` (its ads, `feed.getSponsoredMessages`, included),
   `feedPosition`, `updateReadFeed`, `channels.editChannelNews`, `channels.joinChannel`'s `for_news`, `inputFeedEvent`,
@@ -119,7 +122,7 @@ symbols, and its `BUILD` and `Package.swift` define the conditions that are on f
   `bots.*ProfileWidget*` calls (`TelegramEngine/Peers/BotProfileWidget.swift`).
 - **Page block groups**, `TELEGRAM_PAGE_BLOCK_GROUP_API`: `pageBlockGroup` (`ApiUtils/InstantPage.swift`, and the
   streaming draft's groups in `SyncCore_RichTextMessageAttribute.swift`). Parse-only: nothing sends one. Parked
-  2026-11-30.
+  2026-11-30, back with layer 240 on 2026-12-21.
 
 None of this shows up as a build error:
 

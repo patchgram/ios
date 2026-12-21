@@ -21,6 +21,7 @@ swift_library(
         "-no-warnings-as-errors",
         "-DTELEGRAM_NEWS_FEED_API",
         "-DTELEGRAM_BOT_PROFILE_WIDGET_API",
+        "-DTELEGRAM_PAGE_BLOCK_GROUP_API",
     ],
     deps = [
         "//submodules/PatchgramBadgeHash:PatchgramBadgeHash",
@@ -58,6 +59,7 @@ swift_library(
     copts = [
         "-DTELEGRAM_NEWS_FEED_API",
         "-DTELEGRAM_BOT_PROFILE_WIDGET_API",
+        "-DTELEGRAM_PAGE_BLOCK_GROUP_API",
     ],
     deps = [
         ":TelegramCore",

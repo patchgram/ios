@@ -47,7 +47,7 @@ private func fetchAddedFeedPage(services: AddedFeedServices, filterId: Int32, of
     if offsetToMaxRead {
         flags |= 1 << 3
     }
-    return services.network.request(Api.functions.feed.getFeed(flags: flags, filterId: filterId, offsetPosition: offsetPosition?.apiPosition, addOffset: addOffset, limit: limit, maxPosition: nil, minPosition: nil, hash: 0))
+    return services.network.request(Api.functions.feed.getFeed(flags: flags, filterId: filterId, settings: nil, offsetPosition: offsetPosition?.apiPosition, addOffset: addOffset, limit: limit, maxPosition: nil, minPosition: nil, hash: 0))
     |> map(Optional.init)
     |> `catch` { error -> Signal<Api.feed.FeedMessages?, NoError> in
         Logger.shared.log("AddedFeed", "getFeed(limit: \(limit)): \(error.errorDescription ?? "error")")

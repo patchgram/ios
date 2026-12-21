@@ -14,6 +14,7 @@ private let typeHintFileIsLarge: Int32 = 7
 private let typeHintIsValidated: Int32 = 8
 private let typeNoPremium: Int32 = 9
 private let typeCustomEmoji: Int32 = 10
+private let typeVideoDisplayMetadata: Int32 = 11
 
 public enum StickerPackReference: PostboxCoding, Hashable, Equatable, Codable {
     case id(id: Int64, accessHash: Int64)
@@ -360,6 +361,9 @@ public enum TelegramMediaFileAttribute: PostboxCoding, Equatable {
     case hintIsValidated
     case NoPremium
     case CustomEmoji(isPremium: Bool, isSingleColor: Bool, alt: String, packReference: StickerPackReference?)
+    /// Layer 240's `documentAttributeVideo.display_metadata`, kept as an attribute of its own so the `Video` case
+    /// (matched in some 130 places) keeps its shape.
+    case VideoDisplayMetadata(TelegramMediaVideoDisplayMetadata)
     
     public init(decoder: PostboxDecoder) {
         let type: Int32 = decoder.decodeInt32ForKey("t", orElse: 0)
@@ -403,6 +407,9 @@ public enum TelegramMediaFileAttribute: PostboxCoding, Equatable {
                 self = .NoPremium
             case typeCustomEmoji:
                 self = .CustomEmoji(isPremium: decoder.decodeBoolForKey("ip", orElse: true), isSingleColor: decoder.decodeBoolForKey("sc", orElse: false), alt: decoder.decodeStringForKey("dt", orElse: ""), packReference: decoder.decodeObjectForKey("pr", decoder: { StickerPackReference(decoder: $0) }) as? StickerPackReference)
+            case typeVideoDisplayMetadata:
+                let data = decoder.decodeBytesForKeyNoCopy("md")?.makeData()
+                self = .VideoDisplayMetadata(data.flatMap(TelegramMediaVideoDisplayMetadata.init(serializedData:)) ?? TelegramMediaVideoDisplayMetadata(events: []))
             default:
                 preconditionFailure()
         }
@@ -484,6 +491,9 @@ public enum TelegramMediaFileAttribute: PostboxCoding, Equatable {
                 } else {
                     encoder.encodeNil(forKey: "pr")
                 }
+            case let .VideoDisplayMetadata(metadata):
+                encoder.encodeInt32(typeVideoDisplayMetadata, forKey: "t")
+                encoder.encodeBytes(MemoryBuffer(data: metadata.serializedData() ?? Data()), forKey: "md")
         }
     }
     
@@ -537,6 +547,11 @@ public enum TelegramMediaFileAttribute: PostboxCoding, Equatable {
                 throw FlatBuffersError.missingRequiredField()
             }
             self = .CustomEmoji(isPremium: value.isPremium, isSingleColor: value.isSingleColor, alt: value.alt, packReference: try value.packReference.flatMap({ try StickerPackReference(flatBuffersObject: $0) }))
+        case .telegrammediafileattributeVideodisplaymetadata:
+            guard let value = flatBuffersObject.value(type: TelegramCore_TelegramMediaFileAttribute_VideoDisplayMetadata.self) else {
+                throw FlatBuffersError.missingRequiredField()
+            }
+            self = .VideoDisplayMetadata(TelegramMediaVideoDisplayMetadata(serializedData: Data(value.data)) ?? TelegramMediaVideoDisplayMetadata(events: []))
         }
     }
 
@@ -647,6 +662,12 @@ public enum TelegramMediaFileAttribute: PostboxCoding, Equatable {
                 TelegramCore_TelegramMediaFileAttribute_CustomEmoji.add(packReference: packReferenceOffset, &builder)
             }
             offset = TelegramCore_TelegramMediaFileAttribute_CustomEmoji.endTelegramMediaFileAttribute_CustomEmoji(&builder, start: start)
+        case let .VideoDisplayMetadata(metadata):
+            valueType = .telegrammediafileattributeVideodisplaymetadata
+            let dataOffset = builder.createVector(bytes: metadata.serializedData() ?? Data())
+            let start = TelegramCore_TelegramMediaFileAttribute_VideoDisplayMetadata.startTelegramMediaFileAttribute_VideoDisplayMetadata(&builder)
+            TelegramCore_TelegramMediaFileAttribute_VideoDisplayMetadata.addVectorOf(data: dataOffset, &builder)
+            offset = TelegramCore_TelegramMediaFileAttribute_VideoDisplayMetadata.endTelegramMediaFileAttribute_VideoDisplayMetadata(&builder, start: start)
         }
 
         return TelegramCore_TelegramMediaFileAttribute.createTelegramMediaFileAttribute(&builder, valueType: valueType, valueOffset: offset)

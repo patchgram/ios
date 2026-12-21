@@ -580,6 +580,8 @@ private func decryptedAttributes46(_ attributes: [TelegramMediaFileAttribute], t
                 break
             case .NoPremium:
                 break
+            case .VideoDisplayMetadata:
+                break
             case .CustomEmoji:
                 break
         }
@@ -642,6 +644,8 @@ private func decryptedAttributes73(_ attributes: [TelegramMediaFileAttribute], t
             case .hintIsValidated:
                 break
             case .NoPremium:
+                break
+            case .VideoDisplayMetadata:
                 break
             case .CustomEmoji:
                 break
@@ -706,6 +710,8 @@ private func decryptedAttributes101(_ attributes: [TelegramMediaFileAttribute], 
                 break
             case .NoPremium:
                 break
+            case .VideoDisplayMetadata:
+                break
             case .CustomEmoji:
                 break
         }
@@ -768,6 +774,8 @@ private func decryptedAttributes144(_ attributes: [TelegramMediaFileAttribute], 
             case .hintIsValidated:
                 break
             case .NoPremium:
+                break
+            case .VideoDisplayMetadata:
                 break
             case .CustomEmoji:
                 break

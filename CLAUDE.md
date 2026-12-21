@@ -1075,8 +1075,8 @@ subsystem from elsewhere.
   `Sources/RichTextEngineEditor/` (the "Input V3" editor) and `Sources/RichTextEditorUIKit/InputBackend/`.
 - **TelegramApi** (generated from `swift_scheme.tl`): `submodules/TelegramApi/CLAUDE.md`. Only TelegramCore may
   `import TelegramApi`; elsewhere it would still compile. The news feed, agent, bot profile widget and page block group
-  APIs sit behind `#if` conditions there ("Parking an API"): at layer 236 the news feed and the bot profile widget are on,
-  the agent and page block groups parked (the server's schema of 2026-11-30, later); News, an agent bot's provider rows
+  APIs sit behind `#if` conditions there ("Parking an API"): at layer 240 the news feed, the bot profile widget and page
+  block groups are on, the agent parked (its schema is back, its code is not); News, an agent bot's provider rows
   and model chip, and a bot's widget page follow them.
 - **Chat history list, send animation, a non-contact's unaccepted chat**: `submodules/TelegramUI/Sources/CLAUDE.md`;
   the CoreList backend: `submodules/TelegramUI/Components/CoreList/CLAUDE.md`,

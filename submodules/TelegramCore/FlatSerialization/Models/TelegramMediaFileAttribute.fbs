@@ -64,6 +64,10 @@ table TelegramMediaFileAttribute_CustomEmoji {
     packReference:StickerPackReference (id: 3);
 }
 
+table TelegramMediaFileAttribute_VideoDisplayMetadata {
+    data:[ubyte] (id: 0);
+}
+
 union TelegramMediaFileAttribute_Value {
     TelegramMediaFileAttribute_FileName,
     TelegramMediaFileAttribute_Sticker,
@@ -75,7 +79,8 @@ union TelegramMediaFileAttribute_Value {
     TelegramMediaFileAttribute_HintFileIsLarge,
     TelegramMediaFileAttribute_HintIsValidated,
     TelegramMediaFileAttribute_NoPremium,
-    TelegramMediaFileAttribute_CustomEmoji
+    TelegramMediaFileAttribute_CustomEmoji,
+    TelegramMediaFileAttribute_VideoDisplayMetadata
 }
 
 table TelegramMediaFileAttribute {
