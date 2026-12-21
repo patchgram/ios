@@ -254,7 +254,10 @@ func infoItems(
         let ItemBotAddToChatInfo = 9003
         let ItemBotInviteUsers = 9005
         let ItemVerification = 9004
-        let ItemPatchgramVerification = 9005
+        // Its own id: a section keys its item nodes by id, and upstream's `ItemBotInviteUsers` took 9005. Sharing
+        // it, the footer reused the Invite to Bot row's node, moved it a row down under the tabs and left an empty
+        // row in its place on Patchgram-verified bots.
+        let ItemPatchgramVerification = 9006
 
         var patchgramVerificationItem: PeerInfoScreenItem?
         let ItemAgentInfo = 9100
