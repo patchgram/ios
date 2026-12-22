@@ -13,6 +13,7 @@ open class GifVideoLayer: AVSampleBufferDisplayLayer, BatchVideoRenderingContext
     private let batchVideoContext: BatchVideoRenderingContext
     private let userLocation: MediaResourceUserLocation
     private let file: FileMediaReference?
+    private let displayPixelSize: CGSize?
     
     private var batchVideoTargetHandle: BatchVideoRenderingContext.TargetHandle?
     public var batchVideoRenderingTargetState: BatchVideoRenderingContext.TargetState?
@@ -32,11 +33,13 @@ open class GifVideoLayer: AVSampleBufferDisplayLayer, BatchVideoRenderingContext
         }
     }
     
-    public init(context: AccountContext, batchVideoContext: BatchVideoRenderingContext, userLocation: MediaResourceUserLocation, file: FileMediaReference?, synchronousLoad: Bool) {
+    /// `displayPixelSize`: see `BatchVideoRenderingContext.add`.
+    public init(context: AccountContext, batchVideoContext: BatchVideoRenderingContext, userLocation: MediaResourceUserLocation, file: FileMediaReference?, displayPixelSize: CGSize? = nil, synchronousLoad: Bool) {
         self.context = context
         self.batchVideoContext = batchVideoContext
         self.userLocation = userLocation
         self.file = file
+        self.displayPixelSize = displayPixelSize
         
         super.init()
         
@@ -79,6 +82,7 @@ open class GifVideoLayer: AVSampleBufferDisplayLayer, BatchVideoRenderingContext
         self.batchVideoContext = layer.batchVideoContext
         self.userLocation = layer.userLocation
         self.file = layer.file
+        self.displayPixelSize = layer.displayPixelSize
         
         super.init(layer: layer)
     }
@@ -101,7 +105,7 @@ open class GifVideoLayer: AVSampleBufferDisplayLayer, BatchVideoRenderingContext
         
         if shouldBeRendering, let file = self.file {
             if self.batchVideoTargetHandle == nil {
-                self.batchVideoTargetHandle = self.batchVideoContext.add(target: self, file: file, userLocation: self.userLocation)
+                self.batchVideoTargetHandle = self.batchVideoContext.add(target: self, file: file, userLocation: self.userLocation, displayPixelSize: self.displayPixelSize)
             }
         } else {
             self.batchVideoTargetHandle = nil

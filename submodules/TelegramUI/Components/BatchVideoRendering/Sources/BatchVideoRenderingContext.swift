@@ -99,6 +99,12 @@ public final class BatchVideoRenderingContext {
     
     private final class ReadingContext {
         let dataPath: String
+        /// The size the frames are shown at, if the target gave one: they are then decoded to it by the system.
+        private var displayPixelSize: CGSize?
+        private var scaledReader: BatchVideoScaledReader?
+        private var scaledReaderDidProduceFrame: Bool = false
+        private var hasReadScaledFrame: Bool = false
+        private var emptyScaledReaderCount: Int = 0
         
         var isFailed: Bool = false
         var reader: FFMpegFileReader?
@@ -117,8 +123,9 @@ public final class BatchVideoRenderingContext {
         // `isRendering` stuck true, which freezes every other target sharing the queue.
         var readerDidProduceFrame: Bool = false
         
-        init(dataPath: String) {
+        init(dataPath: String, displayPixelSize: CGSize?) {
             self.dataPath = dataPath
+            self.displayPixelSize = displayPixelSize
         }
 
         deinit {
@@ -140,6 +147,34 @@ public final class BatchVideoRenderingContext {
                 }
             }
             #endif
+            while let displayPixelSize = self.displayPixelSize {
+                if self.scaledReader == nil {
+                    self.scaledReader = BatchVideoScaledReader(path: self.dataPath, displayPixelSize: displayPixelSize)
+                    self.scaledReaderDidProduceFrame = false
+                }
+                if let scaledReader = self.scaledReader, case let .frame(sampleBuffer, duration) = scaledReader.readFrame() {
+                    self.scaledReaderDidProduceFrame = true
+                    self.hasReadScaledFrame = true
+                    self.emptyScaledReaderCount = 0
+                    #if DEBUG
+                    if batchVideoDiagnosticsEnabled {
+                        self.diagnosticFrames += 1
+                    }
+                    #endif
+                    return createSampleBuffer(fromSampleBuffer: sampleBuffer, withTimeOffset: .zero, duration: duration, displayImmediately: true)
+                }
+                // The end of the clip, or a reader the system interrupted: from the start again.
+                self.scaledReader = nil
+                if !self.scaledReaderDidProduceFrame {
+                    self.emptyScaledReaderCount += 1
+                    if self.hasReadScaledFrame && self.emptyScaledReaderCount < 10 {
+                        // The file is readable, only not now (the app is going to the background): on a later turn.
+                        return nil
+                    }
+                    // FFmpeg takes the file over.
+                    self.displayPixelSize = nil
+                }
+            }
             outer: while true {
                 if self.isFailed {
                     break outer
@@ -214,6 +249,7 @@ public final class BatchVideoRenderingContext {
         weak var target: Target?
         let file: FileMediaReference
         let userLocation: MediaResourceUserLocation
+        let displayPixelSize: CGSize?
         
         var readingContext: QueueLocalObject<ReadingContext>?
         var fetchDisposable: Disposable?
@@ -223,11 +259,13 @@ public final class BatchVideoRenderingContext {
         init(
             target: Target,
             file: FileMediaReference,
-            userLocation: MediaResourceUserLocation
+            userLocation: MediaResourceUserLocation,
+            displayPixelSize: CGSize?
         ) {
             self.target = target
             self.file = file
             self.userLocation = userLocation
+            self.displayPixelSize = displayPixelSize
         }
         
         deinit {
@@ -253,14 +291,17 @@ public final class BatchVideoRenderingContext {
         self.context = context
     }
     
-    public func add(target: Target, file: FileMediaReference, userLocation: MediaResourceUserLocation) -> TargetHandle {
+    /// `displayPixelSize`: the size the target shows the frames at. With it they are decoded by the system straight to
+    /// that size, which a grid of clips needs (`BatchVideoScaledReader`); without it, by FFmpeg at the file's size.
+    public func add(target: Target, file: FileMediaReference, userLocation: MediaResourceUserLocation, displayPixelSize: CGSize? = nil) -> TargetHandle {
         let id = self.nextId
         self.nextId += 1
         
         self.targetContexts[id] = TargetContext(
             target: target,
             file: file,
-            userLocation: userLocation
+            userLocation: userLocation,
+            displayPixelSize: displayPixelSize
         )
         self.update()
         
@@ -300,8 +341,9 @@ public final class BatchVideoRenderingContext {
                     })
                 }
                 if targetContext.readingContext == nil, let dataPath = targetContext.dataPath {
+                    let displayPixelSize = targetContext.displayPixelSize
                     targetContext.readingContext = QueueLocalObject(queue: BatchVideoRenderingContext.sharedQueue, generate: {
-                        return ReadingContext(dataPath: dataPath)
+                        return ReadingContext(dataPath: dataPath, displayPixelSize: displayPixelSize)
                     })
                 }
             } else {

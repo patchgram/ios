@@ -246,7 +246,7 @@ private final class VisualMediaItemNode: ASDisplayNode {
         
         if let file = media as? TelegramMediaFile, file.isAnimated, self.context.sharedContext.energyUsageSettings.autoplayGif {
             if self.gifVideoLayer == nil {
-                let gifVideoLayer = GifVideoLayer(context: self.context, batchVideoContext: self.videoContext, userLocation: .peer(item.message.id.peerId), file: FileMediaReference.message(message: MessageReference(item.message), media: file), synchronousLoad: false)
+                let gifVideoLayer = GifVideoLayer(context: self.context, batchVideoContext: self.videoContext, userLocation: .peer(item.message.id.peerId), file: FileMediaReference.message(message: MessageReference(item.message), media: file), displayPixelSize: CGSize(width: size.width * UIScreenScale, height: size.height * UIScreenScale), synchronousLoad: false)
                 self.gifVideoLayer = gifVideoLayer
                 self.imageNode.layer.addSublayer(gifVideoLayer)
             }
@@ -700,6 +700,7 @@ public final class PeerInfoGifPaneNode: ASDisplayNode, PeerInfoPaneNode, ASScrol
     private var mediaItems: [VisualMediaItem] = []
     private var itemsLayout: ItemsLayout?
     private var visibleMediaItems: [UInt32: VisualMediaItemNode] = [:]
+    private var isPaneVisible: Bool = true
     
     private var numberOfItemsToRequest: Int = 50
     private var currentView: EngineRawMessageHistoryView?
@@ -1029,6 +1030,18 @@ public final class PeerInfoGifPaneNode: ASDisplayNode, PeerInfoPaneNode, ASScrol
         self.updateHeaderFlashing(animated: true)
     }
     
+    /// The profile's pager keeps the neighbours of the current tab attached off screen, where GIFs must not play.
+    public func updateIsVisible(_ visible: Bool) {
+        if self.isPaneVisible == visible {
+            return
+        }
+        self.isPaneVisible = visible
+        let activeRect = self.scrollNode.view.bounds
+        for (_, itemNode) in self.visibleMediaItems {
+            itemNode.updateIsVisible(visible && itemNode.frame.intersects(activeRect))
+        }
+    }
+    
     private func updateVisibleItems(size: CGSize, sideInset: CGFloat, bottomInset: CGFloat, visibleHeight: CGFloat, theme: PresentationTheme, strings: PresentationStrings, synchronousLoad: Bool) {
         guard let itemsLayout = self.itemsLayout else {
             return
@@ -1067,7 +1080,7 @@ public final class PeerInfoGifPaneNode: ASDisplayNode, PeerInfoPaneNode, ASScrol
                     itemSynchronousLoad = synchronousLoad
                 }
                 itemNode.update(size: itemFrame.size, item: self.mediaItems[i], theme: theme, synchronousLoad: itemSynchronousLoad)
-                itemNode.updateIsVisible(itemFrame.intersects(activeRect))
+                itemNode.updateIsVisible(self.isPaneVisible && itemFrame.intersects(activeRect))
             }
         }
         var removeKeys: [UInt32] = []

@@ -1435,6 +1435,8 @@ public final class PeerInfoPaneContainerNode: ASDisplayNode, ASGestureRecognizer
                 if let giftsPane = pane.node as? PeerInfoGiftsPaneNode {
                     // Adjacent panes remain attached for paging, even when fully offscreen.
                     giftsPane.updateIsVisible(!adjustedFrame.intersection(nodePaneFrame).isEmpty)
+                } else if let gifPane = pane.node as? PeerInfoGifPaneNode {
+                    gifPane.updateIsVisible(!adjustedFrame.intersection(nodePaneFrame).isEmpty)
                 }
                 var paneWasAdded = false
                 if pane.node.supernode == nil {
