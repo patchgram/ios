@@ -4,7 +4,7 @@ import argparse
 
 from BuildEnvironment import run_executable_with_output
 
-def import_certificates(certificatesPath):
+def import_certificates(certificatesPath, password=''):
     if not os.path.exists(certificatesPath):
         print('{} does not exist'.format(certificatesPath))
         sys.exit(1)
@@ -51,7 +51,7 @@ def import_certificates(certificatesPath):
                 '-k',
                 keychain_name,
                 '-P',
-                '',
+                password,
                 '-T',
                 '/usr/bin/codesign',
                 '-T',
@@ -89,6 +89,12 @@ if __name__ == '__main__':
         required=True,
         help='Path to certificates.'
     )
+    parser.add_argument(
+        '--password',
+        required=False,
+        default='',
+        help='Password of the .p12 files (default: empty).'
+    )
 
     if len(sys.argv) < 2:
         parser.print_help()
@@ -96,4 +102,4 @@ if __name__ == '__main__':
 
     args = parser.parse_args()
 
-    import_certificates(args.path)
+    import_certificates(args.path, password=args.password)

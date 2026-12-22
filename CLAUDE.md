@@ -60,6 +60,15 @@ Host tests (`cc_test`, `swift_test`) bypass Make.py: `./build-input/bazel-9.2.0-
 [`docs/app-unit-tests.md`](docs/app-unit-tests.md). A new target is added to that list. `PresentationStrings` cannot be
 built in a test process, so keep a decision under test strings-free.
 
+### Trial build of the open repository on GitHub
+
+`.github/workflows/build.yml` (run by hand, in `patchgram/ios` only) builds the open-source tree without secrets and
+keeps the `.ipa` as an artifact of the run for 3 days; it never makes a release. `build-system/open-source/` holds what
+it needs: `submodules.json` pins the third-party repositories that `fetch-submodules.py` downloads (the open repository
+uses SHA-256 objects and cannot have git submodules), and `prepare-unsigned-build.py` writes a placeholder configuration
+and a throwaway signature. **Moving a submodule here moves its commit in `submodules.json` in the same change**;
+wallet-engine's sources are committed to the open repository instead.
+
 ### Verification runs: minutes, and no release build for compiler crashes
 
 A change is verified with the debug build and the tests, not with a local `release_sim_arm64`, `-Osize`/WMO or

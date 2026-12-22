@@ -1,109 +1,81 @@
-name: CI
+name: Trial build
+
+# Builds the open-source tree on a GitHub runner to show that it builds. It uses no secrets: the backend and the
+# Telegram api_id are placeholders and the signature is a throwaway one, so the .ipa is only a short-lived artifact of
+# the run and is never published as a release.
 
 on:
-  push:
-    branches: [ master ]
-
   workflow_dispatch:
+    inputs:
+      configuration:
+        description: Build configuration
+        type: choice
+        options: [release_arm64, debug_arm64]
+        default: release_arm64
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-build
+  cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: macos-13
+    if: github.repository == 'patchgram/ios'
+    runs-on: xcode-27
+    timeout-minutes: 355
 
     steps:
-      - uses: actions/checkout@v2
-        with:
-          submodules: 'recursive'
-          fetch-depth: '0'
-
-      - name: Set active Xcode path
+      # Plain git instead of actions/checkout: this repository uses SHA-256 objects.
+      - name: Check out the source
         run: |
-          XCODE_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["xcode"]);')
-          sudo xcode-select -s /Applications/Xcode_$XCODE_VERSION.app/Contents/Developer
+          git init --quiet --object-format=sha256 .
+          git fetch --quiet --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
-      - name: Create canonical source directory
+      - name: Free disk space
         run: |
-          set -x
-          sudo mkdir -p /Users/Shared
-          cp -R $GITHUB_WORKSPACE /Users/Shared/
-          mv /Users/Shared/$(basename $GITHUB_WORKSPACE) /Users/Shared/telegram-ios
-
-      - name: Build the App
-        run: |
-          set -x
-
-          # source code paths are included in the final binary, so we need to make them stable across builds
-          SOURCE_DIR=/Users/Shared/telegram-ios
-
-          # use canonical bazel root
-          BAZEL_USER_ROOT="/private/var/tmp/_bazel_containerhost"
-
-          cd $SOURCE_DIR
-
-          BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
-
-          export APP_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["app"]);')
-          export COMMIT_COUNT=$(git rev-list --count HEAD)
-          export COMMIT_COUNT="$(($COMMIT_COUNT+$BUILD_NUMBER_OFFSET))"
-          export BUILD_NUMBER="$COMMIT_COUNT"
-          echo "BUILD_NUMBER=$(echo $BUILD_NUMBER)" >> $GITHUB_ENV
-          echo "APP_VERSION=$(echo $APP_VERSION)" >> $GITHUB_ENV
-
-          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
-          python3 -u build-system/Make/Make.py \
-            --bazelUserRoot="$BAZEL_USER_ROOT" \
-            build \
-            --configurationPath="build-system/appstore-configuration.json" \
-            --codesigningInformationPath=build-system/fake-codesigning \
-            --configuration=release_arm64 \
-            --buildNumber="$BUILD_NUMBER"
-
-          # collect ipa
-          OUTPUT_PATH="build/artifacts"
-          rm -rf "$OUTPUT_PATH"
-          mkdir -p "$OUTPUT_PATH"
-          for f in bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/Telegram.ipa; do
-            cp "$f" $OUTPUT_PATH/
+          df -h /System/Volumes/Data
+          selected="$(cd "$(xcode-select -p)/../.." && pwd -P)"
+          for app in /Applications/Xcode*.app; do
+            if [ ! -L "$app" ] && [ "$app" != "$selected" ]; then sudo rm -rf "$app"; fi
           done
+          sudo rm -rf "$HOME/Library/Android" /usr/local/share/dotnet
+          xcodebuild -version
+          df -h /System/Volumes/Data
 
-          # collect dsym
-          mkdir -p build/DSYMs
-          for f in bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/*.dSYM; do
-            cp -R "$f" build/DSYMs/
-          done
-          zip -r "./$OUTPUT_PATH/Telegram.DSYMs.zip" build/DSYMs 1>/dev/null
+      - name: Fetch the pinned third-party repositories
+        run: python3 build-system/open-source/fetch-submodules.py
 
-      - name: Create Release
-        id: create_release
-        uses: actions/create-release@v1
+      - name: Prepare the placeholder configuration and signing
+        run: |
+          python3 build-system/open-source/prepare-unsigned-build.py "$RUNNER_TEMP/unsigned"
+          python3 build-system/Make/ImportCertificates.py --path "$RUNNER_TEMP/unsigned/codesigning/certs" --password unsigned
+          security find-identity -p codesigning | grep "Patchgram unsigned build"
+
+      - name: Build
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: build-${{ env.BUILD_NUMBER }}
-          release_name: Telegram ${{ env.APP_VERSION }} (${{ env.BUILD_NUMBER }})
-          body: |
-            An unsigned build of Telegram for iOS ${{ env.APP_VERSION }} (${{ env.BUILD_NUMBER }})
-          draft: false
-          prerelease: false
+          CONFIGURATION: ${{ inputs.configuration }}
+        run: |
+          python3 -u build-system/Make/Make.py --overrideXcodeVersion build \
+            --configurationPath "$RUNNER_TEMP/unsigned/configuration.json" \
+            --codesigningInformationPath "$RUNNER_TEMP/unsigned/codesigning" \
+            --buildNumber="$GITHUB_RUN_NUMBER" --configuration="$CONFIGURATION" \
+            --enableParallelSwiftmoduleGeneration --disableExtensions --target Telegram/Patchgram
+          # Make.py can exit with 0 without having built anything.
+          test -f bazel-bin/Telegram/Patchgram.ipa
+          shasum -a 256 bazel-bin/Telegram/Patchgram.ipa
 
-      - name: Upload Release IPA
-        id: upload-release-ipa 
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
-          asset_name: Telegram.ipa
-          asset_content_type: application/zip
+      - name: Report disk space
+        if: always()
+        run: df -h /System/Volumes/Data
 
-      - name: Upload Release DSYM
-        id: upload-release-dsym 
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Keep the .ipa for a few days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: /Users/Shared/telegram-ios/build/artifacts/Telegram.DSYMs.zip
-          asset_name: Telegram.DSYMs.zip
-          asset_content_type: application/zip
+          name: Patchgram-trial-${{ inputs.configuration }}
+          path: bazel-bin/Telegram/Patchgram.ipa
+          retention-days: 3
+          if-no-files-found: error
