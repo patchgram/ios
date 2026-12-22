@@ -99,6 +99,10 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
     /// Called when the list in the "Show Unread" mode has nothing unread left.
     var unreadOnlyBecameEmpty: (() -> Void)?
     
+    /// The archive row's story ring. Kept here, not only in the lists: a list is dropped two tabs away and made again
+    /// on return, and the subscription may not report anything new for a while.
+    private var archiveStoryState: ChatListNodeState.StoryState?
+    
     var hintUpdatedStoryExpansion: Bool = false
     var ignoreStoryUnlockedScrolling: Bool = false
     var tempTopInset: CGFloat = 0.0 {
@@ -1024,6 +1028,28 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
         return data.excludeRead
     }
     
+    func setArchiveStoryState(_ value: ChatListNodeState.StoryState?) {
+        self.archiveStoryState = value
+        for (_, itemNode) in self.itemNodes {
+            self.applyArchiveStoryState(itemNode: itemNode)
+        }
+        if let (_, itemNode, _) = self.pendingItemNode {
+            self.applyArchiveStoryState(itemNode: itemNode)
+        }
+    }
+    
+    private func applyArchiveStoryState(itemNode: ChatListContainerItemNode) {
+        let archiveStoryState = self.archiveStoryState
+        if itemNode.listNode.currentState.archiveStoryState == archiveStoryState {
+            return
+        }
+        itemNode.listNode.updateState { state in
+            var state = state
+            state.archiveStoryState = archiveStoryState
+            return state
+        }
+    }
+    
     private func applyUnreadOnly(itemNode: ChatListContainerItemNode) {
         if itemNode.listNode.isUnreadOnly != self.isUnreadOnly {
             itemNode.isUnreadOnlyEmpty = false
@@ -1091,6 +1117,7 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
                     self?.openArchiveSettings()
                 }, autoSetReady: !animated, isMainTab: index == 0)
                 self.applyUnreadOnly(itemNode: itemNode)
+                self.applyArchiveStoryState(itemNode: itemNode)
                 self.pendingItemNode?.2.dispose()
                 let disposable = MetaDisposable()
                 self.pendingItemNode = (id, itemNode, disposable)
@@ -1238,6 +1265,7 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
                         self?.openArchiveSettings()
                     }, autoSetReady: false, isMainTab: i == 0)
                     itemNode.listNode.tempTopInset = self.tempTopInset
+                    self.applyArchiveStoryState(itemNode: itemNode)
                     self.itemNodes[id] = itemNode
                 }
             }

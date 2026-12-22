@@ -2375,13 +2375,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                             )
                         }
                         
-                        self.chatListDisplayNode.mainContainerNode.currentItemNode.updateState { chatListState in
-                            var chatListState = chatListState
-                            
-                            chatListState.archiveStoryState = archiveStoryState
-                            
-                            return chatListState
-                        }
+                        self.chatListDisplayNode.mainContainerNode.setArchiveStoryState(archiveStoryState)
                         
                         self.storiesReady.set(.single(true))
                         
