@@ -744,8 +744,19 @@ public final class PatchgramRuntime {
     // Chats the two suppressions above stand down in. No premium gate of their own: an exception can
     // only narrow a feature that is already gated, so a stale set with no entitlement suppresses
     // nothing either way.
-    public static var disableReadMessagesExceptions: Set<Int64> = []
-    public static var disableWritingStatusExceptions: Set<Int64> = []
+    //
+    // Guarded, like every mirrored collection or string read off the main queue: the settings mirror writes them on
+    // main while sync reads them on its own queues, and an unguarded reader could retain storage being released.
+    private static let disableReadMessagesExceptionsValue = Atomic<Set<Int64>>(value: Set())
+    public static var disableReadMessagesExceptions: Set<Int64> {
+        get { return self.disableReadMessagesExceptionsValue.with { $0 } }
+        set { let _ = self.disableReadMessagesExceptionsValue.swap(newValue) }
+    }
+    private static let disableWritingStatusExceptionsValue = Atomic<Set<Int64>>(value: Set())
+    public static var disableWritingStatusExceptions: Set<Int64> {
+        get { return self.disableWritingStatusExceptionsValue.with { $0 } }
+        set { let _ = self.disableWritingStatusExceptionsValue.swap(newValue) }
+    }
 
     // "Unlimited accounts": raise the add-account cap far beyond the stock 3/4 limit.
     private static var unlimitedAccountsValue = true
@@ -966,10 +977,14 @@ public final class PatchgramRuntime {
     /// The same for mentions and replies to me: no mentions button in the chat, no chat-list badge.
     public static var hideMentionNotifications: Bool = false
 
+    private static let suggestReactionsValue = Atomic<[String]>(value: [])
     /// "Suggest Reaction": what to offer first in a message's context menu, in order. A built-in
     /// reaction is stored as its own emoji, a custom one as `custom:<fileId>`. Empty uses the
     /// same stable order as the Appearance preview.
-    public static var suggestReactions: [String] = []
+    public static var suggestReactions: [String] {
+        get { return self.suggestReactionsValue.with { $0 } }
+        set { let _ = self.suggestReactionsValue.swap(newValue) }
+    }
 
     /// The stored list as reactions. Anything unparseable is dropped rather than guessed at.
     public static var suggestedReactionValues: [MessageReaction.Reaction] {
@@ -1765,9 +1780,18 @@ public final class PatchgramRuntime {
     // file. Read by the menu helper, which returns no items at all when this is off — an empty
     // row would leave its separator dangling under the last real action.
     public static var showVoiceOrigin: Bool = false
-    public static var voiceOriginTargetId: String = ""
+    // Guarded: the recorder and the uploader read these two off the main queue.
+    private static let voiceOriginTargetIdValue = Atomic<String>(value: "")
+    public static var voiceOriginTargetId: String {
+        get { return self.voiceOriginTargetIdValue.with { $0 } }
+        set { let _ = self.voiceOriginTargetIdValue.swap(newValue) }
+    }
     // "Spoof round video origin" (`PatchgramRoundVideoSpoof`): the client outgoing round videos look recorded by.
-    public static var roundVideoOriginTargetId: String = ""
+    private static let roundVideoOriginTargetIdValue = Atomic<String>(value: "")
+    public static var roundVideoOriginTargetId: String {
+        get { return self.roundVideoOriginTargetIdValue.with { $0 } }
+        set { let _ = self.roundVideoOriginTargetIdValue.swap(newValue) }
+    }
     public static var showMediaOrigin: Bool = true
     public static var mediaOriginTargetId: String = ""
 

@@ -144,3 +144,34 @@ expect(PatchgramRuntime.effectiveSuggestedReactionValues(available: available) =
 PatchgramRuntime.suggestReactions = []
 expect(PatchgramRuntime.effectiveSuggestedReactionValues(available: []) == [], "unloaded available reactions remain empty")
 print("Suggested reaction defaults, paid exclusion and custom order passed")
+
+// The settings mirror writes these on the main queue while sync, uploads and the recorder read them on their own
+// queues. Unguarded, a reader could retain storage the writer was releasing.
+let raceEnd = Date().addingTimeInterval(1.0)
+let readers = DispatchGroup()
+for _ in 0 ..< 4 {
+    DispatchQueue.global().async(group: readers) {
+        while Date() < raceEnd {
+            for _ in 0 ..< 200 {
+                let _ = PatchgramRuntime.disableReadMessagesExceptions.contains(7)
+                let _ = PatchgramRuntime.disableWritingStatusExceptions.contains(7)
+                let _ = PatchgramRuntime.suggestReactions.first
+                let _ = PatchgramRuntime.voiceOriginTargetId.count
+                let _ = PatchgramRuntime.roundVideoOriginTargetId.count
+            }
+        }
+    }
+}
+var raceStep: Int64 = 0
+while Date() < raceEnd {
+    raceStep += 1
+    PatchgramRuntime.disableReadMessagesExceptions = Set(raceStep ..< raceStep + 8)
+    PatchgramRuntime.disableWritingStatusExceptions = Set(raceStep ..< raceStep + 8)
+    PatchgramRuntime.suggestReactions = ["custom:\(raceStep)", "a reaction stored on the heap"]
+    PatchgramRuntime.voiceOriginTargetId = "a voice origin on the heap \(raceStep)"
+    PatchgramRuntime.roundVideoOriginTargetId = "a round video origin on the heap \(raceStep)"
+}
+readers.wait()
+PatchgramRuntime.disableReadMessagesExceptions = [1, 2]
+expect(PatchgramRuntime.disableReadMessagesExceptions == [1, 2], "the last write is read back")
+print("Mirrored collections survive concurrent readers")
