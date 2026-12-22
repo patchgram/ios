@@ -4,6 +4,8 @@ This file provides guidance to AI assistants when working with code in this repo
 
 ## Build
 
+If `CLAUDE.local.md` exists, its build command and verification rules replace the ones in this section.
+
 The app is built using Bazel via the `Make.py` wrapper. There is no selective per-module build — the only supported invocation builds the full `Telegram/Telegram` target.
 
 Signed App Store builds use the `Telegram/Patchgram` target with a distribution codesigning configuration of your own.
@@ -21,7 +23,7 @@ python3 build-system/Make/Make.py --overrideXcodeVersion \
 
 Add `--continueOnError` after `build` (forwards to bazel's `--keep_going`) when verifying changes that may surface errors in many files at once — it lets the full set of errors land in one pass instead of stopping at the first failing target.
 
-The build needs `TELEGRAM_CODESIGNING_GIT_PASSWORD` in the environment. It is set in `~/.zshrc` but Claude Code's bash tool does NOT source shell config by default. Prefix build commands with `source ~/.zshrc 2>/dev/null;` to pick it up.
+This build needs `TELEGRAM_CODESIGNING_GIT_PASSWORD` in the environment (CI sets it). Without it nothing is built, and the exit code may still be 0: look for `Build completed` in the log.
 
 **Running tests.** `Make.py test` runs Bazel tests (same config + codesigning as `build`, forced `debug_sim_arm64`), iOS
 and host (macOS) tests in one bazel run that builds only tests and runs every one even after another failed. With no

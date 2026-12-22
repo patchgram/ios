@@ -2,22 +2,17 @@
 
 This file provides guidance to AI assistants when working with code in this repository.
 
+Read `CLAUDE.local.md` first if it exists: its build, commit and publishing rules win over this file. Then read the
+sections of `CLAUDE.md` for the subsystem you change, and the nearest nested `CLAUDE.md`.
+
 ## Commit messages
 
-Use Conventional Commits for all future commits:
-
-```text
-<type>[optional scope][optional !]: <short imperative description>
-```
-
-- Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`.
-- Use an appropriate scope for a specific module when helpful, e.g. `fix(wallet): restore fiat balances`.
-- Put exactly one space after `:`. Write the English description in lowercase and imperative form, e.g. `add`, `fix`, `remove`.
-- Keep commits focused and titles short. Omit the body by default, as requested by the user; add a body or issue footer only when requested or needed to document a breaking change.
-- Mark incompatible changes with `!` before `:` and explain them in a `BREAKING CHANGE:` footer when needed.
-- Apply these rules to new commits; do not rewrite previously published history without an explicit request.
+One change per commit. Subject: a short imperative sentence in English. Do not rewrite previously published history
+without an explicit request.
 
 ## Build
+
+If `CLAUDE.local.md` exists, its build command and verification rules replace the ones in this section.
 
 The app is built using Bazel via the `Make.py` wrapper. There is no selective per-module build — the only supported invocation builds the full `Telegram/Telegram` target.
 
@@ -34,7 +29,7 @@ python3 build-system/Make/Make.py --overrideXcodeVersion \
 
 Add `--continueOnError` after `build` (forwards to bazel's `--keep_going`) when verifying changes that may surface errors in many files at once — it lets the full set of errors land in one pass instead of stopping at the first failing target.
 
-The build needs `TELEGRAM_CODESIGNING_GIT_PASSWORD` in the environment. It is set in `~/.zshrc` but Codex's bash tool does NOT source shell config by default. Prefix build commands with `source ~/.zshrc 2>/dev/null;` to pick it up.
+This build needs `TELEGRAM_CODESIGNING_GIT_PASSWORD` in the environment (CI sets it). Without it nothing is built, and the exit code may still be 0: look for `Build completed` in the log.
 
 ## Code Style Guidelines
 - **Naming**: PascalCase for types, camelCase for variables/methods
@@ -48,7 +43,7 @@ The build needs `TELEGRAM_CODESIGNING_GIT_PASSWORD` in the environment. It is se
 - Core launch and application extensions code is in `Telegram/` directory
 - Most code is organized into libraries in `submodules/`
 - External code is located in `third-party/`
-- No tests are used at the moment
+- Tests: `CLAUDE.md`, "Running tests"
 
 ## Postbox → TelegramEngine refactor (in progress)
 
