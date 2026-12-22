@@ -1,6 +1,6 @@
 import Foundation
-import UIKit
 import TelegramCore
+import UIKit
 
 /// The state of a two-camera round video at one moment, read off its display events
 /// (`TelegramMediaVideoDisplayMetadata`, layer 240).
@@ -47,6 +47,8 @@ public final class DualRoundVideoTimeline {
     public struct Step {
         public let time: Double
         public let isInstant: Bool
+        /// The command that produced this state, including repeated drag samples.
+        public let data: TelegramMediaVideoDisplayMetadata.Data
         public let state: DualRoundVideoDisplayState
     }
 
@@ -56,9 +58,8 @@ public final class DualRoundVideoTimeline {
     /// Whether the metadata describes anything a plain round video would not show.
     public let isDual: Bool
 
-    public init(metadata: TelegramMediaVideoDisplayMetadata, duration: Double) {
+    public init(metadata: TelegramMediaVideoDisplayMetadata, duration _: Double) {
         let events = metadata.events.sorted(by: { $0.pts < $1.pts })
-        let scale = DualRoundVideoTimeline.ptsScale(events: events, duration: duration)
 
         var state = DualRoundVideoDisplayState.initial
         var steps: [Step] = []
@@ -85,17 +86,13 @@ public final class DualRoundVideoTimeline {
             case let .pipCorner(left, bottom):
                 state.pipPosition = .corner(left: left, bottom: bottom)
             }
-            let time = Double(event.pts) * scale
-            if time <= 0.0001 && steps.isEmpty {
+            // Layer 240 uses a 600 Hz media clock. A drag can end with a point and a corner at
+            // the same PTS. Keep both in wire order so the snap starts at the release point.
+            if event.pts <= 0 {
                 initialState = state
-            } else if let last = steps.last, abs(last.time - time) < 0.0001 {
-                steps[steps.count - 1] = Step(time: time, isInstant: last.isInstant && event.isInstant, state: state)
             } else {
-                steps.append(Step(time: time, isInstant: event.isInstant, state: state))
+                steps.append(Step(time: Double(event.pts) / 600.0, isInstant: event.isInstant, data: event.data, state: state))
             }
-        }
-        if steps.isEmpty {
-            initialState = state
         }
         self.initialState = initialState
         self.steps = steps
@@ -106,32 +103,20 @@ public final class DualRoundVideoTimeline {
         return CGRect(x: CGFloat(rect.x) / 10.0, y: CGFloat(rect.y) / 10.0, width: CGFloat(rect.w) / 10.0, height: CGFloat(rect.h) / 10.0)
     }
 
-    /// Seconds per pts unit: milliseconds in the videos seen so far; another unit is picked only if the last event
-    /// would otherwise fall past the end.
-    private static func ptsScale(events: [TelegramMediaVideoDisplayMetadata.Event], duration: Double) -> Double {
-        guard let maxPts = events.map({ $0.pts }).max(), maxPts > 0, duration > 0.0 else {
-            return 1.0 / 1000.0
-        }
-        let limit = duration * 1.05 + 0.05
-        for candidate in [1.0 / 1000.0, 1.0 / 1_000_000.0, 1.0 / 90_000.0] where Double(maxPts) * candidate <= limit {
-            return candidate
-        }
-        return 1.0 / 1_000_000.0
-    }
-
     /// The state in effect at `time`, and the index of the step it comes from (-1 for the initial one).
     public func state(at time: Double) -> (state: DualRoundVideoDisplayState, index: Int) {
-        var result = self.initialState
-        var index = -1
-        for i in 0 ..< self.steps.count {
-            if self.steps[i].time <= time {
-                result = self.steps[i].state
-                index = i
+        var low = 0
+        var high = self.steps.count
+        while low < high {
+            let mid = (low + high) / 2
+            if self.steps[mid].time <= time {
+                low = mid + 1
             } else {
-                break
+                high = mid
             }
         }
-        return (result, index)
+        let index = low - 1
+        return (index < 0 ? self.initialState : self.steps[index].state, index)
     }
 }
 

@@ -1,12 +1,12 @@
-import Foundation
-import UIKit
+import AccountContext
 import AsyncDisplayKit
 import Display
-import SwiftSignalKit
-import UniversalMediaPlayer
-import AccountContext
-import TelegramCore
+import Foundation
 import PhotoResources
+import SwiftSignalKit
+import TelegramCore
+import UIKit
+import UniversalMediaPlayer
 
 /// The round video bubble for a video recorded with both cameras (layer 240 display metadata).
 ///
@@ -23,6 +23,7 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
 
     private let tapped: () -> Void
     private let timeline: DualRoundVideoTimeline
+    private let motion: DualRoundVideoMotion
     private let frameSize: CGSize
 
     private let mainClipView: UIView
@@ -42,6 +43,7 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
     private var displayLink: SharedDisplayLinkDriver.Link?
     private var appliedStepIndex: Int?
     private var appliedState: DualRoundVideoDisplayState?
+    private var appliedMotion: DualRoundVideoMotion.Layout?
     private var appliedSize: CGSize?
 
     /// The shape on screen.
@@ -59,6 +61,7 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
     public init(inset: CGFloat, backgroundImage: UIImage?, metadata: TelegramMediaVideoDisplayMetadata, dimensions: CGSize, duration: Double, fitsShape: Bool = false, tapped: @escaping () -> Void) {
         self.tapped = tapped
         self.timeline = DualRoundVideoTimeline(metadata: metadata, duration: duration)
+        self.motion = DualRoundVideoMotion(timeline: self.timeline)
         self.frameSize = dimensions
 
         self.contentContainerNode = ASDisplayNode()
@@ -108,7 +111,7 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
         self.overlayNode.isUserInteractionEnabled = false
 
         self.contentContainerNode.view.addSubview(self.mainClipView)
-        self.contentContainerNode.layer.addSublayer(self.rimLayer)
+        self.mainClipView.layer.addSublayer(self.rimLayer)
         self.overlayNode.view.addSubview(self.pipShadowView)
 
         if fitsShape {
@@ -182,8 +185,7 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
         transition.updateFrame(node: self.contentContainerNode, frame: CGRect(origin: CGPoint(), size: size))
         self.overlayNode.bounds = CGRect(origin: CGPoint(), size: size)
 
-        let state = self.appliedState ?? self.timeline.state(at: self.currentTime()).state
-        self.apply(state: state, previous: self.appliedState, size: size, animated: false)
+        self.tick(forceLayout: true)
     }
 
     public func setStatus(_ status: Signal<MediaPlayerStatus?, NoError>) {
@@ -211,7 +213,7 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
         let isPlaying = self.status?.status == .playing
         if isPlaying {
             if self.displayLink == nil {
-                self.displayLink = SharedDisplayLinkDriver.shared.add(framesPerSecond: .fps(30), { [weak self] _ in
+                self.displayLink = SharedDisplayLinkDriver.shared.add(framesPerSecond: .max, { [weak self] _ in
                     self?.tick()
                 })
             }
@@ -232,54 +234,42 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
         return max(0.0, timestamp)
     }
 
-    private func tick() {
+    private func tick(forceLayout: Bool = false) {
+        guard let size = self.validLayout?.size, size.width > 0, size.height > 0 else {
+            return
+        }
         let time = self.currentTime()
-        var (state, index) = self.timeline.state(at: time)
-        if state.pip {
-            let isBlank: Bool
-            if let scan = self.scan {
-                isBlank = scan.isPipBlank(state: state, at: time)
-            } else {
-                isBlank = self.isScanPending
-            }
-            if isBlank {
-                state.pip = false
-            }
+        let (state, index, layout) = self.motion.sample(at: time) { state in
+            return self.portalView != nil && !(self.scan?.isPipBlank(state: state, at: time) ?? self.isScanPending)
         }
-        guard index != self.appliedStepIndex || self.appliedState != state else {
+        guard forceLayout || index != self.appliedStepIndex || self.appliedState != state || self.appliedMotion != layout else {
             return
         }
-        // Moving forward through playback animates; a seek (which clears the applied step) jumps.
-        let animated: Bool
-        if let appliedStepIndex = self.appliedStepIndex, index >= appliedStepIndex {
-            animated = true
-        } else {
-            animated = false
-        }
-        self.appliedStepIndex = index
-        guard let validLayout = self.validLayout else {
-            self.appliedState = state
-            return
-        }
-        self.apply(state: state, previous: self.appliedState, size: validLayout.size, animated: animated)
-    }
 
-    private func apply(state: DualRoundVideoDisplayState, previous previousState: DualRoundVideoDisplayState?, size: CGSize, animated: Bool) {
+        let previous = self.appliedState
         let sizeChanged = self.appliedSize != size
+        let shapeChanged = previous?.shape != state.shape
+        let maskChanged = layout.shapeFraction != self.appliedMotion?.shapeFraction && state.shape != .circle
+        let movingForward = self.appliedStepIndex.map { index >= $0 } ?? false
+        self.appliedStepIndex = index
         self.appliedState = state
+        self.appliedMotion = layout
         self.appliedSize = size
 
-        let bounds = CGRect(origin: CGPoint(), size: size)
-        let frameSize = self.frameSize.width > 0.0 && self.frameSize.height > 0.0 ? self.frameSize : size
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
 
-        // The outline: the mask and the rim morph point by point, and the bubble's playback ring with them.
-        let shapeChanged = previousState?.shape != state.shape
-        if shapeChanged || sizeChanged {
-            let mainPath = DualRoundVideoShapePath.path(shape: state.shape, in: bounds)
-            let rimPath = DualRoundVideoShapePath.path(shape: state.shape, in: bounds, inset: 0.75)
-            let animateShape = animated && shapeChanged && !sizeChanged
-            for (layer, path) in [(self.mainMaskLayer, mainPath), (self.rimLayer, rimPath)] {
+        let bounds = CGRect(origin: .zero, size: size)
+        if shapeChanged || sizeChanged || maskChanged {
+            let animateShape = movingForward && shapeChanged && !sizeChanged && layout.shapeFraction == 1
+                && index >= 0 && !self.timeline.steps[index].isInstant
+            let profile = DualRoundVideoShapePath.radii(shape: state.shape)
+            let radii = layout.shapeFraction == 1 ? profile : profile.map { 1 + ($0 - 1) * layout.shapeFraction }
+            for (layer, inset) in [(self.mainMaskLayer, CGFloat(0)), (self.rimLayer, CGFloat(0.75))] {
+                let path = DualRoundVideoShapePath.path(radii: radii, in: bounds, inset: inset)
                 let fromPath = layer.presentation()?.path ?? layer.path
+                layer.removeAnimation(forKey: "path")
                 layer.frame = bounds
                 layer.path = path
                 if animateShape, let fromPath {
@@ -291,84 +281,49 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
             }
         }
 
-        // The large picture.
-        self.mainClipView.frame = bounds
-        let mainRect = state.mainRect ?? CGRect(origin: CGPoint(), size: frameSize)
-        let sourceFrame = DualRoundVideoStill.frame(showing: mainRect, of: frameSize, in: bounds)
-        self.sourceView.frame = sourceFrame
-        if let contentNode = self.contentNode {
-            let contentFrame = CGRect(origin: CGPoint(), size: sourceFrame.size)
-            contentNode.frame = contentFrame
-            contentNode.updateLayout(size: contentFrame.size, actualSize: contentFrame.size, transition: .immediate)
+        // Move the clipped pictures, including their rims. Do not resize the decoder or rebuild
+        // the portal on every drag sample. Both crops change atomically on a trackMap event.
+        if forceLayout || sizeChanged || previous?.mainRect != state.mainRect || previous?.pipRect != state.pipRect {
+            self.updateCrops(state: state, bounds: bounds)
         }
+        self.mainClipView.center = CGPoint(x: layout.mainCenter.x * size.width, y: layout.mainCenter.y * size.height)
+        self.mainClipView.transform = CGAffineTransform(scaleX: layout.mainScale, y: layout.mainScale)
 
-        // The picture-in-picture: 0.362 of the bubble, its center 0.319 of the bubble off the center along both axes
-        // (the official 13.5.2 client's DualRoundVideoModel).
-        let pipDiameter = floor(size.width * 0.362162162)
-        let pipShown = state.pipRect != nil && self.portalView != nil
-        if let pipRect = state.pipRect, let portalView = self.portalView {
-            let pipFrame = self.pipFrame(state: state, diameter: pipDiameter, size: size)
-            let pipBounds = CGRect(origin: CGPoint(), size: pipFrame.size)
-            let previousPipFrame = self.pipShadowView.frame
-            self.pipShadowView.bounds = pipBounds
-            self.pipShadowView.center = CGPoint(x: pipFrame.midX, y: pipFrame.midY)
-            self.pipClipView.frame = pipBounds
-            self.pipClipView.layer.cornerRadius = pipDiameter / 2.0
-            self.pipBorderLayer.frame = pipBounds
-            self.pipBorderLayer.path = CGPath(ellipseIn: pipBounds.insetBy(dx: 0.5, dy: 0.5), transform: nil)
-            self.pipShadowView.layer.shadowPath = CGPath(ellipseIn: pipBounds, transform: nil)
-
-            // The portal draws the source view at its own origin and size: scale it so the picture-in-picture's
-            // square fills the circle.
-            let showing = DualRoundVideoStill.frame(showing: pipRect, of: frameSize, in: pipBounds)
-            portalView.view.bounds = CGRect(origin: CGPoint(), size: sourceFrame.size)
-            portalView.view.center = CGPoint(x: showing.midX, y: showing.midY)
-            portalView.view.transform = CGAffineTransform(scaleX: showing.width / max(1.0, sourceFrame.width), y: showing.height / max(1.0, sourceFrame.height))
-
-            if animated, previousState?.pip == true, previousPipFrame.width > 0.0, previousPipFrame.midX != pipFrame.midX || previousPipFrame.midY != pipFrame.midY {
-                self.pipShadowView.layer.animateSpring(from: NSValue(cgPoint: CGPoint(x: previousPipFrame.midX, y: previousPipFrame.midY)), to: NSValue(cgPoint: self.pipShadowView.center), keyPath: "position", duration: 0.5, damping: 100.0)
-            }
-        }
-        let pipWasShown = self.pipShadowView.alpha > 0.0
-        self.pipShadowView.alpha = pipShown ? 1.0 : 0.0
-        if animated, let previousState {
-            let pipFrame = self.pipShadowView.frame
-            let isSwap = previousState.swapped != state.swapped && pipShown && pipWasShown
-            if isSwap {
-                // The cameras change places, as in the official client: the camera that was small grows out of its
-                // corner into the large picture, while the one that was large shrinks into the corner above it.
-                let scale = pipFrame.width / max(1.0, size.width)
-                let offset = CGPoint(x: pipFrame.midX - bounds.midX, y: pipFrame.midY - bounds.midY)
-                var fromTransform = CATransform3DMakeTranslation(offset.x, offset.y, 0.0)
-                fromTransform = CATransform3DScale(fromTransform, scale, scale, 1.0)
-                self.mainClipView.layer.animateSpring(from: NSValue(caTransform3D: fromTransform), to: NSValue(caTransform3D: CATransform3DIdentity), keyPath: "transform", duration: 0.6, damping: 110.0)
-
-                let pipScale = size.width / max(1.0, pipFrame.width)
-                self.pipShadowView.layer.animateSpring(from: pipScale as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: 0.6, damping: 110.0)
-                self.pipShadowView.layer.animateSpring(from: NSValue(cgPoint: CGPoint(x: bounds.midX, y: bounds.midY)), to: NSValue(cgPoint: self.pipShadowView.center), keyPath: "position", duration: 0.6, damping: 110.0)
-            } else if pipShown && !pipWasShown {
-                // The picture-in-picture grows out of a dot at its place.
-                self.pipShadowView.layer.animateSpring(from: 0.02 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: 0.55, damping: 95.0)
-                self.pipShadowView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.1)
-            } else if !pipShown && pipWasShown {
-                self.pipShadowView.layer.animateScale(from: 1.0, to: 0.02, duration: 0.3, removeOnCompletion: true)
-                self.pipShadowView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3)
-            }
+        let pipShown = state.pipRect != nil
+        self.pipShadowView.alpha = pipShown ? 1 : 0
+        if pipShown {
+            self.pipShadowView.center = CGPoint(x: layout.pipCenter.x * size.width, y: layout.pipCenter.y * size.height)
+            self.pipShadowView.transform = CGAffineTransform(scaleX: layout.pipScale, y: layout.pipScale)
         }
     }
 
-    private func pipFrame(state: DualRoundVideoDisplayState, diameter: CGFloat, size: CGSize) -> CGRect {
-        let center = CGPoint(x: size.width / 2.0, y: size.height / 2.0)
-        switch state.pipPosition {
-        case let .corner(left, bottom):
-            let offset = size.width * 0.318918919
-            let pipCenter = CGPoint(x: center.x + (left ? -offset : offset), y: center.y + (bottom ? offset : -offset))
-            return CGRect(x: pipCenter.x - diameter / 2.0, y: pipCenter.y - diameter / 2.0, width: diameter, height: diameter)
-        case let .point(x, y):
-            // A dragged position: its center, in ten-thousandths of the bubble (not yet seen in a real video).
-            let pipCenter = CGPoint(x: CGFloat(x) / 10000.0 * size.width, y: CGFloat(y) / 10000.0 * size.height)
-            let clamped = CGPoint(x: min(max(pipCenter.x, diameter / 2.0), size.width - diameter / 2.0), y: min(max(pipCenter.y, diameter / 2.0), size.height - diameter / 2.0))
-            return CGRect(x: clamped.x - diameter / 2.0, y: clamped.y - diameter / 2.0, width: diameter, height: diameter)
+    private func updateCrops(state: DualRoundVideoDisplayState, bounds: CGRect) {
+        self.mainClipView.bounds = bounds
+        let frameSize = self.frameSize.width > 0 && self.frameSize.height > 0 ? self.frameSize : bounds.size
+        let mainRect = state.mainRect ?? CGRect(origin: .zero, size: frameSize)
+        let sourceFrame = DualRoundVideoStill.frame(showing: mainRect, of: frameSize, in: bounds)
+        self.sourceView.frame = sourceFrame
+        let contentFrame = CGRect(origin: .zero, size: sourceFrame.size)
+        if let contentNode = self.contentNode, contentNode.frame != contentFrame {
+            contentNode.frame = contentFrame
+            contentNode.updateLayout(size: sourceFrame.size, actualSize: sourceFrame.size, transition: .immediate)
         }
+
+        guard let pipRect = state.pipRect, let portalView = self.portalView else {
+            return
+        }
+        let diameter = bounds.width * DualRoundVideoMotion.diameter
+        let pipBounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
+        self.pipShadowView.bounds = pipBounds
+        self.pipClipView.frame = pipBounds
+        self.pipClipView.layer.cornerRadius = diameter * 0.5
+        self.pipBorderLayer.frame = pipBounds
+        self.pipBorderLayer.path = CGPath(ellipseIn: pipBounds.insetBy(dx: 0.5, dy: 0.5), transform: nil)
+        self.pipShadowView.layer.shadowPath = CGPath(ellipseIn: pipBounds, transform: nil)
+
+        let showing = DualRoundVideoStill.frame(showing: pipRect, of: frameSize, in: pipBounds)
+        portalView.view.bounds = CGRect(origin: .zero, size: sourceFrame.size)
+        portalView.view.center = CGPoint(x: showing.midX, y: showing.midY)
+        portalView.view.transform = CGAffineTransform(scaleX: showing.width / max(1, sourceFrame.width), y: showing.height / max(1, sourceFrame.height))
     }
 }

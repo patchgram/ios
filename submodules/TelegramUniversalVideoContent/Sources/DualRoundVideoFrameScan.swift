@@ -7,9 +7,8 @@ import PhotoResources
 /// When each camera's square of a two-camera round video actually holds a picture.
 ///
 /// The sender's atlas leaves a camera's square blank (white) while that camera warms up or after it stops, and the
-/// display events switch the picture-in-picture on before its camera has frames (about a second, measured on a
-/// 13.5.2 video). The official client waits for a picture; this reads the downloaded file once and records, per
-/// decoded frame, whether the primary and the secondary squares are blank.
+/// display events do not indicate whether a camera delivered a frame. Read the downloaded file once and
+/// record which squares are blank at each presentation time.
 public final class DualRoundVideoFrameScan {
     public struct Sample {
         public let time: Double

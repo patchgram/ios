@@ -10,6 +10,10 @@ used to lose text, and "***x" threw `NSRangeException`), and the escape before a
 parser imports UIKit only for fonts and colours, so the test also runs on the Mac with `UIFont`/`UIColor` read as
 `NSFont`/`NSColor`.
 
+`//submodules/TelegramUniversalVideoContent:TelegramUniversalVideoContentTests` checks dual round video playback
+against layer 240 events, including PiP visibility, drag and release at the same timestamp, instant commands and
+both camera crops on either side of a swap. These tests exercise the motion model without a player or video file.
+
 `//submodules/Postbox:PostboxTests` covers `SqliteValueBox` and individual Postbox tables directly against an in-memory
 value box, using `@testable import Postbox`; add new Postbox regression tests under `submodules/Postbox/Tests/`.
 
