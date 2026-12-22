@@ -82,4 +82,7 @@ The gift grid's search looks through `GiftSearchIndex`: each gift's text and num
 gifts only hands it the new list (`setItems`); the texts are made when a query is searched, once per list, so a profile
 nobody searches pays nothing. The entries are of the list as it was set, not of `starsProducts` at that moment:
 `refreshConceptGift` also changes `starsProducts` between sets, and the search has never followed those changes.
+All pages are loaded (`ProfileGiftsContext.loadAll`) only while a query is set and the pane is on screen
+(`updateLoadsAllForSearch`), never when the grid is made: each page copies the whole list and re-lays the profile out, so
+on a channel with thousands of gifts it kept the main thread 60% busy on every tab, with memory growing (2026-12-22).
 Tests: `:GiftSearchIndexTests` (host `swift_test`).

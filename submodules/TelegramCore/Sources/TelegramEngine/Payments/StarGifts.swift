@@ -2476,6 +2476,11 @@ private final class ProfileGiftsContextImpl {
         self.loadMore()
     }
     
+    /// The page being loaded still arrives; the next one waits for `loadMore`.
+    func stopLoadingAll() {
+        self.loadAllRequested = false
+    }
+    
     func updateStarGiftAddedToProfile(reference: StarGiftReference, added: Bool) {
         self.actionDisposable.add(
             _internal_updateStarGiftAddedToProfile(account: self.account, reference: reference, added: added).startStrict()
@@ -3533,6 +3538,12 @@ public final class ProfileGiftsContext {
     public func loadAll() {
         self.impl.with { impl in
             impl.loadAll()
+        }
+    }
+    
+    public func stopLoadingAll() {
+        self.impl.with { impl in
+            impl.stopLoadingAll()
         }
     }
     

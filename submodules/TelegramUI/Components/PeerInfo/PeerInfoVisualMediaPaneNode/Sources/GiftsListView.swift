@@ -125,6 +125,7 @@ final class GiftsListView: UIView, UIGestureRecognizerDelegate {
     private let search = ComponentView<Empty>()
     private let searchState = EmptyComponentState()
     private var searchQuery = ""
+    private var loadsAllForSearch = false
     private var searchProducts: [ProfileGiftsContext.State.StarGift]?
     private var searchIndex = GiftSearchIndex<ProfileGiftsContext.State.StarGift>(describe: { giftSearchData(for: $0) })
     private var searchWorkItem: DispatchWorkItem?
@@ -387,9 +388,6 @@ final class GiftsListView: UIView, UIGestureRecognizerDelegate {
         self.addGestureRecognizer(reorderRecognizer)
         reorderRecognizer.isEnabled = false
 
-        if self.searchIsSupported {
-            self.profileGifts.loadAll()
-        }
     }
     
     required init?(coder: NSCoder) {
@@ -440,8 +438,26 @@ final class GiftsListView: UIView, UIGestureRecognizerDelegate {
         self.endEditing(true)
     }
 
+    /// A search looks through every gift, so all pages are loaded while one runs, and only then: each page copies the
+    /// whole list, and on a page with thousands of gifts loading them all kept the main thread busy for minutes, on
+    /// every tab of the profile.
+    private func updateLoadsAllForSearch() {
+        let loadsAll = self.searchIsActive && self.isPaneVisible
+        guard self.loadsAllForSearch != loadsAll else {
+            return
+        }
+        self.loadsAllForSearch = loadsAll
+        if loadsAll {
+            self.profileGifts.loadAll()
+        } else if !self.allowsSearchWhileSelecting {
+            // The gift manager loads every gift for its own Select All.
+            self.profileGifts.stopLoadingAll()
+        }
+    }
+
     private func clearSearch() {
         self.searchQuery = ""
+        self.updateLoadsAllForSearch()
         self.scheduleSearch()
         if let searchView = self.search.view as? SearchInputPanelComponent.View {
             searchView.setText(text: "", updateState: false)
@@ -601,6 +617,7 @@ final class GiftsListView: UIView, UIGestureRecognizerDelegate {
             return
         }
         self.isPaneVisible = visible
+        self.updateLoadsAllForSearch()
         for (_, item) in self.starsItems {
             if let itemView = item.1.view {
                 self.updateRedoVisibility(itemView: itemView)
@@ -960,9 +977,7 @@ final class GiftsListView: UIView, UIGestureRecognizerDelegate {
                             return
                         }
                         self.searchQuery = query
-                        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            self.profileGifts.loadAll()
-                        }
+                        self.updateLoadsAllForSearch()
                         self.scheduleSearch()
                         self.searchState.updated(transition: .immediate, isLocal: true)
                     },
