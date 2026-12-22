@@ -3584,7 +3584,8 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         }
         
         if !self.historyNode.rotated {
-            apparentNavigateButtonsFrame = CGRect(origin: CGPoint(x: layout.size.width - layout.safeInsets.right - navigateButtonsSize.width - 6.0, y: insets.top + 6.0), size: navigateButtonsSize)
+            // Below the header panels (the translation bar), which start at the same place.
+            apparentNavigateButtonsFrame = CGRect(origin: CGPoint(x: layout.size.width - layout.safeInsets.right - navigateButtonsSize.width - 6.0, y: insets.top + floatingTopicsPanelInsets.top + 6.0), size: navigateButtonsSize)
         }
         
         var isInputExpansionEnabled = false
