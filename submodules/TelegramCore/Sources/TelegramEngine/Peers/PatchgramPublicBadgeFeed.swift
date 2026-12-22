@@ -256,14 +256,23 @@ func patchgramBadgeKeyCacheEntryId() -> ItemCacheEntryId {
 }
 
 private let patchgramBadgeObservationLock = NSLock()
-private var patchgramBadgeObservers: [UUID: (Int64) -> Void] = [:]
+private var patchgramBadgeObservers: [UUID: (Int64, Bool) -> Void] = [:]
 private var patchgramBadgeFeedObservers: [UUID: (Data) -> Void] = [:]
 
 func _internal_observePatchgramBadgePeer(_ telegramId: Int64) {
     patchgramBadgeObservationLock.lock()
     let observers = Array(patchgramBadgeObservers.values)
     patchgramBadgeObservationLock.unlock()
-    for observer in observers { observer(telegramId) }
+    for observer in observers { observer(telegramId, false) }
+}
+
+/// A peer some account's Postbox has just stored for the first time: accounts that had marked it as one they do not
+/// store look again.
+func _internal_patchgramBadgePeerStored(_ telegramId: Int64) {
+    patchgramBadgeObservationLock.lock()
+    let observers = Array(patchgramBadgeObservers.values)
+    patchgramBadgeObservationLock.unlock()
+    for observer in observers { observer(telegramId, true) }
 }
 
 /// Resolves the opaque public feed against peers already known by this account. Argon2 work
@@ -292,6 +301,11 @@ public final class PatchgramBadgeFeedSession {
     private var pending: [Int64] = []
     private var pendingSet = Set<Int64>()
     private var checked = Set<Int64>()
+    // Peers this account's Postbox did not hold when asked, with the uptime of the answer. Every account observes every
+    // drawn name, so without this each account read its database again at every draw of a peer only another one knows.
+    // A peer stored by `updatePeersCustom` clears its mark; the interval covers one stored where nothing reports it.
+    private var strangers: [Int64: Double] = [:]
+    private let strangerRecheckInterval: Double
     private var processing = false
     private var generation: Int64 = 0
     private var loaded = false
@@ -306,19 +320,21 @@ public final class PatchgramBadgeFeedSession {
     private var deferredFeed: DeferredFeed?
     private let observationLock = NSLock()
     private var observations = Set<Int64>()
+    private var storedObservations = Set<Int64>()
     private var observationScheduled = false
 
     public convenience init(engine: TelegramEngine) {
-        self.init(engine: engine, firstKeyWriteDelay: 10.0, keyWriteInterval: 60.0)
+        self.init(engine: engine, firstKeyWriteDelay: 10.0, keyWriteInterval: 60.0, strangerRecheckInterval: 300.0)
     }
 
-    init(engine: TelegramEngine, firstKeyWriteDelay: Double, keyWriteInterval: Double) {
+    init(engine: TelegramEngine, firstKeyWriteDelay: Double, keyWriteInterval: Double, strangerRecheckInterval: Double) {
         self.account = engine.account
         self.firstKeyWriteDelay = firstKeyWriteDelay
         self.keyWriteInterval = keyWriteInterval
+        self.strangerRecheckInterval = strangerRecheckInterval
         if !self.account.testingEnvironment {
             patchgramBadgeObservationLock.lock()
-            patchgramBadgeObservers[self.observerId] = { [weak self] id in self?.observe(id) }
+            patchgramBadgeObservers[self.observerId] = { [weak self] id, stored in self?.observe(id, stored: stored) }
             patchgramBadgeFeedObservers[self.observerId] = { [weak self] data in self?.receive(data: data) }
             patchgramBadgeObservationLock.unlock()
         }
@@ -395,6 +411,7 @@ public final class PatchgramBadgeFeedSession {
             let ids = Array(Set(self.matches.keys).union(self.hashes.keys).union(self.checked))
             self.hashes.removeAll()
             self.checked.removeAll()
+            self.strangers.removeAll()
             // A reset derives everything again, so a wrong stored key cannot outlive it.
             Self.keyMemo.remove(ids: ids)
             if let keyStore = self.keyStore {
@@ -426,12 +443,16 @@ public final class PatchgramBadgeFeedSession {
     }
 
     /// Opening a profile only schedules local matching. It never sends the peer ID remotely.
-    public func refresh(telegramId: Int64) { self.observe(telegramId) }
+    public func refresh(telegramId: Int64) { self.observe(telegramId, stored: true) }
 
-    private func observe(_ id: Int64) {
+    /// `stored`: the peer may have reached this account's Postbox since it was marked as a stranger.
+    private func observe(_ id: Int64, stored: Bool) {
         guard !self.account.testingEnvironment else { return }
         self.observationLock.lock()
-        if self.observations.count < 50_000 { self.observations.insert(id) }
+        if self.observations.count < 50_000 {
+            self.observations.insert(id)
+            if stored { self.storedObservations.insert(id) }
+        }
         let schedule = !self.observationScheduled
         self.observationScheduled = true
         self.observationLock.unlock()
@@ -440,9 +461,12 @@ public final class PatchgramBadgeFeedSession {
                 guard let self else { return }
                 self.observationLock.lock()
                 let ids = Array(self.observations)
+                let storedIds = self.storedObservations
                 self.observations.removeAll(keepingCapacity: true)
+                self.storedObservations.removeAll(keepingCapacity: true)
                 self.observationScheduled = false
                 self.observationLock.unlock()
+                for id in storedIds { self.strangers.removeValue(forKey: id) }
                 self.enqueue(ids)
                 self.process()
             }
@@ -488,7 +512,12 @@ public final class PatchgramBadgeFeedSession {
     }
 
     private func enqueue(_ ids: [Int64]) {
+        let now = ProcessInfo.processInfo.systemUptime
         for id in ids where self.pending.count < 50_000 {
+            if let askedAt = self.strangers[id] {
+                guard now - askedAt >= self.strangerRecheckInterval else { continue }
+                self.strangers.removeValue(forKey: id)
+            }
             guard !self.checked.contains(id), !self.pendingSet.contains(id), PatchgramVerification.peerId(forBotApiId: id) != nil else { continue }
             self.pending.append(id)
             self.pendingSet.insert(id)
@@ -511,8 +540,15 @@ public final class PatchgramBadgeFeedSession {
             guard let self else { return }
             self.processing = false
             guard generation == self.generation else { self.enqueue(batch); self.process(); return }
+            // One observed again meanwhile is pending already and is asked about once more: it may have been stored.
+            let askedAt = ProcessInfo.processInfo.systemUptime
+            for id in Set(batch).subtracting(known) where !self.pendingSet.contains(id) {
+                if self.strangers.count >= 50_000 { self.strangers.removeAll() }
+                self.strangers[id] = askedAt
+            }
             var changed = false
             for id in known {
+                self.strangers.removeValue(forKey: id)
                 guard let key = self.hashes[id] ?? self.derivedKey(id, feed) else { continue }
                 // Keep memory bounded; evicted hash results can be recomputed on observation.
                 if self.hashes.count < 100_000 { self.hashes[id] = key }

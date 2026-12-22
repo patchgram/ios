@@ -63,6 +63,7 @@ final class Transaction {
     func getContactPeerIds() -> Set<EnginePeer.Id> { return Set(self.postbox.state.contacts.compactMap { PatchgramVerification.peerId(forBotApiId: $0) }) }
     func chatListGetAllPeerIds() -> Set<EnginePeer.Id> { return Set(self.postbox.state.chats.compactMap { PatchgramVerification.peerId(forBotApiId: $0) }) }
     func getPeer(_ id: EnginePeer.Id) -> Int64? {
+        self.postbox.peerReads += 1
         return PatchgramVerification.botApiId(for: id).flatMap { self.postbox.known.contains($0) ? $0 : nil }
     }
 }
@@ -77,6 +78,7 @@ final class Postbox {
     private let queue = Queue(name: "PostboxStub")
     var state: State
     var writes: [String: Int] = [:]
+    var peerReads = 0
     var known: Set<Int64> { return Set(self.state.contacts).union(self.state.chats) }
 
     init(path: URL) {

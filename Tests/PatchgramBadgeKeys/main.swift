@@ -42,13 +42,13 @@ final class Launch {
     let account: Account
     private(set) var session: PatchgramBadgeFeedSession?
 
-    init(_ name: String, selfId: Int64, contacts: [Int64] = [], chats: [Int64] = [], testingEnvironment: Bool = false, before: ((Postbox) -> Void)? = nil) {
+    init(_ name: String, selfId: Int64, contacts: [Int64] = [], chats: [Int64] = [], testingEnvironment: Bool = false, strangerRecheckInterval: Double = 300.0, before: ((Postbox) -> Void)? = nil) {
         self.postbox = Postbox(path: directory.appendingPathComponent(name + ".json"))
         self.postbox.state.contacts = Array(Set(self.postbox.state.contacts).union(contacts))
         self.postbox.state.chats = Array(Set(self.postbox.state.chats).union(chats).union([selfId]))
         before?(self.postbox)
         self.account = Account(postbox: self.postbox, id: selfId, testingEnvironment: testingEnvironment)
-        self.session = PatchgramBadgeFeedSession(engine: TelegramEngine(account: self.account), firstKeyWriteDelay: 0.3, keyWriteInterval: 0.3)
+        self.session = PatchgramBadgeFeedSession(engine: TelegramEngine(account: self.account), firstKeyWriteDelay: 0.3, keyWriteInterval: 0.3, strangerRecheckInterval: strangerRecheckInterval)
     }
 
     func end() { self.session = nil }
@@ -296,6 +296,49 @@ case "supersede":
     main.settle()
     expect(main.descriptions == [3: "last", 2050: "late"] && main.account.revision == 30, "the last feed wins: \(main.descriptions)")
     expectStoredKeysAreFresh(main, salt: saltA, count: peerCount + 101)
+
+case "strangers":
+    // A name drawn for one account asks every account, and most do not store that peer.
+    let main = Launch("strangers", selfId: selfId, contacts: contacts)
+    let feed = feedData(salt: saltA, revision: 40, badges: badges + [(700, "met"), (701, "met silently")])
+    main.session!.update(data: feed, accepted: { _, _ in })
+    main.settle()
+    func reads() -> Int { return main.postbox.sync { $0.peerReads } }
+    func draw(_ id: Int64, times: Int) {
+        for _ in 0 ..< times {
+            _internal_observePatchgramBadgePeer(id)
+            usleep(5_000)
+        }
+        main.settle()
+    }
+    var before = reads()
+    draw(700, times: 20)
+    expect(reads() - before == 1, "a stranger is read once, not at every draw: \(reads() - before)")
+    main.postbox.sync { $0.state.contacts.append(700) }
+    _internal_patchgramBadgePeerStored(700)
+    main.settle()
+    expect(main.descriptions[700] == "met", "a stranger the account stores later gets its badge")
+    before = reads()
+    draw(700, times: 20)
+    expect(reads() == before, "and is not read again")
+    draw(702, times: 1)
+    before = reads()
+    main.session!.refresh(telegramId: 702)
+    main.settle()
+    expect(reads() - before == 1, "opening a profile asks again")
+    main.end()
+
+    // Stored where nothing reports it (another process): found once the mark is old.
+    let short = Launch("strangers-short", selfId: selfId, contacts: contacts, strangerRecheckInterval: 1.0)
+    short.session!.update(data: feed, accepted: { _, _ in })
+    short.settle()
+    _internal_observePatchgramBadgePeer(701)
+    short.settle()
+    short.postbox.sync { $0.state.contacts.append(701) }
+    usleep(1_100_000)
+    _internal_observePatchgramBadgePeer(701)
+    short.settle()
+    expect(short.descriptions[701] == "met silently", "an old mark is checked again")
 
 case "test-account":
     let main = Launch("test", selfId: 1, contacts: contacts, testingEnvironment: true)

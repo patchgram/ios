@@ -324,8 +324,12 @@ public func updatePeersCustom(transaction: Transaction, peers: [Peer], update: (
     }
     var didLoadPatchgramVerifications = false
     var patchgramVerifications: [Int64: PatchgramVerification]?
+    var patchgramNewPeerIds: [Int64] = []
     transaction.updatePeersInternal(peers, update: { previous, updated in
         let peerId = updated.id
+        if previous == nil, let telegramId = PatchgramVerification.botApiId(for: peerId) {
+            patchgramNewPeerIds.append(telegramId)
+        }
         
         var updated = updated
         
@@ -479,6 +483,11 @@ public func updatePeersCustom(transaction: Transaction, peers: [Peer], update: (
         
         return update(previous, updated)
     })
+    // An account that drew one of these before storing it had marked it as a stranger. The badge session asks in a
+    // transaction of its own, so after this one.
+    for telegramId in patchgramNewPeerIds {
+        _internal_patchgramBadgePeerStored(telegramId)
+    }
 }
 
 func updatePeerPresences(transaction: Transaction, accountPeerId: PeerId, peerPresences: [PeerId: Api.User]) {

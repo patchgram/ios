@@ -51,5 +51,5 @@ with tempfile.TemporaryDirectory(prefix="patchgram-badge-keys-") as directory:
         print(f"== hash built with {optimization}", flush=True)
         state = build / f"state{optimization}"
         state.mkdir()
-        for step in ["pure", "first", "relaunch", "revoke", "rotate", "after-rotation", "damaged", "oversized", "wrong-key", "reset", "after-reset", "supersede", "test-account"]:
+        for step in ["pure", "first", "relaunch", "revoke", "rotate", "after-rotation", "damaged", "oversized", "wrong-key", "reset", "after-reset", "supersede", "strangers", "test-account"]:
             run(executable, step, state)
