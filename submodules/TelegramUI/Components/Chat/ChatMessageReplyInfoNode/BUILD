@@ -20,6 +20,7 @@ swift_library(
         "//submodules/AccountContext",
         "//submodules/LocalizedPeerData",
         "//submodules/PhotoResources",
+        "//submodules/TelegramUniversalVideoContent",
         "//submodules/TelegramStringFormatting",
         "//submodules/TextFormat",
         "//submodules/InvisibleInkDustNode",

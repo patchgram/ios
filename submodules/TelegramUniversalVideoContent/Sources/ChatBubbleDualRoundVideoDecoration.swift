@@ -50,7 +50,7 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
     private var scan: DualRoundVideoFrameScan?
     private var isScanPending = false
 
-    public init(inset: CGFloat, backgroundImage: UIImage?, metadata: TelegramMediaVideoDisplayMetadata, dimensions: CGSize, duration: Double, tapped: @escaping () -> Void) {
+    public init(inset: CGFloat, backgroundImage: UIImage?, metadata: TelegramMediaVideoDisplayMetadata, dimensions: CGSize, duration: Double, displaysProgress: Bool = true, tapped: @escaping () -> Void) {
         self.tapped = tapped
         self.timeline = DualRoundVideoTimeline(metadata: metadata, duration: duration)
         self.frameSize = dimensions
@@ -111,7 +111,9 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
 
         self.contentContainerNode.view.addSubview(self.mainClipView)
         self.contentContainerNode.layer.addSublayer(self.rimLayer)
-        self.overlayNode.layer.addSublayer(self.progressLayer)
+        if displaysProgress {
+            self.overlayNode.layer.addSublayer(self.progressLayer)
+        }
         self.overlayNode.view.addSubview(self.pipShadowView)
     }
 
@@ -384,7 +386,7 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
     }
 
     /// The frame for the whole video frame so that `rect` of it covers `bounds` (aspect fill).
-    private static func frame(showing rect: CGRect, of frameSize: CGSize, in bounds: CGRect) -> CGRect {
+    static func frame(showing rect: CGRect, of frameSize: CGSize, in bounds: CGRect) -> CGRect {
         guard rect.width > 0.0, rect.height > 0.0 else {
             return bounds
         }

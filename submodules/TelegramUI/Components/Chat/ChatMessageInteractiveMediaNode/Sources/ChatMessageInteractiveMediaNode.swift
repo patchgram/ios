@@ -451,6 +451,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
     public var decoration: UniversalVideoDecoration? {
         return self.videoNodeDecoration
     }
+    private var isDualRoundVideoStillHidden: Bool = false
     public let dateAndStatusNode: ChatMessageDateAndStatusNode
     private var badgeNode: ChatMessageInteractiveMediaBadge?
     
@@ -659,6 +660,19 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
         self.coverFetchDisposable.dispose()
         self.secretTimer?.invalidate()
         self.hlsInlinePlaybackRangeDisposable?.dispose()
+    }
+    
+    /// A two-camera round video changes its shape while it plays, so its still picture must not show from behind it.
+    /// Masked rather than hidden: the image node takes the taps.
+    private func updateDualRoundVideoStillVisibility() {
+        var isHidden = false
+        if let videoNode = self.videoNode, videoNode.decoration is ChatBubbleDualRoundVideoDecoration, videoNode.supernode != nil, !videoNode.isHidden {
+            isHidden = true
+        }
+        if self.isDualRoundVideoStillHidden != isHidden {
+            self.isDualRoundVideoStillHidden = isHidden
+            self.imageNode.layer.mask = isHidden ? CALayer() : nil
+        }
     }
     
     public func isAvailableForGalleryTransition() -> Bool {
@@ -969,6 +983,8 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
             var maxHeight = layoutConstants.image.maxDimensions.height
             var isStory = false
             var isGift = false
+            var isRoundVideo = false
+            var dualRoundVideoStill: DualRoundVideoStill?
             
             let _ = isStory
             
@@ -1000,6 +1016,13 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                     }
                 }
                 unboundSize = CGSize(width: floor(dimensions.cgSize.width * 0.5), height: floor(dimensions.cgSize.height * 0.5))
+                if file.isInstantVideo {
+                    // A round video is square whatever its frame: a two-camera one holds both pictures side by side.
+                    isRoundVideo = true
+                    dualRoundVideoStill = DualRoundVideoStill(file: file)
+                    let side = max(10.0, floor((dualRoundVideoStill?.side ?? min(dimensions.cgSize.width, dimensions.cgSize.height)) * 0.5))
+                    unboundSize = CGSize(width: side, height: side)
+                }
                 if let image = file.videoCover, let dimensions = largestImageRepresentation(image.representations)?.dimensions {
                     unboundSize = CGSize(width: max(10.0, floor(dimensions.cgSize.width * 0.5)), height: max(10.0, floor(dimensions.cgSize.height * 0.5)))
                 } else if file.isSticker || file.isAnimatedSticker || file.isVideoSticker {
@@ -1229,6 +1252,12 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                 }
                                 if additionalWidthConstrainment {
                                     drawingSize.height = drawingSize.width * (1920.0 / 1080.0)
+                                }
+                                if isRoundVideo {
+                                    // The height is capped, the width is not.
+                                    let side = min(boundingSize.width, boundingSize.height)
+                                    boundingSize = CGSize(width: side, height: side)
+                                    drawingSize = boundingSize
                                 }
                             }
                         case .unconstrained:
@@ -1890,8 +1919,14 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                     var videoCorners = corners
                     var imageCorners = corners
                     if let file = media as? TelegramMediaFile, file.isInstantVideo {
-                        videoCorners = ImageCorners(radius: boundingSize.width / 2.0)
+                        // A two-camera video is clipped to its own shape by its decoration and its still picture.
+                        videoCorners = ImageCorners(radius: dualRoundVideoStill != nil ? 0.0 : min(boundingSize.width, boundingSize.height) / 2.0)
                         imageCorners = ImageCorners(radius: 0.0)
+                    }
+                    if let dualRoundVideoStill, let frameSignal = updateImageSignal {
+                        updateImageSignal = { synchronousLoad, highQuality in
+                            return dualRoundVideoStill.image(from: frameSignal(synchronousLoad, highQuality))
+                        }
                     }
                     
                     let arguments = TransformImageArguments(corners: imageCorners, imageSize: drawingSize, boundingSize: boundingSize, intrinsicInsets: UIEdgeInsets(), resizeMode: isInlinePlayableVideo ? .fill(.black) : .blurBackground, emptyColor: emptyColor, custom: patternArguments)
@@ -2040,11 +2075,22 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                     videoNode.canAttachContent = false
                                     videoNode.removeFromSupernode()
                                     strongSelf.videoNode = nil
+                                    strongSelf.updateDualRoundVideoStillVisibility()
                                 }
                                 
                                 if currentReplaceVideoNode, let updatedVideoFile = updateVideoFile {
-                                    let decoration = ChatBubbleVideoDecoration(corners: videoCorners, nativeSize: nativeSize, contentMode: contentMode.bubbleVideoDecorationContentMode, backgroundColor: arguments.emptyColor ?? .black)
-                                    strongSelf.videoNodeDecoration = decoration
+                                    let decoration: UniversalVideoDecoration
+                                    if let dualRoundVideoStill {
+                                        let dualDecoration = ChatBubbleDualRoundVideoDecoration(inset: 0.0, backgroundImage: nil, metadata: dualRoundVideoStill.metadata, dimensions: dualRoundVideoStill.frameSize, duration: dualRoundVideoStill.duration, displaysProgress: false, tapped: {})
+                                        dualDecoration.attachFile(engine: context.engine, file: updatedVideoFile)
+                                        decoration = dualDecoration
+                                        // The gallery's transition matches the plain decoration's corners; without one it fades.
+                                        strongSelf.videoNodeDecoration = nil
+                                    } else {
+                                        let videoDecoration = ChatBubbleVideoDecoration(corners: videoCorners, nativeSize: nativeSize, contentMode: contentMode.bubbleVideoDecorationContentMode, backgroundColor: arguments.emptyColor ?? .black)
+                                        decoration = videoDecoration
+                                        strongSelf.videoNodeDecoration = videoDecoration
+                                    }
                                     let mediaManager = context.sharedContext.mediaManager
                                     
                                     let streamVideo = isMediaStreamable(message: EngineMessage(message), media: updatedVideoFile)
@@ -2101,6 +2147,10 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                     }
                                     let videoNode = UniversalVideoNode(context: context, postbox: context.account.postbox, audioSession: mediaManager.audioSession, manager: mediaManager.universalVideoManager, decoration: decoration, content: videoContent, priority: .embedded)
                                     videoNode.isUserInteractionEnabled = false
+                                    if let dualDecoration = decoration as? ChatBubbleDualRoundVideoDecoration {
+                                        // The picture-in-picture.
+                                        videoNode.addSubnode(dualDecoration.overlayNode)
+                                    }
                                     var firstTime = true
                                     videoNode.ownsContentNodeUpdated = { [weak self] owns in
                                         /*#if DEBUG
@@ -2116,6 +2166,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                                 }
                                             }
                                             videoNode.isHidden = !owns
+                                            strongSelf.updateDualRoundVideoStillVisibility()
                                             if owns {
                                                 videoNode.alpha = 1.0
                                                 videoNode.setBaseRate(1.0)
@@ -2237,6 +2288,10 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                     videoNode.updateLayout(size: arguments.drawingSize, transition: transition.transition)
                                     transition.animator.updateFrame(layer: videoNode.layer, frame: CGRect(origin: CGPoint(), size: imageFrame.size), completion: nil)
                                 }
+                                if let dualDecoration = videoNode.decoration as? ChatBubbleDualRoundVideoDecoration {
+                                    // It lays out its own bounds.
+                                    dualDecoration.overlayNode.position = CGPoint(x: arguments.drawingSize.width / 2.0, y: arguments.drawingSize.height / 2.0)
+                                }
                                 
                                 if strongSelf.visibility && strongSelf.internallyVisible && !presentationData.isPreview {
                                     if !videoNode.canAttachContent {
@@ -2248,6 +2303,12 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                 } else {
                                     videoNode.canAttachContent = false
                                 }
+                            } else if isRoundVideo && !videoCorners.isEmpty {
+                                // Not played in place: the still picture is round too.
+                                strongSelf.imageNode.clipsToBounds = true
+                                strongSelf.imageNode.cornerRadius = videoCorners.topLeft.radius
+                            } else {
+                                strongSelf.imageNode.cornerRadius = 0.0
                             }
                             
                             if displayInlineScrubber, videoTimestamp != nil, let file = media as? TelegramMediaFile, let duration = file.duration, duration > 1.0 {
@@ -2443,6 +2504,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                     displayLinkDispatcher.dispatch {
                                         if let strongSelf = strongSelf, let videoNode = strongSelf.videoNode {
                                             strongSelf.pinchContainerNode.contentNode.insertSubnode(videoNode, aboveSubnode: strongSelf.imageNode)
+                                            strongSelf.updateDualRoundVideoStillVisibility()
                                         }
                                     }
                                 }))

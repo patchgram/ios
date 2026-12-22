@@ -44,6 +44,13 @@ a round video whose metadata has a second camera or a shape other than a circle 
   is blank; the picture-in-picture is shown only while its square holds a picture. A video still streaming follows
   the events alone.
 
+**Link previews** (`ChatMessageInteractiveMediaNode`): a round video there is laid out as a square whatever its frame's
+size, or a circle's corner radius on a wide atlas makes an eye. A two-camera one plays through the same decoration,
+without the progress line, its `overlayNode` (the picture-in-picture) inside the video node. The still picture under it,
+and the only one when autoplay is off, is `DualRoundVideoStill`: the large camera alone, cut out of the atlas in the
+first shape. It is masked out while the video plays, since the shape may change. A reply's thumbnail
+(`ChatMessageReplyInfoNode`) is the same still.
+
 ## Not done
 
 Recording and sending; the official swap path (an arc with the circles parting), sticker flip, glass disc, in-video
