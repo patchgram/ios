@@ -29,29 +29,54 @@ Measured, none of it in the schema:
 
 ## How it is drawn
 
-`TelegramUniversalVideoContent`: `ChatBubbleDualRoundVideoDecoration` replaces `ChatBubbleInstantVideoDecoration` for
+The model, the shapes and the still are in `PhotoResources` (`DualRoundVideoTimeline.swift`,
+`DualRoundVideoStill.swift`). `TelegramUniversalVideoContent`: `ChatBubbleDualRoundVideoDecoration` replaces `ChatBubbleInstantVideoDecoration` for
 a round video whose metadata has a second camera or a shape other than a circle (`chatRoundVideoDecoration` in
 `ChatMessageInteractiveInstantVideoNode`).
 
 - The large picture is the content node itself, moved so the large camera's square fills the bubble and masked to
   the shape. The picture-in-picture is a `PortalView` of the same content node, so the video is decoded once.
-- Shapes are radius profiles (`DualRoundVideoShapePath`, 180 points from the top, clockwise), like the official
-  `DualRoundVideoShapeProfile`, so any shape morphs into any other point by point. The contours are ours.
-- The decoration draws its own progress along the shape; the bubble hides its round ring for such videos (no seek by
-  dragging yet). The picture-in-picture and the progress live in `overlayNode`, which the bubble keeps above its
-  other nodes with the video node's geometry.
+- Shapes are radius profiles (`DualRoundVideoShapePath`, 512 points from the top, clockwise), so any shape morphs into
+  any other point by point. The contours are the official `DualRoundVideoShapeProfile`'s, built the same way: the
+  parametric heart around its center of mass, drawn halfway to a circle and blurred; a hexagon with rounded corners; a
+  superellipse of power 3.5; each scaled to the circle's area, at most 1.06 of the bubble wide and 1.15 tall. So a heart
+  or a hexagon reaches a little past the bubble's square, over the frame's band of edge pixels. A still picture cannot,
+  so stills and link previews scale the shape to fit (`fittingScale`).
+- The playback ring is the plain round video's `InstantVideoRadialStatusNode` given the shape (`setOutline`), as in the
+  official client, so its look, seeking by dragging and the paused dimming are the same for every shape. Measured there:
+  the node lies 1.5 pt inside the video; white at 0.6; a 4 pt line whose middle is 6 pt inside the node, both moving in
+  while paused (`lineMetrics`); the shape moved inwards along its normals, in 720 steps, its profile blurred first where
+  it bends tighter than the inset (`InstantVideoRadialStatusLine`); progress goes by angle, not by length.
+- Not as there: the official ring is a bitmap redrawn by a POP animation, 60 Hz at most. Here the line is a shape layer
+  moved by a display link at the display's full rate while the video plays (Low Power Mode caps it), and the node is
+  larger than the ring (`drawingOutset`; the official node by a tenth of the side), so the paused dimming covers a
+  heart's sides past the square.
+- The picture-in-picture lives in `overlayNode`, which the bubble keeps above its other nodes with the video node's
+  geometry, so it covers the ring where the official client cuts the ring out.
+- The video's square is as large as a plain round video's, as in the official client, which also lets a heart reach 3% of
+  the width past each side. Above and below, the message makes room for every shape the video takes
+  (`chatRoundVideoShapeOutsets`, the official formula), and the video moves down by the room above it.
+- The bubble behind the video is masked to a circle (`ChatMessageInstantVideoBubbleContentNode`, the bubble's background
+  and its wallpaper gradient); for these videos the circle is left out (`chatRoundVideoDisplaysOwnShape`), and only a
+  caption's rows and an expanded transcription keep the bubble.
 - `DualRoundVideoFrameScan` reads the downloaded file once (AVAssetReader) and records per frame whether each square
   is blank; the picture-in-picture is shown only while its square holds a picture. A video still streaming follows
   the events alone.
 
+- The mute icon of a muted preview keeps 8 pt to the shape's outline (`DualRoundVideoShapePath.badgeCenterY`); the
+  official client leaves it 8 pt above the square's bottom, half a point from a squircle's edge.
+
+**Small previews** (the chat list, replies, the pinned message, the panels above the text field, service messages, the
+shared files list, statistics) show the still: `chatMessageVideoThumbnail` always, `mediaGridMessageVideo` with
+`dualRoundVideoStill: true`, since the bubble's own preview needs the whole frame.
+
 **Link previews** (`ChatMessageInteractiveMediaNode`): a round video there is laid out as a square whatever its frame's
 size, or a circle's corner radius on a wide atlas makes an eye. A two-camera one plays through the same decoration,
-without the progress line, its `overlayNode` (the picture-in-picture) inside the video node. The still picture under it,
+its `overlayNode` (the picture-in-picture) inside the video node. The still picture under it,
 and the only one when autoplay is off, is `DualRoundVideoStill`: the large camera alone, cut out of the atlas in the
-first shape. It is masked out while the video plays, since the shape may change. A reply's thumbnail
-(`ChatMessageReplyInfoNode`) is the same still.
+first shape. It is masked out while the video plays, since the shape may change.
 
 ## Not done
 
 Recording and sending; the official swap path (an arc with the circles parting), sticker flip, glass disc, in-video
-reactions; the other places a round video shows up (overlay player, chat list thumbnail, gallery).
+reactions; the other places a round video shows up (overlay player, gallery).

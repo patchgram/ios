@@ -368,7 +368,7 @@ final class StatsMessageItemNode: ListViewItemNode, ItemListItemNode {
                         if let image = contentImageMedia as? TelegramMediaImage {
                             updateImageSignal = mediaGridMessagePhoto(account: item.context.account, userLocation: .peer(message.id.peerId), photoReference: .message(message: MessageReference(message), media: image))
                         } else if let file = contentImageMedia as? TelegramMediaFile {
-                            updateImageSignal = mediaGridMessageVideo(postbox: item.context.account.postbox, userLocation: .peer(message.id.peerId), videoReference: .message(message: MessageReference(message), media: file), autoFetchFullSizeThumbnail: true)
+                            updateImageSignal = mediaGridMessageVideo(postbox: item.context.account.postbox, userLocation: .peer(message.id.peerId), videoReference: .message(message: MessageReference(message), media: file), autoFetchFullSizeThumbnail: true, dualRoundVideoStill: true)
                         }
                     case let .story(_, story):
                         if let peerReference = PeerReference(item.peer) {

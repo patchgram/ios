@@ -302,13 +302,18 @@ public class ChatMessageInstantVideoBubbleContentNode: ChatMessageBubbleContentN
             
             // The video sits a point inside a bubble's edge; without a bubble its frame is the block's edge.
             let videoInset: CGFloat = item.bubbleStyle == .bubbleless ? 0.0 : 1.0
-            let videoFrame = CGRect(origin: CGPoint(x: videoInset, y: videoInset), size: videoLayout.contentSize)
+            // A two-camera video's shape reaches past the video's square, so the message is taller by that much.
+            var shapeOutsets: (top: CGFloat, bottom: CGFloat) = (0.0, 0.0)
+            if !isExpanded, let selectedFile {
+                shapeOutsets = chatRoundVideoShapeOutsets(file: selectedFile, width: displaySize.width)
+            }
+            let videoFrame = CGRect(origin: CGPoint(x: videoInset, y: videoInset + shapeOutsets.top), size: videoLayout.contentSize)
             
             // Patchgram: the offset pins the share button beside the circle, which is right for a
             // round video drawn bare and wrong once a caption gives the message a bubble for the
             // button to sit beside. Dropping it restores the ordinary placement — the one adding a
             // reaction already produced, because that path does not go through this offset.
-            let contentProperties = ChatMessageBubbleContentProperties(hidesSimpleAuthorHeader: false, headerSpacing: 0.0, hidesBackground: .never, forceFullCorners: false, forceAlignment: .none, shareButtonOffset: !item.message.text.isEmpty ? nil : (isExpanded ? nil : CGPoint(x: avatarInset + displaySize.width + 4.0, y: -25.0)), hidesHeaders: !isExpanded, avatarOffset: !isExpanded && isPlaying ? -100.0 : 0.0)
+            let contentProperties = ChatMessageBubbleContentProperties(hidesSimpleAuthorHeader: false, headerSpacing: 0.0, hidesBackground: .never, forceFullCorners: false, forceAlignment: .none, shareButtonOffset: !item.message.text.isEmpty ? nil : (isExpanded ? nil : CGPoint(x: avatarInset + displaySize.width + 4.0, y: -25.0 - shapeOutsets.bottom)), hidesHeaders: !isExpanded, avatarOffset: !isExpanded && isPlaying ? -100.0 : 0.0)
             
             let videoFrameWidth = videoFrame.width + videoInset * 2.0
             
@@ -336,13 +341,21 @@ public class ChatMessageInstantVideoBubbleContentNode: ChatMessageBubbleContentN
                         if isExpanded {
                             finalSize = CGSize(width: fileSize.width + layoutConstants.file.bubbleInsets.left + layoutConstants.file.bubbleInsets.right, height: fileSize.height + layoutConstants.file.bubbleInsets.top + layoutConstants.file.bubbleInsets.bottom)
                         } else {
-                            finalSize = CGSize(width: boundingWidth, height: videoFrame.height + videoInset * 2.0)
+                            finalSize = CGSize(width: boundingWidth, height: videoFrame.height + videoInset * 2.0 + shapeOutsets.top + shapeOutsets.bottom)
                         }
                         finalFileSize = fileSize
                         finalFileApply = fileApply
                     } else {
-                        finalSize = CGSize(width: boundingWidth, height: videoFrame.height + videoInset * 2.0)
+                        finalSize = CGSize(width: boundingWidth, height: videoFrame.height + videoInset * 2.0 + shapeOutsets.top + shapeOutsets.bottom)
                     }
+                    
+                    let displaysOwnShape = item.message.media.contains(where: { media in
+                        if let file = media as? TelegramMediaFile {
+                            return chatRoundVideoDisplaysOwnShape(file: file)
+                        } else {
+                            return false
+                        }
+                    })
                     
                     return (finalSize, { [weak self] animation, synchronousLoads, applyInfo in
                         if let strongSelf = self {
@@ -365,6 +378,12 @@ public class ChatMessageInstantVideoBubbleContentNode: ChatMessageBubbleContentN
                             let maskFrame = CGRect(origin: CGPoint(x: isExpanded ? 1.0 : (incoming ? 7.0 : 1.0), y: isExpanded ? 0.0 : 1.0), size: isExpanded ? bubbleSize : CGSize(width: radius * 2.0, height: radius * 2.0))
                             animation.animator.updateCornerRadius(layer: strongSelf.maskForeground, cornerRadius: maskCornerRadius, completion: nil)
                             animation.animator.updateFrame(layer: strongSelf.maskForeground, frame: maskFrame, completion: nil)
+                            
+                            // A two-camera video has its own shape, which may change as it plays: a circle of the
+                            // bubble would show behind it.
+                            let circleAlpha: CGFloat = displaysOwnShape && !isExpanded ? 0.0 : 1.0
+                            animation.animator.updateAlpha(layer: strongSelf.maskForeground, alpha: circleAlpha, completion: nil)
+                            animation.animator.updateAlpha(layer: strongSelf.backdropMaskForeground, alpha: circleAlpha, completion: nil)
                             
                             let backdropMaskFrame = CGRect(origin: CGPoint(x: isExpanded ? (incoming ? 8.0 : 2.0) : (incoming ? 8.0 : 2.0), y: isExpanded ? 2.0 : 2.0), size: isExpanded ? CGSize(width: bubbleSize.width - 8.0, height: bubbleSize.height - 3.0) : CGSize(width: radius * 2.0, height: radius * 2.0))
                            
@@ -403,7 +422,7 @@ public class ChatMessageInstantVideoBubbleContentNode: ChatMessageBubbleContentN
                             // left behind would punch a hole in the next round video that has no caption.
                             if !item.message.text.isEmpty && !isExpanded {
                                 let captionLeftInset: CGFloat = incoming ? 8.0 : 2.0
-                                let captionTop = maskFrame.maxY
+                                let captionTop = maskFrame.maxY + shapeOutsets.top + shapeOutsets.bottom
                                 let captionFrame = CGRect(
                                     origin: CGPoint(x: captionLeftInset, y: captionTop),
                                     size: CGSize(

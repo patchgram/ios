@@ -2,6 +2,7 @@ import Foundation
 import AVFoundation
 import CoreVideo
 import SwiftSignalKit
+import PhotoResources
 
 /// When each camera's square of a two-camera round video actually holds a picture.
 ///

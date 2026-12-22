@@ -6,15 +6,15 @@ import SwiftSignalKit
 import UniversalMediaPlayer
 import AccountContext
 import TelegramCore
+import PhotoResources
 
 /// The round video bubble for a video recorded with both cameras (layer 240 display metadata).
 ///
 /// A decoded frame is an atlas holding both cameras. The large picture is the content node itself, moved and scaled
 /// so the large camera's square fills the bubble and clipped to the current shape; the picture-in-picture mirrors the
 /// same content node through a portal, moved so the other square fills it. Both follow the playback position through
-/// the video's display events. The bubble draws its own playback progress along the shape's outline (the round ring
-/// of a plain round video would cut across any other shape), in `overlayNode`, which the bubble keeps above its other
-/// nodes with the video node's geometry.
+/// the video's display events. The picture-in-picture lives in `overlayNode`, which the bubble keeps above its other
+/// nodes with the video node's geometry. The bubble's own playback ring follows `shape` (`shapeUpdated`).
 public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration {
     public let backgroundNode: ASDisplayNode? = nil
     public let contentContainerNode: ASDisplayNode
@@ -24,13 +24,11 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
     private let tapped: () -> Void
     private let timeline: DualRoundVideoTimeline
     private let frameSize: CGSize
-    private let fileDuration: Double
 
     private let mainClipView: UIView
     private let mainMaskLayer: CAShapeLayer
     private let sourceView: PortalSourceView
     private let rimLayer: CAShapeLayer
-    private let progressLayer: CAShapeLayer
     private let pipShadowView: UIView
     private let pipClipView: UIView
     private let pipBorderLayer: CAShapeLayer
@@ -46,15 +44,22 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
     private var appliedState: DualRoundVideoDisplayState?
     private var appliedSize: CGSize?
 
+    /// The shape on screen.
+    public var shape: TelegramMediaVideoDisplayMetadata.Shape {
+        return self.appliedState?.shape ?? self.timeline.state(at: 0.0).0.shape
+    }
+
+    /// Called when `shape` changes, with whether the change morphs or jumps.
+    public var shapeUpdated: ((Bool) -> Void)?
+
     private var scanDisposable: Disposable?
     private var scan: DualRoundVideoFrameScan?
     private var isScanPending = false
 
-    public init(inset: CGFloat, backgroundImage: UIImage?, metadata: TelegramMediaVideoDisplayMetadata, dimensions: CGSize, duration: Double, displaysProgress: Bool = true, tapped: @escaping () -> Void) {
+    public init(inset: CGFloat, backgroundImage: UIImage?, metadata: TelegramMediaVideoDisplayMetadata, dimensions: CGSize, duration: Double, fitsShape: Bool = false, tapped: @escaping () -> Void) {
         self.tapped = tapped
         self.timeline = DualRoundVideoTimeline(metadata: metadata, duration: duration)
         self.frameSize = dimensions
-        self.fileDuration = duration
 
         self.contentContainerNode = ASDisplayNode()
 
@@ -70,13 +75,6 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
         self.rimLayer.fillColor = nil
         self.rimLayer.strokeColor = UIColor(white: 1.0, alpha: 0.28).cgColor
         self.rimLayer.lineWidth = 1.5
-
-        self.progressLayer = CAShapeLayer()
-        self.progressLayer.fillColor = nil
-        self.progressLayer.strokeColor = UIColor(white: 1.0, alpha: 0.9).cgColor
-        self.progressLayer.lineWidth = 2.0
-        self.progressLayer.lineCap = .round
-        self.progressLayer.strokeEnd = 0.0
 
         self.pipShadowView = UIView()
         self.pipShadowView.layer.shadowColor = UIColor.black.cgColor
@@ -111,10 +109,15 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
 
         self.contentContainerNode.view.addSubview(self.mainClipView)
         self.contentContainerNode.layer.addSublayer(self.rimLayer)
-        if displaysProgress {
-            self.overlayNode.layer.addSublayer(self.progressLayer)
-        }
         self.overlayNode.view.addSubview(self.pipShadowView)
+
+        if fitsShape {
+            // As its still picture is drawn (`DualRoundVideoStill`).
+            let scale = DualRoundVideoShapePath.fittingScale(shape: self.timeline.initialState.shape)
+            let transform = CATransform3DMakeScale(scale, scale, 1.0)
+            self.contentContainerNode.layer.sublayerTransform = transform
+            self.overlayNode.layer.sublayerTransform = transform
+        }
     }
 
     deinit {
@@ -181,7 +184,6 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
 
         let state = self.appliedState ?? self.timeline.state(at: self.currentTime()).state
         self.apply(state: state, previous: self.appliedState, size: size, animated: false)
-        self.updateProgress()
     }
 
     public func setStatus(_ status: Signal<MediaPlayerStatus?, NoError>) {
@@ -230,24 +232,7 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
         return max(0.0, timestamp)
     }
 
-    private func updateProgress() {
-        let duration = (self.status?.duration).flatMap { $0 > 0.0 ? $0 : nil } ?? self.fileDuration
-        let progress: CGFloat
-        if self.status != nil, duration > 0.0 {
-            progress = CGFloat(min(1.0, max(0.0, self.currentTime() / duration)))
-        } else {
-            progress = 0.0
-        }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        self.progressLayer.strokeEnd = progress
-        self.progressLayer.opacity = progress > 0.0 ? 1.0 : 0.0
-        CATransaction.commit()
-    }
-
     private func tick() {
-        self.updateProgress()
-
         let time = self.currentTime()
         var (state, index) = self.timeline.state(at: time)
         if state.pip {
@@ -287,14 +272,13 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
         let bounds = CGRect(origin: CGPoint(), size: size)
         let frameSize = self.frameSize.width > 0.0 && self.frameSize.height > 0.0 ? self.frameSize : size
 
-        // The outline: the mask, the rim and the progress all morph point by point.
+        // The outline: the mask and the rim morph point by point, and the bubble's playback ring with them.
         let shapeChanged = previousState?.shape != state.shape
         if shapeChanged || sizeChanged {
             let mainPath = DualRoundVideoShapePath.path(shape: state.shape, in: bounds)
             let rimPath = DualRoundVideoShapePath.path(shape: state.shape, in: bounds, inset: 0.75)
-            let progressPath = DualRoundVideoShapePath.path(shape: state.shape, in: bounds, inset: 4.0)
             let animateShape = animated && shapeChanged && !sizeChanged
-            for (layer, path) in [(self.mainMaskLayer, mainPath), (self.rimLayer, rimPath), (self.progressLayer, progressPath)] {
+            for (layer, path) in [(self.mainMaskLayer, mainPath), (self.rimLayer, rimPath)] {
                 let fromPath = layer.presentation()?.path ?? layer.path
                 layer.frame = bounds
                 layer.path = path
@@ -302,12 +286,15 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
                     layer.animateSpring(from: fromPath, to: path, keyPath: "path", duration: 0.55, damping: 100.0)
                 }
             }
+            if shapeChanged {
+                self.shapeUpdated?(animateShape)
+            }
         }
 
         // The large picture.
         self.mainClipView.frame = bounds
         let mainRect = state.mainRect ?? CGRect(origin: CGPoint(), size: frameSize)
-        let sourceFrame = ChatBubbleDualRoundVideoDecoration.frame(showing: mainRect, of: frameSize, in: bounds)
+        let sourceFrame = DualRoundVideoStill.frame(showing: mainRect, of: frameSize, in: bounds)
         self.sourceView.frame = sourceFrame
         if let contentNode = self.contentNode {
             let contentFrame = CGRect(origin: CGPoint(), size: sourceFrame.size)
@@ -333,7 +320,7 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
 
             // The portal draws the source view at its own origin and size: scale it so the picture-in-picture's
             // square fills the circle.
-            let showing = ChatBubbleDualRoundVideoDecoration.frame(showing: pipRect, of: frameSize, in: pipBounds)
+            let showing = DualRoundVideoStill.frame(showing: pipRect, of: frameSize, in: pipBounds)
             portalView.view.bounds = CGRect(origin: CGPoint(), size: sourceFrame.size)
             portalView.view.center = CGPoint(x: showing.midX, y: showing.midY)
             portalView.view.transform = CGAffineTransform(scaleX: showing.width / max(1.0, sourceFrame.width), y: showing.height / max(1.0, sourceFrame.height))
@@ -383,18 +370,5 @@ public final class ChatBubbleDualRoundVideoDecoration: UniversalVideoDecoration 
             let clamped = CGPoint(x: min(max(pipCenter.x, diameter / 2.0), size.width - diameter / 2.0), y: min(max(pipCenter.y, diameter / 2.0), size.height - diameter / 2.0))
             return CGRect(x: clamped.x - diameter / 2.0, y: clamped.y - diameter / 2.0, width: diameter, height: diameter)
         }
-    }
-
-    /// The frame for the whole video frame so that `rect` of it covers `bounds` (aspect fill).
-    static func frame(showing rect: CGRect, of frameSize: CGSize, in bounds: CGRect) -> CGRect {
-        guard rect.width > 0.0, rect.height > 0.0 else {
-            return bounds
-        }
-        let scale = max(bounds.width / rect.width, bounds.height / rect.height)
-        let width = frameSize.width * scale
-        let height = frameSize.height * scale
-        let originX = bounds.midX - (rect.midX * scale)
-        let originY = bounds.midY - (rect.midY * scale)
-        return CGRect(x: originX, y: originY, width: width, height: height)
     }
 }

@@ -735,15 +735,6 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                     
                     strongSelf.media = updatedFile
                     
-                    if let infoBackgroundImage = strongSelf.infoBackgroundNode.image, let muteImage = strongSelf.muteIconNode.image {
-                        let infoWidth = muteImage.size.width
-                        let infoBackgroundFrame = CGRect(origin: CGPoint(x: floorToScreenPixels(displayVideoFrame.minX + (displayVideoFrame.size.width - infoWidth) / 2.0), y: displayVideoFrame.maxY - infoBackgroundImage.size.height - 8.0), size: CGSize(width: infoWidth, height: infoBackgroundImage.size.height))
-                        animation.animator.updateFrame(layer: strongSelf.infoBackgroundNode.layer, frame: infoBackgroundFrame, completion: nil)
-                        
-                        let muteIconFrame = CGRect(origin: CGPoint(x: infoBackgroundFrame.width - muteImage.size.width, y: 0.0), size: muteImage.size)
-                        strongSelf.muteIconNode.frame = muteIconFrame
-                    }
-                    
                     if let updatedFile = updatedFile, updatedMedia {
                         if let resource = updatedFile.previewRepresentations.first?.resource {
                             strongSelf.fetchedThumbnailDisposable.set(item.context.engine.resources.fetch(reference: FileMediaReference.message(message: MessageReference(item.message), media: updatedFile).resourceReference(resource), userLocation: .peer(item.message.id.peerId), userContentType: .video).startStrict())
@@ -842,6 +833,10 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                             if let decoration = videoNode.decoration as? ChatBubbleDualRoundVideoDecoration {
                                 strongSelf.dualRoundVideoOverlayNode = decoration.overlayNode
                                 strongSelf.addSubnode(decoration.overlayNode)
+                                decoration.shapeUpdated = { [weak strongSelf] animated in
+                                    strongSelf?.updatePlaybackStatusOutline(animated: animated)
+                                    strongSelf?.updateMuteBadge(shapeChange: animated)
+                                }
                                 decoration.attachFile(engine: item.context.engine, file: telegramFile)
                             }
                             strongSelf.insertSubnode(videoNode, belowSubnode: previousVideoNode ?? strongSelf.dateAndStatusNode)
@@ -855,7 +850,7 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                                     strongSelf.insertSubnode(strongSelf.secretVideoPlaceholder, belowSubnode: videoNode)
                                 }
                             } else if item.presentationData.isPreview {
-                                let updatedSecretPlaceholderSignal = chatMessageVideo(postbox: item.context.account.postbox, userLocation: .peer(item.message.id.peerId), videoReference: .message(message: MessageReference(item.message), media: telegramFile), synchronousLoad: true)
+                                let updatedSecretPlaceholderSignal = chatMessageVideo(postbox: item.context.account.postbox, userLocation: .peer(item.message.id.peerId), videoReference: .message(message: MessageReference(item.message), media: telegramFile), synchronousLoad: true, dualRoundVideoStill: true)
                                 strongSelf.secretVideoPlaceholder.displaysAsynchronously = false
                                 strongSelf.secretVideoPlaceholder.setSignal(updatedSecretPlaceholderSignal, attemptSynchronously: true)
                                 if strongSelf.secretVideoPlaceholder.supernode == nil {
@@ -1058,6 +1053,7 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                         }
                         animation.animator.updatePosition(layer: videoNode.layer, position: displayVideoFrame.center, completion: nil)
                         videoNode.updateLayout(size: arguments.boundingSize, transition: animation.transition)
+                        strongSelf.updateMuteBadge(animator: animation.animator)
                         if let overlayNode = strongSelf.dualRoundVideoOverlayNode {
                             overlayNode.bounds = CGRect(origin: CGPoint(), size: videoFrame.size)
                             animation.animator.updateScale(layer: overlayNode.layer, scale: imageScale, completion: nil)
@@ -1287,6 +1283,61 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
         if let replyInfoNode = self.replyInfoNode {
             transition.updateAlpha(node: replyInfoNode, alpha: alpha)
         }
+    }
+    
+    /// The mute icon at the bottom of a muted preview, as far from the outline of a two-camera video's shape as from a
+    /// circle's.
+    private func muteBadgeFrame(videoFrame: CGRect) -> CGRect? {
+        guard let backgroundImage = self.infoBackgroundNode.image, let muteImage = self.muteIconNode.image else {
+            return nil
+        }
+        let size = CGSize(width: muteImage.size.width, height: backgroundImage.size.height)
+        let inset: CGFloat = 8.0
+        var originY = videoFrame.maxY - size.height - inset
+        if let decoration = self.videoNode?.decoration as? ChatBubbleDualRoundVideoDecoration {
+            let centerY = DualRoundVideoShapePath.badgeCenterY(shape: decoration.shape, in: videoFrame, clearance: max(size.width, size.height) * 0.5 + inset)
+            originY = floorToScreenPixels(centerY - size.height * 0.5)
+        }
+        return CGRect(origin: CGPoint(x: floorToScreenPixels(videoFrame.minX + (videoFrame.width - size.width) / 2.0), y: originY), size: size)
+    }
+    
+    private func updateMuteBadge(animator: ControlledTransitionAnimator) {
+        guard let videoFrame = self.videoFrame, let frame = self.muteBadgeFrame(videoFrame: videoFrame) else {
+            return
+        }
+        animator.updateFrame(layer: self.infoBackgroundNode.layer, frame: frame, completion: nil)
+        if let muteImage = self.muteIconNode.image {
+            self.muteIconNode.frame = CGRect(origin: CGPoint(x: frame.width - muteImage.size.width, y: 0.0), size: muteImage.size)
+        }
+    }
+    
+    /// Moves the mute icon after the shape changed as the video plays, in step with the shape's own morph.
+    private func updateMuteBadge(shapeChange animated: Bool) {
+        guard let videoFrame = self.videoFrame, let frame = self.muteBadgeFrame(videoFrame: videoFrame) else {
+            return
+        }
+        let layer = self.infoBackgroundNode.layer
+        let previousPosition = layer.presentation()?.position ?? layer.position
+        layer.position = frame.center
+        if animated {
+            layer.animateSpring(from: NSValue(cgPoint: previousPosition), to: NSValue(cgPoint: frame.center), keyPath: "position", duration: 0.55, damping: 100.0)
+        }
+    }
+    
+    /// A two-camera video's ring follows the video's shape.
+    private func playbackStatusOutline(videoFrame: CGRect) -> InstantVideoRadialStatusOutline? {
+        guard let decoration = self.videoNode?.decoration as? ChatBubbleDualRoundVideoDecoration else {
+            return nil
+        }
+        // A shape reaches up to 6% of half the side past the video's square.
+        return InstantVideoRadialStatusOutline(radii: DualRoundVideoShapePath.radii(shape: decoration.shape), contentOutset: playbackStatusInset, drawingOutset: ceil(videoFrame.width * 0.04))
+    }
+    
+    private func updatePlaybackStatusOutline(animated: Bool) {
+        guard let playbackStatusNode = self.playbackStatusNode, let videoFrame = self.videoFrame else {
+            return
+        }
+        playbackStatusNode.setOutline(self.playbackStatusOutline(videoFrame: videoFrame), animated: animated)
     }
     
     private func updateStatus(animator: ControlledTransitionAnimator? = nil) {
@@ -1592,13 +1643,14 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                 
                 self.playbackStatusNode = playbackStatusNode
             }
-            // A two-camera video draws its progress along its own shape.
-            playbackStatusNode.isHidden = self.dualRoundVideoOverlayNode != nil
-            let playbackStatusFrame = videoFrame.insetBy(dx: 1.5, dy: 1.5)
+            let playbackStatusOutline = self.playbackStatusOutline(videoFrame: videoFrame)
+            playbackStatusNode.setOutline(playbackStatusOutline, animated: false)
+            let playbackStatusFrameInset = playbackStatusInset - (playbackStatusOutline?.drawingOutset ?? 0.0)
+            let playbackStatusFrame = videoFrame.insetBy(dx: playbackStatusFrameInset, dy: playbackStatusFrameInset)
             if playbackStatusNode.bounds.width > 0.0 && playbackStatusNode.bounds.width != playbackStatusFrame.width, let animator {
                 animator.animateScale(layer: playbackStatusNode.layer, from: playbackStatusNode.bounds.width / playbackStatusFrame.width, to: 1.0, completion: nil)
             }
-            playbackStatusNode.bounds = playbackStatusFrame
+            playbackStatusNode.bounds = CGRect(origin: CGPoint(), size: playbackStatusFrame.size)
             if let animator {
                 animator.updatePosition(layer: playbackStatusNode.layer, position: playbackStatusFrame.center, completion: nil)
             } else {
@@ -2494,13 +2546,32 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
     }
 }
 
+/// How far the playback ring's node lies inside the video.
+private let playbackStatusInset: CGFloat = 1.5
+
+/// Whether a round video is drawn in the shape its metadata names (a two-camera one) rather than as a plain circle.
+public func chatRoundVideoDisplaysOwnShape(file: TelegramMediaFile) -> Bool {
+    guard file.isInstantVideo, let metadata = file.videoDisplayMetadata, file.dimensions != nil else {
+        return false
+    }
+    return DualRoundVideoTimeline(metadata: metadata, duration: file.duration ?? 0.0).isDual
+}
+
+/// The room a round video `width` points wide needs above and below its square for its shapes. It covers every shape the
+/// video takes, so the message keeps its height while the shape changes.
+public func chatRoundVideoShapeOutsets(file: TelegramMediaFile, width: CGFloat) -> (top: CGFloat, bottom: CGFloat) {
+    guard chatRoundVideoDisplaysOwnShape(file: file), let metadata = file.videoDisplayMetadata else {
+        return (0.0, 0.0)
+    }
+    let timeline = DualRoundVideoTimeline(metadata: metadata, duration: file.duration ?? 0.0)
+    let overflow = DualRoundVideoShapePath.verticalOverflow(shapes: [timeline.initialState.shape] + timeline.steps.map(\.state.shape))
+    return (ceil(overflow.top * width), ceil(overflow.bottom * width))
+}
+
 /// The bubble decoration for a round video: a two-camera one (layer 240 display metadata) gets its own.
 private func chatRoundVideoDecoration(file: TelegramMediaFile, backgroundImage: UIImage?, tapped: @escaping () -> Void) -> UniversalVideoDecoration {
-    if let metadata = file.videoDisplayMetadata, let dimensions = file.dimensions {
-        let timeline = DualRoundVideoTimeline(metadata: metadata, duration: file.duration ?? 0.0)
-        if timeline.isDual {
-            return ChatBubbleDualRoundVideoDecoration(inset: 2.0, backgroundImage: backgroundImage, metadata: metadata, dimensions: dimensions.cgSize, duration: file.duration ?? 0.0, tapped: tapped)
-        }
+    if chatRoundVideoDisplaysOwnShape(file: file), let metadata = file.videoDisplayMetadata, let dimensions = file.dimensions {
+        return ChatBubbleDualRoundVideoDecoration(inset: 2.0, backgroundImage: backgroundImage, metadata: metadata, dimensions: dimensions.cgSize, duration: file.duration ?? 0.0, tapped: tapped)
     }
     return ChatBubbleInstantVideoDecoration(inset: 2.0, backgroundImage: backgroundImage, tapped: tapped)
 }

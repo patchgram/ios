@@ -2081,7 +2081,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                 if currentReplaceVideoNode, let updatedVideoFile = updateVideoFile {
                                     let decoration: UniversalVideoDecoration
                                     if let dualRoundVideoStill {
-                                        let dualDecoration = ChatBubbleDualRoundVideoDecoration(inset: 0.0, backgroundImage: nil, metadata: dualRoundVideoStill.metadata, dimensions: dualRoundVideoStill.frameSize, duration: dualRoundVideoStill.duration, displaysProgress: false, tapped: {})
+                                        let dualDecoration = ChatBubbleDualRoundVideoDecoration(inset: 0.0, backgroundImage: nil, metadata: dualRoundVideoStill.metadata, dimensions: dualRoundVideoStill.frameSize, duration: dualRoundVideoStill.duration, fitsShape: true, tapped: {})
                                         dualDecoration.attachFile(engine: context.engine, file: updatedVideoFile)
                                         decoration = dualDecoration
                                         // The gallery's transition matches the plain decoration's corners; without one it fades.
