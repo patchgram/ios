@@ -507,3 +507,143 @@ The RichTextEditor SwiftPM package keeps its own suite (`swift test` / `Scripts/
 test target puts the module's private headers on its search path).
 
 Most modules still have no tests.
+
+## Test targets and how to run the host ones
+
+Pure C++ units have host `cc_test`s that bypass Make.py entirely (macOS build, no codesigning):
+`./build-input/bazel-9.2.0-darwin-arm64 test //submodules/TgVoipWebrtc:broadcast_audio_core_test --test_output=all`
+(likewise `:mtproto_dtls_transport_test`, the AV1 ones `:svt_av1_encoder_test`, `:av1_round_trip_test`,
+`:av1_videotoolbox_decoder_test`, `:av1_platform_factories_test`, `:av1_send_codec_test`, `:av1_encoder_fallback_test`, the 1:1 call's
+`:video_stats_log_test`, the debug playout recording's `:call_playout_recorder_test` (`TG_CALL_PLAYOUT_WAV=1`), the iOS camera capturer's frame rotation `:camera_frame_rotation_test`, group AV1's
+`:group_video_payload_types_test`, `:av1_top_stream_encoder_test`, `:av1_top_layer_factory_test`,
+`:group_av1_decision_test` and
+`//third-party/svt-av1:svt_av1_api_test`, and outside tgcalls `//third-party/libprisma:SyntaxHighlighterTests` and
+`//third-party/webrtc:neteq_normal_test`, NetEq in our WebRTC fork, whose header gives the ASan flags it needs; Opus
+DRED in group calls: `//third-party/opus:opus_dred_smoke_test`, `//third-party/webrtc:opus_dred_encoder_test`,
+`:opus_dred_decoder_test`, `:neteq_dred_test`, `//submodules/TgVoipWebrtc:group_opus_dred_test` (and
+`:group_opus_dred_unavailable_test`, the same against a build without DRED; libopus is built without its neural
+weights, which these read from the blob `//third-party/opus:opus_dnn_weights`), and the quality report
+`bazel run //third-party/webrtc:opus_dred_quality`, design `docs/superpowers/specs/2026-11-26-opus-dred-group-calls-design.md`).
+`//third-party/libprisma:SyntaxHighlighterTests` (added 2026-09-25) compiles only libprisma's pure-C++ core
+(not `Syntaxer.mm`, which needs UIKit) plus header-only `boost_regex`, loads the real shipped
+`grammars.dat` (passed via the target's `args = ["$(location Resources/grammars.dat)"]`), and pins the
+**code-block highlighter recursion bound** — highlighting a `brightscript` block whose grammar has a
+token cycle used to recurse `tokenize()`/`matchGrammar()` without limit and kill the process with a
+stack overflow (a remote DoS: the block is highlighted on receipt). `SyntaxHighlighter::kMaxTokenizeDepth`
+(128; ~1.1 KiB of stack per level, measured) caps it and degrades gracefully to plain text at the cap.
+Upstream `TelegramMessenger/libprisma` does **not** fix this (checked at HEAD 07ff1fcc, 2026-09-21):
+the recursion has no bound there and the regenerated `grammars.dat` still ships the cycle, so pulling
+upstream is not a substitute for the cap. The tgcalls ones follow a plain `CHECK_TRUE` + `main()` pattern, are listed
+explicitly in `submodules/TgVoipWebrtc/BUILD` (group sources are not globbed), and must be added to the
+`exclude:` list in `tgcalls/Package.swift` so SwiftPM does not compile their `main()`. The first run compiles
+WebRTC for the host (~2.5 min); later runs take seconds. Note the binary is version-stamped and
+arch-suffixed (`bazel-9.2.0-darwin-arm64` since 2026-09-14, was `bazel-8.4.2-darwin-arm64`), not the
+bare `bazel-8.4.2` the tgcalls CLAUDE.md names; `versions.json` is the single pin.
+
+Host `swift_test`s run the same way (`… bazel-9.2.0-darwin-arm64 test //submodules/MetalEngine:MetalPipelineCacheTests`; one test
+via `--test_filter=MetalPipelineCacheTests/<name>`, comma lists are not supported): `MetalPipelineCacheTests` (runs
+on the Mac's GPU), `//submodules/MTProtoRustEngine:MTProtoRustEngineMappingTests`,
+`//submodules/UrlWhitelist:UrlWhitelistTests`, `//submodules/MosaicLayout:MosaicLayoutTests` (the album mosaic engine),
+`//third-party/widget-sandbox:WidgetSandboxIntlTests`,
+`//submodules/TelegramUI/Components/Chat/ChatInputDictationEngine:ChatInputDictationEngineTests` (tinyasr + tinylid with
+their real models: the dictation's language choice, coordinator and replayed clips),
+`//submodules/TelegramUI/Components/StreamingTextReveal:StreamingTextRevealTests` (the streamed-message reveal pace),
+`//Tests/WatchAppModel:WatchAppModelTests` (the embedded watch app's message model, `Telegram/CLAUDE.md`),
+`//submodules/TelegramUI/Components/ChatList/ChatListV2Model:ChatListV2ModelTests` (chat list v2's rules),
+`//submodules/TelegramUI/Components/MediaEditor/StoryCaptionsModel:StoryCaptionsModelTests` (story captions' phrasing and wrapping),
+`//submodules/TelegramAudio:AudioSessionConcurrencyPolicyTests` (the concurrent audio session's policy),
+`//submodules/TelegramUI/Components/PeerInfo/PeerInfoVisualMediaPaneNode:GiftSearchIndexTests` (the gift grid's search index),
+`//submodules/TelegramUI/Components/Chat/TopMessageReactions:ReactionMenuFilesTests` (a message menu's reactions never wait for the server).
+
+`MetalPipelineCacheTests` (added 2026-10-01) compiles only
+`MetalPipelineCache.swift` + `MetalBinaryArchiveSerialization.swift` and runs on the Mac's GPU, because
+the simulator has no binary archives (serializing fails an assertion there). It pins an **Apple bug**: a
+`MTLBinaryArchive.serialize(to:)` whose final file move fails does not throw — Metal frees the error on
+the compiler's reply thread and the caller crashes retaining it (device crash on iOS 26.3, reproduced on
+macOS 27). `MetalBinaryArchiveSerialization` hooks that one `NSFileManager` call to keep the error alive;
+the target sets `NSZombieEnabled` so a regression fails deterministically.
+
+`//submodules/UrlWhitelist:UrlWhitelistTests` (added 2026-10-06) is a host `swift_test` like
+`MTProtoRustEngineMappingTests`, run the same way. It pins `externalUrlWithLoginPart`, the check that
+makes opening a link with a login part in front of its host ask first: in
+`https://telegram.org∕test∕@evil.org` the `∕` (U+2215) is not a slash, so `telegram.org∕test∕` is a user
+name and the link opens evil.org. The check runs in the external-URL opener (`openExternalUrlImpl`),
+which every external link leaves through, including the openers that never ask about anything (admin
+log, Instant View), and its parse is the opener's own (`canonicalExternalUrl`, now in `UrlWhitelist`).
+The prompts in `openUserGeneratedUrl` and `TextLinkHandling` also flag such links. Every prompt, and
+the title of every long-press link menu (`displayUrlRevealingLoginPart`; Copy still copies the link as
+written), shows the address without the login part, and accepting a prompt records the address
+(`noteLoginPartConfirmed`) so the opener does not ask a second time. The check stays out of `parseUrl`,
+whose `concealed` flag also makes the shared-links list title a link with its whole address instead of
+its host.
+
+**App-side `ios_unit_test` targets**, each run via `--target` (what each one pins, and what app code can and cannot do
+in a test process: [`docs/app-unit-tests.md`](docs/app-unit-tests.md)): `//submodules/TextFormat:TextFormatTests`,
+`//submodules/Postbox:PostboxTests` (add new Postbox regression tests under `submodules/Postbox/Tests/`),
+`//submodules/TelegramCallsUI:TelegramCallsUITests`, `//submodules/TelegramVoip:TelegramVoipTests`,
+`//submodules/TelegramAudio:TelegramAudioTests`,
+`//submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode:ChatTextInputPanelNodeTests`,
+`//submodules/TelegramUI/Components/Chat/ChatMessageTextBubbleContentNode:ChatMessageTextBubbleContentNodeTests`,
+`//submodules/TelegramUI/Components/PeerInfo/PeerInfoPaneNode:PeerInfoPaneNodeTests`,
+`//submodules/TelegramUI/Components/PeerInfo/ProfileModel:ProfileModelTests`,
+`//submodules/TelegramUI/Components/PeerInfo/ProfileMotion:ProfileMotionTests`,
+`//Telegram/NotificationService:NotificationServiceTests`, `//Telegram:IntentsExtensionTests`,
+`//Telegram:WidgetExtensionTests`,
+`//submodules/TelegramUI/Components/Chat/EditableTokenListNode:EditableTokenListNodeTests`,
+`//submodules/PeerAvatarGalleryUI:PeerAvatarGalleryUITests`, `//submodules/GalleryUI:GalleryUITests`,
+`//submodules/MediaPlayer:UniversalMediaPlayerTests`,
+`//submodules/UndoUI:UndoUITests`, `//submodules/SearchBarNode:SearchBarNodeTests`,
+`//submodules/AttachmentUI:AttachmentUITests`,
+`//submodules/WebUI:WebUITests`,
+`//submodules/UrlHandling:UrlHandlingTests`,
+`//submodules/ListSectionHeaderNode:ListSectionHeaderNodeTests`,
+`//submodules/ShareItems:ShareItemsTests`,
+`//submodules/ContactsPeerItem:ContactsPeerItemTests`,
+`//submodules/ContactListUI:ContactListUITests`,
+`//submodules/PeerInfoUI:PeerInfoUITests`,
+`//submodules/TelegramUI/Components/ChatControllerInteraction:ChatControllerInteractionTests`,
+`//submodules/ReactionSelectionNode:ReactionContextGeometryTests`,
+`//submodules/TelegramUI/Components/ContextControllerImpl:ContextControllerImplTests`,
+`//submodules/PasswordSetupUI:PasswordSetupUITests`,
+`//submodules/ItemListUI:ItemListUITests`,
+`//submodules/ItemListPeerActionItem:ItemListPeerActionItemTests`,
+`//submodules/LegacyMediaPickerUI:LegacyMediaPickerUITests`,
+`//submodules/TelegramUI/Components/ChatTitleView:ChatTitleViewTests`,
+`//submodules/TelegramUI/Components/Chat/ChatEmptyNode:ChatEmptyNodeTests`,
+`//submodules/TelegramUI/Components/Chat/ChatHistoryListViewBackend:ChatHistoryListViewBackendTests`,
+`//submodules/TelegramUI/Components/InteractiveTextComponent:InteractiveTextComponentTests`,
+`//submodules/TelegramUI/Components/Chat/ChatSendStarsScreen:ChatSendStarsScreenTests`,
+`//submodules/TelegramUI/Components/Stories/StoryContainerScreen:StoryContainerScreenTests`,
+`//submodules/TelegramUI/Components/PeerAllowedReactionsScreen:PeerAllowedReactionsScreenTests`,
+`//submodules/TelegramUI/Components/PeerInfo/PeerInfoRatingComponent:PeerInfoRatingComponentTests`,
+`//submodules/TelegramUI/Components/LegacyMessageInputPanel:LegacyMessageInputPanelTests`,
+`//submodules/TelegramUI/Components/VideoMessageCameraScreen:VideoMessageCameraScreenTests`,
+`//submodules/TelegramUI/Components/EntityKeyboard:EntityKeyboardTests`,
+`//submodules/TelegramUI/Components/MediaGrid:MediaGridAccessibilityTests`,
+`//submodules/SparseItemGrid:SparseItemGridTests`,
+`//submodules/TelegramUI/Components/DCTMultiAnimationRendererImpl:DCTMultiAnimationRendererImplTests`,
+`//submodules/TelegramUI/Components/DCTAnimationCacheImpl:DCTAnimationCacheImplTests`,
+`//submodules/TelegramPresentationData:TelegramPresentationDataTests`,
+`//submodules/TranslateUI:TranslateUITests`,
+`//submodules/TelegramUI/Components/TextProcessingScreen:TextProcessingScreenTests`,
+`//submodules/TelegramUI/Components/ShareScreen:ShareScreenTests`,
+`//submodules/TelegramUI/Components/Chat/ChatCompanion:ChatCompanionTests`,
+`//submodules/TelegramUI/Components/GlassBackgroundComponent:GlassBackgroundComponentTests`,
+`//submodules/TelegramUI/Components/Chat/ChatSideListPanel:ChatSideListPanelTests`,
+`//submodules/TelegramUI/Components/PeerInfo/AccountPeerContextItem:AccountPeerContextItemTests`,
+`//submodules/TelegramUI/Components/Stories/StoryFooterPanelComponent:StoryFooterPanelComponentTests`,
+`//submodules/TelegramUI/Components/MediaScrubberComponent:MediaScrubberComponentTests`,
+`//submodules/TelegramUI/Components/ChatList/ChatListV2ListHost:ChatListV2ListHostTests`,
+`//submodules/TelegramUI/Components/MotionBake:MotionBakeTests` (a layer subtree recorded onto a flight: the chat list's and
+News's headers),
+`//submodules/TelegramUI/Components/ListViewItemCoreListHost:ListViewItemCoreListHostTests`,
+`//submodules/TelegramUI/Components/MinimizedContainer:MinimizedContainerTests`,
+`//submodules/MtProtoKit:MtProtoKitTests` (also `swift test` in `submodules/MtProtoKit` on macOS), and the targets the
+subsystem guides name. `PresentationStrings` cannot be built in a test process (it asserts without the app bundle's
+`PresentationStrings.data`), so keep a decision under test strings-free. The RichTextEditor SwiftPM package keeps its
+own suite (`swift test` / `Scripts/iostest.sh`). Most modules still have no tests.
+
+## Notes
+
+- `ChatTextInputPanelNodeTests`: linking the panel into a test bundle needed `MediaPlayer` declared on `LegacyComponents`.
+- `PeerAvatarGalleryUITests` (making an older photo the main one): the result's user list does not carry the new photo for the account itself, so the same transaction also sets `TelegramUser.photo` from the returned photo; without that the record changed only in a later transaction and every avatar downloaded the photo again.

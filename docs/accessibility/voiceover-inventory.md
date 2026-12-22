@@ -4,7 +4,7 @@ Scope: `docs/superpowers/specs/2026-10-27-voiceover-design.md`. Capture with `to
 
 ## How to check a screen
 
-- **Build** debug (`--configuration=debug_sim_arm64`) and install by whole-`.app` copy (root `CLAUDE.md`, "Updating the
+- **Build** debug (`--configuration=debug_sim_arm64`) and install by whole-`.app` copy (`docs/ui-testing.md`, "Updating the
   running simulator after a rebuild").
 - **Launch with `--force-voiceover-layout`**: `xcrun simctl launch <udid> ph.telegra.Telegraph --force-voiceover-layout`.
   The simulator never runs VoiceOver, and some screens lay out differently under it (contacts sorted by name, picker

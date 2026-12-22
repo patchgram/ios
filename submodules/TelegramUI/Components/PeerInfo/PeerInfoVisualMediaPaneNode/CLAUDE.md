@@ -86,3 +86,38 @@ All pages are loaded (`ProfileGiftsContext.loadAll`) only while a query is set a
 (`updateLoadsAllForSearch`), never when the grid is made: each page copies the whole list and re-lays the profile out, so
 on a channel with thousands of gifts it kept the main thread 60% busy on every tab, with memory growing (2026-12-22).
 Tests: `:GiftSearchIndexTests` (host `swift_test`).
+
+## Patchgram gift manager
+
+Your own profile's Gifts tab carries **two** header icons: the bulk gift manager
+(`PeerInfoHeaderNavigationButtonKey.giftManager`, own page only) beside the sort/filter button it
+used to hide inside. It opens `PatchgramGiftManagerScreen` — the same grid in `GiftsListView`'s
+selection mode with a glass action panel underneath: show, hide, sell, transfer, applied to the
+whole selection at once. Its own header carries the same sort/filter button (shared with the
+add-to-collection picker as `giftsFilterContextMenuItems` + `GiftsFilterHeaderButton`) and a
+Select All / Deselect All that means *everything the grid is currently showing* — narrowing by
+filter or search and selecting all is the intended way to work.
+
+Four things worth knowing:
+
+- **It always works on `PeerInfoGiftsPaneNode.profileGifts`, never the collection context.** The
+  four actions are properties of the gift, not of the collection it is filed under. Sharing the
+  pane's context is also what keeps the profile grid in step: `ProfileGiftsContext` mutates only
+  its own local state, so a second context would leave the page behind it stale. Filtering is the
+  one thing that does not belong to both, so the screen records the tab's filter and sorting at
+  init and restores them in `deinit`.
+- **"Sell" means two different things and the selection decides which.** A plain gift converts back
+  to Stars (`convertStarGift`, only inside `stargifts_convert_period_max`); a unique one is listed
+  on the resale market (`updateStarGiftResellPrice`). A selection holding both asks. The price
+  screen is built around a single gift, so the first selected one stands in for the rest and the
+  one price it returns is applied to all of them.
+- **Every action goes through `patchgramConfirmProtectedGiftAction`**, so the fork's gift guard
+  covers bulk operations the same way it covers single ones.
+- **`ProfileGiftsContextImpl.actionDisposable` had to become a `DisposableSet`.** As a
+  `MetaDisposable` it cancelled the previous request each time one was issued — invisible while
+  gifts are changed one at a time, and silently dropping all but the last as soon as a caller walks
+  a selection.
+
+`GiftsListView` gained `allowsSearchWhileSelecting` for this screen (selection mode otherwise
+trades the search field away), plus `displayedItems` / `replaceSelection(with:)` behind
+"Select All".

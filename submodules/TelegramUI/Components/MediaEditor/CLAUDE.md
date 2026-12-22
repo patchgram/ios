@@ -172,3 +172,17 @@ Design: `docs/superpowers/specs/2026-11-23-story-captions-design.md`.
   dual-camera video's audio; setting word times by hand (they come only from recognition and the re-timing rule),
   splitting or merging phrases other than through the words' punctuation and timing; captions when several
   items are selected (the Captions tile is offered for a single item only, `canAddCaptions`).
+
+## Patchgram video send modes (13.2 chat editor)
+
+Outside Old Design, 13.2's chat media editor (`ChatMediaEditorScreen`) replaced the legacy gallery, so the legacy
+editor's video modes were ported to it: the sound button cycles sound, muted video, GIF, and a round-video button sits
+above it. The mode is `MediaEditorValues.patchgramVideoSendMode` (`standard`, `mutedVideo`, `round`) beside
+`videoIsMuted`, so it rides every path the values take (per-item store, page switches, the JSON adjustments).
+
+- **Upstream sends every muted video as a GIF**; ask `chatMediaSendVideoIsGif`, never `videoIsMuted`, for "is it a GIF".
+- `chatMediaSendVideoSendValues(_:duration:)` builds the export values: a round video is a centred square of the crop,
+  `.videoMessage`, at most 60 s from the trim start, and carries only `FileName` + `Video(.instantRoundVideo)`.
+- A GIF or round video disables album grouping (`isMuted` in the send options); a muted video groups like any video.
+- Every `MediaEditorValues(...)` built from `self` in `MediaEditorValues.swift` must pass the mode through, or an update
+  silently drops it.

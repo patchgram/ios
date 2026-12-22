@@ -86,3 +86,32 @@ which answers with `still_unread_count` (or the validation the push runs) and th
 Postbox clears the count for such a read: an interactive read past the newest stored message and at or past
 `maxKnownId` reads every counted message (`MessageHistoryReadStateTable.applyIncomingMaxReadId`); tests in
 `Tests/StateSync/ChatListMarkReadTests.swift` and Postbox's `MessageHistoryReadStateTableTests`.
+
+## Patchgram send without via @bot
+
+Messages → Other → "Send Without via @bot" (`PatchgramSettings.sendInlineResultsWithoutVia`, off by default, mirrored
+to `PatchgramRuntime`; a profile field, `sendInlineResultsWithoutVia` in the backend's `PROFILE_FIELDS`;
+`pg://messages/send-without-via-bot`). The server marks a message "via
+@bot" because it builds it itself from `messages.sendInlineBotResult(queryId, id)`, and its `hide_via` flag counts only
+for the bots the config names (the GIF panel's). With the switch on, `_internal_outgoingMessageWithChatContextResult`
+asks `patchgramPlainMessageWithChatContextResult` (`TelegramEngine/Messages/PatchgramPlainChatContextResult.swift`)
+for the result's content as an ordinary message: no `OutgoingChatContextResultMessageAttribute` (the attribute that
+routes a pending message to `sendInlineBotResult`), no `InlineBotMessageAttribute`.
+
+- **Whisper messages always go through the bot.** A whisper (@sottovoxbot, `patchgramWhisperBotUsername`, whether
+  reached through "w …" or typed by hand) is the bot's own message whose button the bot answers; a plain copy has no
+  button and no `inline_message_id`, so the recipient could never read it. `ChatController.enqueueChatContextResult`
+  recognises the bot from the panel's `contextRequestResult` peer and passes `patchgramSendsThroughBot`, which skips
+  the switch. Read it before the send closure: a schedule or price prompt runs it after the panel is gone.
+
+- Cloud media goes out by reference (a photo needs its file reference). **Postbox keeps one record per media id**, so a
+  sticker, GIF or round video already stored by an earlier message would keep that copy's expired file reference
+  (FILE_REFERENCE_EXPIRED, and the retry's revalidation falls back to the saved GIFs and fails):
+  `patchgramRefreshStoredCloudMedia` writes the result's copy over it before the message is enqueued. Never give the
+  media a local id instead: a round video with a local file id is not streamed, and its node is not rebuilt when the
+  sent message arrives with the same resource, so it never plays for the sender.
+- A file on the web is fetched and uploaded by the uploader through its `HttpReferenceMediaResource` /
+  `WebFileReferenceMediaResource`; text, links whose URL is in the text, locations and contacts go as they are.
+- Buttons are dropped (a user cannot send reply markup) and the bot cannot edit the message later (no
+  `inline_message_id`). Games, invoices, widgets and anything the helper cannot rebuild return nil and go through the
+  bot as before. A secret chat already sends the content itself; there only the bot's name is left out.

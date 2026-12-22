@@ -74,7 +74,7 @@ $BZL test $CACHE --test_output=all --test_filter='HarnessSendTests' \
   hostless one uses `HarnessHostlessTestRunner`, which clears nothing.
 - **The reused test simulator can run a STALE host app.** With the host's version unchanged,
   installd keeps the previously installed `ComposerHarness.app` (hard-link cache, the same trap
-  as the root `CLAUDE.md`'s `simctl install`), so a test run after an app-side change can execute
+  as `docs/ui-testing.md`'s `simctl install`), so a test run after an app-side change can execute
   the OLD code while the built `.ipa` is fresh. Measured 2026-09-23: the installed binary lacked a
   string the built one had, and a fix read as "not working" for three runs. Before a run that must
   see a change to app code, uninstall the host from the Bazel test simulators

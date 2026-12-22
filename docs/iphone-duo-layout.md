@@ -329,7 +329,7 @@ other device stays byte-identical; the band helpers above are built that way.
 ## Checking a screen
 
 - Dedicated simulator, iPhone Duo (iOS 27.1). Install by copying the whole `.app` from the unzipped `.ipa`
-  (CLAUDE.md, "Updating the running simulator").
+  (`docs/ui-testing.md`, "Updating the running simulator").
 - Reach screens with deep links, not taps: `xcrun simctl openurl <udid> "tg://settings/<id>"` (any searchable-item id
   in `SettingsUI/Sources/Search/SettingsSearchableItems.swift`), `tg://addstickers?set=<name>`, `tg://bg?color=<hex>`,
   `tg://setlanguage?lang=<code>`, `tg://msg_url?url=<url>`, `tg://socks?server=…&port=…`. AXe taps on a loaded Mac

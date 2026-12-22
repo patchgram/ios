@@ -219,3 +219,13 @@ into the spam bar (info line, Block User / Not Spam).
   bar does not come back. Only Not Spam (`reportPeerNotSpam`, `messages.reportNotSpam`) clears the mark.
 - Not Spam applies the server's effect locally at once (main list, default notification settings, no mark) and then
   fetches the user's settings again for the bar the server leaves.
+
+## Now Playing in re-signed installs
+
+`mediaremoted` takes the playing app's bundle id from the signature's `application-identifier` entitlement, not from
+Info.plist. Installers that re-sign the IPA with a profile made for another app id (Scarlet) leave that id there, so a
+tap on the player in the Dynamic Island, on the lock screen or in Control Center opened the installer, or nothing when
+no installed app has that id. `MediaManager` therefore names the real bundle id
+(`patchgramClaimNowPlayingForInstalledApp`, a private `MPNowPlayingInfoCenter` setter) before the first Now Playing
+info of a playback, only in installs with an `embedded.mobileprovision`, so never in App Store or TestFlight ones. The
+daemon's log shows the outcome as `setting effectiveBundleIdentifier to <…>`.
