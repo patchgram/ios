@@ -2159,8 +2159,12 @@ final class GiftOptionsScreenComponent: Component {
 
             let displaysCollectiblesSearch = PatchgramRuntime.searchInGifts && hasGenericGifts && self.starsFilter == .resale
             if displaysCollectiblesSearch {
+                // A field that was not on screen takes its place at once and fades in, as the gift cells do: under the
+                // tab switch's animation a freshly built one would fly in from the top left corner, growing from zero.
+                let isSearchAppearing = self.collectiblesSearch.view.flatMap { $0.superview == nil || $0.isHidden } ?? true
+                let searchTransition: ComponentTransition = isSearchAppearing ? .immediate : transition
                 let searchSize = self.collectiblesSearch.update(
-                    transition: transition,
+                    transition: searchTransition,
                     component: AnyComponent(SearchInputPanelComponent(
                         theme: theme,
                         strings: strings,
@@ -2191,7 +2195,10 @@ final class GiftOptionsScreenComponent: Component {
                         self.scrollView.addSubview(searchView)
                     }
                     searchView.isHidden = false
-                    transition.setFrame(view: searchView, frame: CGRect(origin: CGPoint(x: 0.0, y: contentHeight), size: searchSize))
+                    searchTransition.setFrame(view: searchView, frame: CGRect(origin: CGPoint(x: 0.0, y: contentHeight), size: searchSize))
+                    if isSearchAppearing {
+                        transition.animateAlpha(view: searchView, from: 0.0, to: 1.0)
+                    }
                 }
                 contentHeight += searchSize.height + 4.0
             } else if let searchView = self.collectiblesSearch.view {
