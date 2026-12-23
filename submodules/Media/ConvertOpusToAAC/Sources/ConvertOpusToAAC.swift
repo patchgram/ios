@@ -3,7 +3,8 @@ import UniversalMediaPlayer
 import AVFoundation
 import SwiftSignalKit
 
-public func convertOpusToAAC(sourcePath: String, allocateTempFile: @escaping () -> String) -> Signal<String?, NoError> {
+/// `maximumDuration` (seconds) stops the conversion there, for a caller that keeps only the beginning.
+public func convertOpusToAAC(sourcePath: String, maximumDuration: Double? = nil, allocateTempFile: @escaping () -> String) -> Signal<String?, NoError> {
     return Signal { subscriber in
         var isCancelled = false
         let queue = Queue()
@@ -43,7 +44,7 @@ public func convertOpusToAAC(sourcePath: String, allocateTempFile: @escaping () 
                 
                 audioInput.requestMediaDataWhenReady(on: queue.queue, using: {
                     if audioInput.isReadyForMoreMediaData {
-                        if !isCancelled, let sampleBuffer = audioSource.readSampleBuffer() {
+                        if !isCancelled, let sampleBuffer = audioSource.readSampleBuffer(), maximumDuration.map({ CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds < $0 }) ?? true {
                             if !audioInput.append(sampleBuffer) {
                                 audioInput.markAsFinished()
                                 finishWriting()

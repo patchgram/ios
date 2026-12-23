@@ -1616,10 +1616,11 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
         }
 
         // Patchgram: save an audio message to the soundpad, voice notes included. The file stays on
-        // this device, unlike the stock row above, which uploads a tone to Telegram's cloud.
+        // this device, unlike the stock row above, which uploads a tone to Telegram's cloud. Any size
+        // and duration will do: the store keeps the first 30 seconds of a longer file.
         if message.minAutoremoveOrClearTimeout == nil {
             for media in message.effectiveMedia {
-                guard let file = media as? TelegramMediaFile, let size = file.size, size < 5 * 1024 * 1024, let duration = file.duration, duration > 0, duration <= 60 else {
+                guard let file = media as? TelegramMediaFile else {
                     continue
                 }
                 let mimeType = file.mimeType.lowercased()
@@ -1628,8 +1629,11 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                 switch mimeType {
                 case "audio/mpeg", "audio/mp3", "audio/mpeg3":
                     stagedExtension = "mp3"
-                case "audio/mp4", "audio/m4a", "audio/x-m4a", "audio/aac":
+                case "audio/mp4", "audio/m4a", "audio/x-m4a":
                     stagedExtension = "m4a"
+                case "audio/aac":
+                    // AVFoundation refuses a raw (ADTS) stream named .m4a, and opens both under .aac.
+                    stagedExtension = "aac"
                 case "audio/ogg", "audio/opus":
                     stagedExtension = "m4a"
                     needsOpusConversion = true
@@ -1663,14 +1667,27 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                 let stageAudio: ((@escaping (EngineTempBoxFile) -> Void) -> Void) = { deliver in
                     let fileReference = FileMediaReference.message(message: MessageReference(message), media: file)
                     let fetchDisposable = fetchedMediaResource(mediaBox: context.account.postbox.mediaBox, userLocation: .peer(message.id.peerId), userContentType: .audio, reference: fileReference.resourceReference(file.resource)).start()
-                    // The timeout's alternate completes without a value, so the fetch teardown and
-                    // the user-facing failure live in `completed`, keyed off whether data arrived.
-                    var didReceiveData = false
-                    let _ = (context.account.postbox.mediaBox.resourceData(file.resource)
+                    // A file of any size may take minutes, so only a download that stands still for a
+                    // minute is given up on: each progress update restarts the wait. A stall
+                    // brings no path, so the fetch teardown and the user-facing failure live in
+                    // `completed`, keyed off whether data arrived.
+                    let isStalled: Signal<Bool, NoError> = .single(false)
+                    |> then(context.account.postbox.mediaBox.resourceStatus(file.resource)
+                    |> mapToSignal { _ -> Signal<Bool, NoError> in
+                        return .single(true) |> delay(60.0, queue: .mainQueue())
+                    })
+                    let loadedPath: Signal<String?, NoError> = .single(nil)
+                    |> then(context.account.postbox.mediaBox.resourceData(file.resource)
                     |> filter { $0.complete }
+                    |> map { $0.path })
+                    var didReceiveData = false
+                    let _ = (combineLatest(loadedPath, isStalled)
+                    |> filter { path, isStalled in path != nil || isStalled }
                     |> take(1)
-                    |> timeout(60.0, queue: .mainQueue(), alternate: .complete())
-                    |> deliverOnMainQueue).start(next: { resourceData in
+                    |> deliverOnMainQueue).start(next: { path, _ in
+                        guard let path else {
+                            return
+                        }
                         didReceiveData = true
                         fetchDisposable.dispose()
                         let stageFromPath: (String) -> Void = { sourcePath in
@@ -1686,7 +1703,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                         }
                         if needsOpusConversion {
                             var conversionTempFile: EngineTempBoxFile?
-                            let _ = (convertOpusToAAC(sourcePath: resourceData.path, allocateTempFile: {
+                            let _ = (convertOpusToAAC(sourcePath: path, maximumDuration: PatchgramSoundpadStore.maximumDuration + 1.0, allocateTempFile: {
                                 let tempFile = EngineTempBox.shared.tempFile(fileName: "voice.m4a")
                                 conversionTempFile = tempFile
                                 return tempFile.path
@@ -1706,7 +1723,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                                 disposeConversionFile()
                             })
                         } else {
-                            stageFromPath(resourceData.path)
+                            stageFromPath(path)
                         }
                     }, completed: {
                         if !didReceiveData {
