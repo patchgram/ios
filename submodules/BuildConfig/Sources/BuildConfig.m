@@ -1,4 +1,5 @@
 #import <BuildConfig/BuildConfig.h>
+#import "submodules/BuildConfig/ApiCredentials.h"
 #import <string.h>
 
 #include <errno.h>
