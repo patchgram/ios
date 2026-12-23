@@ -9,6 +9,10 @@ The Apple rules refuse a device build without a provisioning profile, so this wr
   Telegram's bundle id and expired on 2026-10-30).
 
 The resulting .ipa installs only after it is signed again. With the placeholder api_id it cannot log in either.
+
+A release build passes --secret-configuration NAME: the environment variable NAME holds a JSON object with the real
+"api_id", "api_hash" and "patchgram" values, and optionally the "bundle_id" to build with. On a GitHub runner every
+one of these values is registered as a mask before anything else runs, since GitHub masks a secret only as a whole.
 """
 
 import argparse
@@ -16,12 +20,17 @@ import datetime
 import json
 import os
 import plistlib
+import re
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 
 BUILD_SYSTEM_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 TEMPLATE_PATH = os.path.join(BUILD_SYSTEM_PATH, 'template_minimal_development_configuration.json')
+sys.path.insert(0, os.path.join(BUILD_SYSTEM_PATH, 'Make'))
+from PatchgramConfiguration import PatchgramConfigurationError, patchgram_configuration_from_dict
+
 FAKE_PROFILES_PATH = os.path.join(BUILD_SYSTEM_PATH, 'fake-codesigning', 'profiles')
 
 # LibreSSL: `security import` does not read the PKCS#12 encryption that OpenSSL 3 and newer write by default.
@@ -49,10 +58,58 @@ def openssl(*arguments, input=None):
     return result.stdout
 
 
-def write_configuration(output_path):
+SECRET_KEYS = {'api_id', 'api_hash', 'patchgram', 'bundle_id'}
+# A shorter value would blank out unrelated parts of the log.
+MINIMUM_MASK_LENGTH = 6
+
+
+def strings_in(value):
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [string for item in value for string in strings_in(item)]
+    return [str(value)]
+
+
+def mask_values(configuration):
+    masks = set()
+    for value in strings_in(configuration):
+        masks.add(value)
+        # A URL also shows up in parts.
+        masks.add(urllib.parse.urlsplit(value).hostname or value)
+    for mask in sorted(masks):
+        if len(mask) >= MINIMUM_MASK_LENGTH:
+            print('::add-mask::' + mask.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
+    sys.stdout.flush()
+
+
+def read_secret_configuration(variable):
+    # Nothing here may print a value: the messages name keys only.
+    try:
+        configuration = json.loads(os.environ.get(variable, ''))
+    except ValueError:
+        sys.exit('{} is empty or is not valid JSON'.format(variable))
+    if not isinstance(configuration, dict):
+        sys.exit('{} must be a JSON object'.format(variable))
+    if os.environ.get('GITHUB_ACTIONS') == 'true':
+        mask_values(configuration)
+    if set(configuration) - SECRET_KEYS or SECRET_KEYS - {'bundle_id'} - set(configuration):
+        sys.exit('{} must have the keys api_id, api_hash and patchgram, optionally bundle_id, and no others'.format(variable))
+    for key, pattern in (('api_id', '[0-9]+'), ('api_hash', '[0-9a-f]{32}'), ('bundle_id', '[A-Za-z0-9.-]+')):
+        if key in configuration and not re.fullmatch(pattern, str(configuration[key])):
+            sys.exit('{}: {} is malformed'.format(variable, key))
+    try:
+        patchgram_configuration_from_dict(configuration, variable)
+    except PatchgramConfigurationError as error:
+        sys.exit(str(error))
+    return configuration
+
+
+def write_configuration(output_path, secret_configuration):
     with open(TEMPLATE_PATH) as file:
         configuration = json.load(file)
     configuration.update(PLACEHOLDER_VALUES)
+    configuration.update(secret_configuration)
     with open(output_path, 'w') as file:
         json.dump(configuration, file, indent=4)
     return configuration
@@ -117,7 +174,11 @@ def write_profiles(configuration, key_path, certificate_path, directory, profile
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('output', help='A directory that does not exist yet.')
+    parser.add_argument('--secret-configuration', metavar='NAME',
+        help='The environment variable with the real values (see above). Without it the build gets placeholders.')
     arguments = parser.parse_args()
+
+    secret_configuration = read_secret_configuration(arguments.secret_configuration) if arguments.secret_configuration else {}
 
     certificates_path = os.path.join(arguments.output, 'codesigning', 'certs')
     profiles_path = os.path.join(arguments.output, 'codesigning', 'profiles')
@@ -125,7 +186,7 @@ def main():
     os.makedirs(certificates_path)
     os.makedirs(profiles_path)
 
-    configuration = write_configuration(os.path.join(arguments.output, 'configuration.json'))
+    configuration = write_configuration(os.path.join(arguments.output, 'configuration.json'), secret_configuration)
     with tempfile.TemporaryDirectory() as directory:
         key_path, certificate_path = create_certificate(directory, certificates_path)
         write_profiles(configuration, key_path, certificate_path, directory, profiles_path)

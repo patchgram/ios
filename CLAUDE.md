@@ -69,6 +69,17 @@ uses SHA-256 objects and cannot have git submodules), and `prepare-unsigned-buil
 and a throwaway signature. **Moving a submodule here moves its commit in `submodules.json` in the same change**;
 wallet-engine's sources are committed to the open repository instead.
 
+### Releases of the open repository on GitHub
+
+`.github/workflows/release.yml` (run by hand on `main` of `patchgram/ios`, with a build number) builds the `.ipa` there,
+attests it, tags the commit `<version>-<N>` and leaves a **draft** release for a person to publish. The API id and hash,
+the `"patchgram"` object and the bundle id of the earlier releases come from the secret `RELEASE_CONFIGURATION` of the
+environment `release`, which needs a reviewer's approval on every run. The logs are public, so **no secret value may be
+a compiler argument**: `--verbose_failures` prints the command line of whatever fails (`submodules/BuildConfig/BUILD`
+writes the API id and hash into a generated header for that reason). `prepare-unsigned-build.py --secret-configuration`
+masks every single value, for the compiler errors that quote a generated source line. The release is what the open
+source builds: a private function is not in it. `attestation-check.yml` tests attestations alone, in a minute.
+
 ### Verification runs: minutes, and no release build for compiler crashes
 
 A change is verified with the debug build and the tests, not with a local `release_sim_arm64`, `-Osize`/WMO or
