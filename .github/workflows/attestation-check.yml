@@ -1,0 +1,43 @@
+name: Attestation check
+
+# Attests a one-line file and verifies it, to show that GitHub attestations work in this repository, whose objects are
+# SHA-256. It builds nothing and uses no secrets. The file holds only the commit id, so anyone can write the same file
+# and verify it: gh attestation verify attestation-check.txt -R patchgram/ios
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  attest:
+    if: github.repository == 'patchgram/ios'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Write the file
+        run: |
+          printf "%s\n" "$GITHUB_SHA" > attestation-check.txt
+          sha256sum attestation-check.txt
+
+      - name: Attest it
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: attestation-check.txt
+
+      - name: Verify it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify attestation-check.txt -R "$GITHUB_REPOSITORY" --source-digest "$GITHUB_SHA"
+
+      - name: Check that a changed file is refused
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo changed >> attestation-check.txt
+          if gh attestation verify attestation-check.txt -R "$GITHUB_REPOSITORY"; then exit 1; fi
