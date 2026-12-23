@@ -21,6 +21,15 @@ level (the default) or in the Patchgram submenu is a Context Menu setting like e
   (`readHistory` / `channels.readHistory` / `readDiscussion` / `readSavedHistory` / `readEncryptedHistory`); callers
   move the local state themselves. `confirmReceipt` asks first; off by default.
 - Read Mentions / Read Reactions and Read All follow the suppression like the stock reads (local only under it).
+- **Mentions and reactions read under the suppression stay read here though the server goes on listing them**
+  (TelegramCore's `PatchgramLocalNotifications.swift`; tests: `PatchgramLocalNotificationReadsTests`). Each read is recorded
+  per chat or thread (`clearedThrough` for a "Clear", `messages` for one seen) and applied to every message stored again;
+  the server's counts are not taken while a record exists, but validated against its unread list
+  (`ManagedPatchgramLocalNotifications.swift`, read-only requests). **Only a chat's list, or a real forum topic's, proves
+  that nothing is unread**: in an ordinary group every message has a thread too (thread 1, or its reply thread), and the
+  server lists nothing for it. Validating such a thread dropped the record, and the old mention came back with the next
+  answer. An edit never brings a read mention back (the server also dates reactions and button changes as hidden edits);
+  only one that adds the mention after a clear counts.
 - **Thread reads are held back too.** Reading a forum topic, a post's comments or a channel's direct-messages thread
   moves the thread's local read state, but `readDiscussion` / `readSavedHistory` go out only when
   `shouldSuppressMessageReadReceipts` allows, keyed on the chat that holds the thread (the discussion group for

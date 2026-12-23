@@ -258,6 +258,69 @@ func patchgramRecordAllLocalNotificationsRead(transaction: Transaction, peerId: 
     saveNotificationState(transaction, state)
 }
 
+/// What was read here of one message: by itself (`readAt`), or by a "Clear" of its chat or thread (`clearedThrough`).
+private struct PatchgramLocalNotificationReads {
+    var readAt: Int32?
+    var clearedThrough: Int32?
+
+    var isEmpty: Bool { self.readAt == nil && self.clearedThrough == nil }
+
+    init(_ state: PatchgramLocalNotificationState, id: MessageId, threadId: Int64?, tag: UInt32) {
+        let messageKey = String(id.id)
+        for entry in state.entries.values where entry.peerId == id.peerId.toInt64() && entry.tag == tag {
+            // A message's own read holds whichever thread it was recorded under.
+            if let timestamp = entry.messages[messageKey] {
+                self.readAt = max(self.readAt ?? timestamp, timestamp)
+            }
+            if entry.threadId == nil || entry.threadId == threadId, let timestamp = entry.clearedThrough {
+                self.clearedThrough = max(self.clearedThrough ?? timestamp, timestamp)
+            }
+        }
+    }
+}
+
+/// The date of an edit the sender made; the server also dates changes it does not show as edits (`edit_hide`: a
+/// reaction, a button).
+private func shownEditDate(_ attributes: [MessageAttribute]) -> Int32? {
+    return attributes.compactMap { ($0 as? EditedMessageAttribute).flatMap { $0.isHidden ? nil : $0.date } }.max()
+}
+
+/// Whether an unread mention the server lists was read here. It goes on listing one whose receipt was withheld, and that
+/// says nothing new, so one read by itself stays read whatever edits follow. One cleared with its chat does too, unless
+/// an edit made after the clear added the mention: the copy stored here has none, or has it unread.
+private func isMentionReadHere(transaction: Transaction, id: MessageId, message: StoreMessage, reads: PatchgramLocalNotificationReads) -> Bool {
+    if reads.readAt != nil {
+        return true
+    }
+    guard let clearedThrough = reads.clearedThrough, message.timestamp <= clearedThrough else {
+        return false
+    }
+    guard let editDate = shownEditDate(message.attributes), editDate > clearedThrough, let stored = transaction.getMessage(id) else {
+        return true
+    }
+    return stored.attributes.contains { attribute in
+        if let attribute = attribute as? ConsumablePersonalMentionMessageAttribute {
+            return attribute.consumed || attribute.pending
+        }
+        return false
+    }
+}
+
+/// The reactions with those read here seen: the ones made up to the read.
+private func reactionsReadHere(_ reactions: ReactionsMessageAttribute, reads: PatchgramLocalNotificationReads) -> ReactionsMessageAttribute {
+    guard let cutoff = [reads.readAt, reads.clearedThrough].compactMap({ $0 }).max() else {
+        return reactions
+    }
+    let peers = reactions.recentPeers.map { peer -> ReactionsMessageAttribute.RecentPeer in
+        var peer = peer
+        if peer.isUnseen, (peer.timestamp ?? 0) <= cutoff {
+            peer.isUnseen = false
+        }
+        return peer
+    }
+    return ReactionsMessageAttribute(canViewList: reactions.canViewList, isTags: reactions.isTags, reactions: reactions.reactions, recentPeers: peers, topPeers: reactions.topPeers)
+}
+
 /// A message stored again (a server copy, a fill) keeps the reads made here: its mention stays consumed and its reactions
 /// seen, so the counter index (`messageCounterKinds`) does not count it again.
 func patchgramFilterLocalNotifications(transaction: Transaction, message: StoreMessage) -> StoreMessage {
@@ -266,35 +329,17 @@ func patchgramFilterLocalNotifications(transaction: Transaction, message: StoreM
     if state.entries.isEmpty { return message }
     var attributes = message.attributes
     var changed = false
-    let mentionEntries = notificationEntries(state, peerId: id.peerId, threadId: message.threadId, tag: legacyMentionTagRawValue)
-    let mentionDate = max(message.timestamp, attributes.compactMap { ($0 as? EditedMessageAttribute)?.date }.max() ?? message.timestamp)
-    let mentionRead = mentionEntries.contains { entry in
-        let cutoff = [entry.clearedThrough, entry.messages[String(id.id)]].compactMap { $0 }.max()
-        return cutoff.map { mentionDate <= $0 } == true
-    }
-    if mentionRead {
-        for i in attributes.indices {
-            if let attribute = attributes[i] as? ConsumablePersonalMentionMessageAttribute, !attribute.consumed || attribute.pending {
+    for i in attributes.indices {
+        if let attribute = attributes[i] as? ConsumablePersonalMentionMessageAttribute, !attribute.consumed || attribute.pending {
+            let reads = PatchgramLocalNotificationReads(state, id: id, threadId: message.threadId, tag: legacyMentionTagRawValue)
+            if !reads.isEmpty, isMentionReadHere(transaction: transaction, id: id, message: message, reads: reads) {
                 attributes[i] = ConsumablePersonalMentionMessageAttribute(consumed: true, pending: false)
                 changed = true
             }
-        }
-    }
-    let reactionEntries = notificationEntries(state, peerId: id.peerId, threadId: message.threadId, tag: legacyReactionTagRawValue)
-    let reactionCutoff = reactionEntries.compactMap { entry -> Int32? in
-        return [entry.clearedThrough, entry.messages[String(id.id)]].compactMap { $0 }.max()
-    }.max()
-    if let reactionCutoff {
-        for i in attributes.indices {
-            if let reactions = attributes[i] as? ReactionsMessageAttribute, reactions.hasUnseen {
-                let peers = reactions.recentPeers.map { peer -> ReactionsMessageAttribute.RecentPeer in
-                    var peer = peer
-                    if peer.isUnseen, (peer.timestamp ?? 0) <= reactionCutoff {
-                        peer.isUnseen = false
-                    }
-                    return peer
-                }
-                attributes[i] = ReactionsMessageAttribute(canViewList: reactions.canViewList, isTags: reactions.isTags, reactions: reactions.reactions, recentPeers: peers, topPeers: reactions.topPeers)
+        } else if let reactions = attributes[i] as? ReactionsMessageAttribute, reactions.hasUnseen {
+            let reads = PatchgramLocalNotificationReads(state, id: id, threadId: message.threadId, tag: legacyReactionTagRawValue)
+            if !reads.isEmpty {
+                attributes[i] = reactionsReadHere(reactions, reads: reads)
                 changed = true
             }
         }
@@ -303,6 +348,15 @@ func patchgramFilterLocalNotifications(transaction: Transaction, message: StoreM
         return message
     }
     return StoreMessage(id: message.id, customStableId: message.customStableId, globallyUniqueId: message.globallyUniqueId, groupingKey: message.groupingKey, threadId: message.threadId, timestamp: message.timestamp, flags: message.flags, tags: message.tags, globalTags: message.globalTags, localTags: message.localTags, forwardInfo: message.forwardInfo, authorId: message.authorId, text: message.text, attributes: attributes, media: message.media)
+}
+
+/// Whether an update's reactions of a message that is not stored hold an unseen one not read here.
+func patchgramHasUnseenReactions(transaction: Transaction, id: MessageId, threadId: Int64?, reactions: ReactionsMessageAttribute) -> Bool {
+    guard reactions.hasUnseen else {
+        return false
+    }
+    let reads = PatchgramLocalNotificationReads(notificationState(transaction), id: id, threadId: threadId, tag: legacyReactionTagRawValue)
+    return reactionsReadHere(reactions, reads: reads).hasUnseen
 }
 
 /// Whether the counter key keeps notifications dismissed here while receipts were withheld: the server's count for it
@@ -344,9 +398,18 @@ func patchgramLocalNotificationsHoldServerCount(transaction: Transaction, key: M
     return true
 }
 
+/// Whether the server lists the scope's unread messages: a chat's always, a thread's only where the thread keeps a count
+/// (`serverMessageCounterKinds`: a forum topic). In an ordinary group every message lies in a thread too (thread 1, or its
+/// reply thread), for which the server answers an empty list whatever is unread there: such an answer says nothing, and
+/// the chat's own validation covers the thread.
+private func hasServerList(transaction: Transaction, peerId: PeerId, threadId: Int64?, kind: MessageCounterKind) -> Bool {
+    return threadId == nil || serverMessageCounterKinds(transaction: transaction, peerId: peerId, threadId: threadId).contains(kind)
+}
+
 func patchgramPendingLocalNotificationValidations(transaction: Transaction, includeCompleted: Bool = false) -> [PatchgramLocalNotificationValidation] {
     return notificationState(transaction).entries.values.compactMap { entry in
         guard includeCompleted || entry.pending, let kind = storedKind(entry.tag) else { return nil }
+        guard hasServerList(transaction: transaction, peerId: PeerId(entry.peerId), threadId: entry.threadId, kind: kind) else { return nil }
         return PatchgramLocalNotificationValidation(peerId: PeerId(entry.peerId), threadId: entry.threadId, kind: kind, revision: entry.revision)
     }
 }
@@ -355,7 +418,7 @@ private func notificationEventDate(message: Message, kind: MessageCounterKind) -
     if kind == .reaction {
         return message.attributes.compactMap { $0 as? ReactionsMessageAttribute }.flatMap { $0.recentPeers }.filter { $0.isUnseen }.compactMap(\.timestamp).max() ?? Int32.max
     } else {
-        return max(message.timestamp, message.attributes.compactMap { ($0 as? EditedMessageAttribute)?.date }.max() ?? message.timestamp)
+        return max(message.timestamp, shownEditDate(message.attributes) ?? message.timestamp)
     }
 }
 
@@ -371,6 +434,12 @@ func patchgramFinishLocalNotificationValidation(transaction: Transaction, valida
         // launch validated all of them again (one request each, the whole state rewritten after every one). A read made
         // here during the fetch raised the revision and returned above; what arrives after this is counted as new.
         state.entries.removeValue(forKey: entryKey)
+        if validation.threadId == nil {
+            // The reads recorded under the chat's threads the server keeps no list for go with it (`hasServerList`).
+            state.entries = state.entries.filter { _, other in
+                return other.peerId != entry.peerId || other.tag != tag || hasServerList(transaction: transaction, peerId: validation.peerId, threadId: other.threadId, kind: validation.kind)
+            }
+        }
     } else {
         entry.pending = false
         state.entries[entryKey] = entry

@@ -525,7 +525,7 @@ extension ReplayContext {
         if !transaction.messageExists(id: messageId) {
             // A message that is not stored: its reaction membership by id (min reactions carry no unread ones).
             if case let .messageReactions(messageReactionsData) = reactions, (messageReactionsData.flags & (1 << 0)) == 0 {
-                updateUnstoredMessageCounters(transaction: transaction, id: messageId, threadId: threadId, kinds: [.reaction], isMember: ReactionsMessageAttribute(apiReactions: reactions).hasUnseen)
+                updateUnstoredMessageCounters(transaction: transaction, id: messageId, threadId: threadId, kinds: [.reaction], isMember: patchgramHasUnseenReactions(transaction: transaction, id: messageId, threadId: threadId, reactions: ReactionsMessageAttribute(apiReactions: reactions)))
             }
             return
         }
