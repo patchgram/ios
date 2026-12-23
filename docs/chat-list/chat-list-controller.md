@@ -738,7 +738,10 @@ folder and privacy pickers (`ContactMultiselectionControllerNode.swift:194`) and
 (`PeerInfoChatListPaneNode.swift:166`), in `.peers`/`.peerType` modes with `ContactsPeerItem` rows, additional
 categories and top peers. A picker shows only the chats that match, so it reports itself empty only once it has read
 the whole list: with no match in a window that holds a hole, or that has more chats past it, it stays loading (on a
-non-loading empty state the picker drops its search bar and shows its empty screen, until a chat that matches comes).
+non-loading empty state the picker shows its empty screen under the search bar, until a chat that matches comes).
+A bot's request (`.peerType`) reads the archive with the main list (`chatListViewForLocation`'s `includeArchive`), since
+with most chats archived the main list alone may hold no match; its pinned chats then lie by date, as in a folder.
+`.peers` reads the main list alone and keeps them on top.
 "No match" goes by the rows shown (`chatListSelectionHasMatch`), not by the filter's `isEmpty`: a chat of a requested
 kind that fails the request's conditions (a bot, when people are asked for) clears that flag. Its window grows from
 the top instead of navigating (`growSelectionWindowIfNeeded`: 200 chats more, up to 2000) whenever its last rows show or

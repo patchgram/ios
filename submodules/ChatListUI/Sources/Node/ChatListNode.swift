@@ -2271,11 +2271,20 @@ public final class ChatListNode: ListViewImpl {
             shouldLoadCanMessagePeer = false
         }
         
+        // A bot's request takes any chat that matches, so the archive's are offered too: with most chats archived, the
+        // main list alone holds no match and the picker is empty.
+        let includeArchive: Bool
+        if case .peerType = mode {
+            includeArchive = true
+        } else {
+            includeArchive = false
+        }
+        
         let chatListViewUpdate = self.chatListLocation.get()
         |> distinctUntilChanged
         |> mapToSignal { request -> Signal<(ChatListNodeViewUpdate, ChatListNodeLocation), NoError> in
             let listLocation = request.location
-            return chatListViewForLocation(chatListLocation: location, location: listLocation, account: context.account, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer, unreadOnly: request.unreadOnly)
+            return chatListViewForLocation(chatListLocation: location, location: listLocation, account: context.account, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer, unreadOnly: request.unreadOnly, includeArchive: includeArchive)
             |> map { update in
                 return (update, listLocation)
             }
@@ -2871,7 +2880,7 @@ public final class ChatListNode: ListViewImpl {
             }
             // A peer picker shows only the chats that match, so "none matches" holds only for the whole list. A window
             // cut short by a hole, or one that has chats past it which the picker is about to load
-            // (`growSelectionWindowIfNeeded`), is still loading: reported empty, the picker drops its search bar and
+            // (`growSelectionWindowIfNeeded`), is still loading: reported empty, the picker
             // shows its empty screen. This goes by the rows, not by `isEmpty`: a chat of a requested kind that fails the
             // request's conditions (a bot, when people are asked for) clears `isEmpty` without being shown.
             if !isLoading, chatListNodeModeFiltersSelection(mode), !chatListSelectionHasMatch(entries) {

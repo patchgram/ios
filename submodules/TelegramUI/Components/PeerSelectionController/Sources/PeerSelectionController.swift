@@ -526,12 +526,6 @@ public final class PeerSelectionControllerImpl: ViewController, PeerSelectionCon
         }
     }
     
-    /// Puts back the search bar that the empty screen took away (`PeerSelectionControllerNode.isEmptyUpdated`).
-    func restoreSearchBar() {
-        self.navigationBar?.setContentNode(self.searchContentNode, animated: false)
-        self.requestLayout(transition: .immediate)
-    }
-
     private func activateSearch() {
         if self.displayNavigationBar {
             if let scrollToTop = self.scrollToTop {

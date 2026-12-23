@@ -390,8 +390,8 @@ final class PeerSelectionControllerNode: ASDisplayNode {
                 return
             }
             if case .empty(false, _) = state, let (layout, navigationBarHeight, actualNavigationBarHeight) = strongSelf.containerLayout {
+                // The search bar stays: search also finds contacts without a chat and people the list does not hold.
                 strongSelf.isEmpty = true
-                strongSelf.controller?.navigationBar?.setContentNode(nil, animated: false)
                 strongSelf.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, actualNavigationBarHeight: actualNavigationBarHeight, transition: .immediate)
             } else if case .notEmpty = state, strongSelf.isEmpty {
                 strongSelf.hideEmptyScreen()
@@ -1140,8 +1140,8 @@ final class PeerSelectionControllerNode: ASDisplayNode {
         }
     }
 
-    /// A chat that matches came after the list was found empty (a new message, a chat created elsewhere): the list and
-    /// the search bar take the empty screen's place.
+    /// A chat that matches came after the list was found empty (a new message, a chat created elsewhere): the list
+    /// takes the empty screen's place.
     private func hideEmptyScreen() {
         self.isEmpty = false
         self.chatListNode?.isHidden = false
@@ -1153,7 +1153,10 @@ final class PeerSelectionControllerNode: ASDisplayNode {
         self.emptyTitleNode.isHidden = true
         self.emptyTextNode.isHidden = true
         self.emptyButton.view?.isHidden = true
-        self.controller?.restoreSearchBar()
+        // The list was not laid out for the requirements panel while the empty screen was up.
+        if let (layout, navigationBarHeight, actualNavigationBarHeight) = self.containerLayout {
+            self.containerLayoutUpdated(layout, navigationBarHeight: navigationBarHeight, actualNavigationBarHeight: actualNavigationBarHeight, transition: .immediate)
+        }
     }
 
     func containerLayoutUpdated(_ layout: ContainerViewLayout, navigationBarHeight: CGFloat, actualNavigationBarHeight: CGFloat, transition: ContainedViewLayoutTransition) {

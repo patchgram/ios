@@ -415,7 +415,16 @@ func chatListUnreadOnlyFilterPredicate(base: ChatListFilterPredicate?) -> ChatLi
     })
 }
 
-public func chatListViewForLocation(chatListLocation: ChatListControllerLocation, location: ChatListNodeLocation, account: Account, shouldLoadCanMessagePeer: Bool, unreadOnly: Bool = false, navigationCount: Int = 80) -> Signal<ChatListNodeViewUpdate, NoError> {
+/// Every chat of the group and of the archive, for a list without a folder that shows both (a bot's peer request). As in
+/// a folder, a chat pinned in either lies among the others by its date.
+private func chatListWithArchiveFilterPredicate() -> ChatListFilterPredicate {
+    return ChatListFilterPredicate(includePeerIds: [], excludePeerIds: [], pinnedPeerIds: [], messageCounterKind: nil, includeAdditionalPeerGroupIds: [Namespaces.PeerGroup.archive], include: { _, _, _, _, _ in
+        return true
+    })
+}
+
+/// `includeArchive` adds the archive's chats to the main list's; a folder decides that by its own rules.
+public func chatListViewForLocation(chatListLocation: ChatListControllerLocation, location: ChatListNodeLocation, account: Account, shouldLoadCanMessagePeer: Bool, unreadOnly: Bool = false, includeArchive: Bool = false, navigationCount: Int = 80) -> Signal<ChatListNodeViewUpdate, NoError> {
     let accountPeerId = account.peerId
 
     switch chatListLocation {
@@ -423,6 +432,8 @@ public func chatListViewForLocation(chatListLocation: ChatListControllerLocation
         var filterPredicate: ChatListFilterPredicate?
         if let filter = location.filter, case let .filter(_, _, _, data) = filter {
             filterPredicate = chatListFilterPredicate(filter: data, accountPeerId: account.peerId)
+        } else if includeArchive, case .root = groupId {
+            filterPredicate = chatListWithArchiveFilterPredicate()
         } else {
             filterPredicate = nil
         }
