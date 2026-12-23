@@ -105,6 +105,7 @@ jobs:
           cp bazel-bin/Telegram/Patchgram.ipa "$RUNNER_TEMP/release/Patchgram-$TAG.ipa"
           unzip -p "$RUNNER_TEMP/release/Patchgram-$TAG.ipa" Payload/Patchgram.app/Info.plist > "$RUNNER_TEMP/Info.plist"
           test "$(plutil -extract CFBundleVersion raw "$RUNNER_TEMP/Info.plist")" = "$BUILD_NUMBER"
+          test "$(plutil -extract CFBundleIdentifier raw "$RUNNER_TEMP/Info.plist")" = cc.patchgram
           test "$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/Info.plist")" = "$VERSION"
           shasum -a 256 "$RUNNER_TEMP/release/Patchgram-$TAG.ipa"
 

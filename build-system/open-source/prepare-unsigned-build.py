@@ -11,8 +11,9 @@ The Apple rules refuse a device build without a provisioning profile, so this wr
 The resulting .ipa installs only after it is signed again. With the placeholder api_id it cannot log in either.
 
 A release build passes --secret-configuration NAME: the environment variable NAME holds a JSON object with the real
-"api_id", "api_hash" and "patchgram" values, and optionally the "bundle_id" to build with. On a GitHub runner every
-one of these values is registered as a mask before anything else runs, since GitHub masks a secret only as a whole.
+"api_id", "api_hash" and "patchgram" values. A "bundle_id" in it is ignored: every build of the open repository has the
+release id of PLACEHOLDER_VALUES, whatever local configuration the secret was made from. On a GitHub runner every one
+of the values is registered as a mask before anything else runs, since GitHub masks a secret only as a whole.
 """
 
 import argparse
@@ -58,7 +59,7 @@ def openssl(*arguments, input=None):
     return result.stdout
 
 
-SECRET_KEYS = {'api_id', 'api_hash', 'patchgram', 'bundle_id'}
+SECRET_KEYS = {'api_id', 'api_hash', 'patchgram'}
 # A shorter value would blank out unrelated parts of the log.
 MINIMUM_MASK_LENGTH = 6
 
@@ -93,10 +94,11 @@ def read_secret_configuration(variable):
         sys.exit('{} must be a JSON object'.format(variable))
     if os.environ.get('GITHUB_ACTIONS') == 'true':
         mask_values(configuration)
-    if set(configuration) - SECRET_KEYS or SECRET_KEYS - {'bundle_id'} - set(configuration):
-        sys.exit('{} must have the keys api_id, api_hash and patchgram, optionally bundle_id, and no others'.format(variable))
-    for key, pattern in (('api_id', '[0-9]+'), ('api_hash', '[0-9a-f]{32}'), ('bundle_id', '[A-Za-z0-9.-]+')):
-        if key in configuration and not re.fullmatch(pattern, str(configuration[key])):
+    configuration.pop('bundle_id', None)
+    if set(configuration) != SECRET_KEYS:
+        sys.exit('{} must have the keys api_id, api_hash and patchgram, and no others'.format(variable))
+    for key, pattern in (('api_id', '[0-9]+'), ('api_hash', '[0-9a-f]{32}')):
+        if not re.fullmatch(pattern, str(configuration[key])):
             sys.exit('{}: {} is malformed'.format(variable, key))
     try:
         patchgram_configuration_from_dict(configuration, variable)

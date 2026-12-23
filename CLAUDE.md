@@ -72,9 +72,9 @@ wallet-engine's sources are committed to the open repository instead.
 ### Releases of the open repository on GitHub
 
 `.github/workflows/release.yml` (run by hand on `main` of `patchgram/ios`, with a build number) builds the `.ipa` there,
-attests it, tags the commit `<version>-<N>` and leaves a **draft** release for a person to publish. The API id and hash,
-the `"patchgram"` object and the bundle id of the earlier releases come from the secret `RELEASE_CONFIGURATION` of the
-environment `release`, which needs a reviewer's approval on every run. The logs are public, so **no secret value may be
+attests it, tags the commit `<version>-<N>` and leaves a **draft** release for a person to publish. The API id and hash
+and the `"patchgram"` object come from the secret `RELEASE_CONFIGURATION` of the environment `release`, which needs a
+reviewer's approval on every run; the bundle id is always `cc.patchgram`. The logs are public, so **no secret value may be
 a compiler argument**: `--verbose_failures` prints the command line of whatever fails (`submodules/BuildConfig/BUILD`
 writes the API id and hash into a generated header for that reason). `prepare-unsigned-build.py --secret-configuration`
 masks every single value, for the compiler errors that quote a generated source line. The release is what the open
