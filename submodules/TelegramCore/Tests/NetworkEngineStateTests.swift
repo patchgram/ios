@@ -186,7 +186,9 @@ final class NetworkEngineStateStoreTests: XCTestCase {
         super.setUp()
         Logger.setSharedLogger(NetworkEngineStateStoreTests.logger)
         self.path = NSTemporaryDirectory() + "network-engine-state-\(UUID().uuidString)"
-        self.accountManager = AccountManager(basePath: self.path, isTemporary: true, isReadOnly: false, useCaches: false, removeDatabaseOnError: true, atomicStateKey: nil, accessChallenge: AccountManagerAccessChallenge(prepare: { _ in
+        // In a directory of its own: the manager takes a neighbour named `account-…` (another test's, in the temporary
+        // directory) for an account's, and refuses to start without a state.
+        self.accountManager = AccountManager(basePath: self.path + "/accounts-metadata", isTemporary: true, isReadOnly: false, useCaches: false, removeDatabaseOnError: true, atomicStateKey: AccountManagerAtomicStateKey(deviceKey: Data(repeating: 1, count: 32), deviceSalt: Data(repeating: 2, count: 16)), accessChallenge: AccountManagerAccessChallenge(prepare: { _ in
         }, resolve: { current, _ in
             return current
         }, finishInitialization: {

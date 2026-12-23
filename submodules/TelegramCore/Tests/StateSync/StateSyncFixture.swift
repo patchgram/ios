@@ -115,7 +115,8 @@ final class StateSyncFixture {
         self.basePath = NSTemporaryDirectory() + "state-sync-\(name)-\(UUID().uuidString)"
         try FileManager.default.createDirectory(atPath: self.basePath, withIntermediateDirectories: true)
 
-        self.accountManager = AccountManager<TelegramAccountManagerTypes>(basePath: self.basePath + "/accounts-metadata", isTemporary: true, isReadOnly: false, useCaches: false, removeDatabaseOnError: true, atomicStateKey: nil, accessChallenge: AccountManagerAccessChallenge(prepare: { _ in
+        // The account state is stored only encrypted: without a key the first write traps.
+        self.accountManager = AccountManager<TelegramAccountManagerTypes>(basePath: self.basePath + "/accounts-metadata", isTemporary: true, isReadOnly: false, useCaches: false, removeDatabaseOnError: true, atomicStateKey: AccountManagerAtomicStateKey(deviceKey: Data(repeating: 1, count: 32), deviceSalt: Data(repeating: 2, count: 16)), accessChallenge: AccountManagerAccessChallenge(prepare: { _ in
         }, resolve: { current, _ in
             return current
         }, finishInitialization: {

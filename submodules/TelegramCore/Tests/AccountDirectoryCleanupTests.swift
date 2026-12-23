@@ -26,11 +26,15 @@ final class AccountDirectoryCleanupTests: XCTestCase {
         Logger.setSharedLogger(AccountDirectoryCleanupTests.logger)
         self.rootPath = NSTemporaryDirectory() + "account-directory-cleanup-\(UUID().uuidString)"
         try! FileManager.default.createDirectory(atPath: self.rootPath, withIntermediateDirectories: true)
-        self.accountManager = AccountManager(basePath: self.rootPath + "/accounts-metadata", isTemporary: true, isReadOnly: false, useCaches: false, removeDatabaseOnError: true, atomicStateKey: nil, accessChallenge: AccountManagerAccessChallenge(prepare: { _ in
+        self.accountManager = AccountManager(basePath: self.rootPath + "/accounts-metadata", isTemporary: true, isReadOnly: false, useCaches: false, removeDatabaseOnError: true, atomicStateKey: AccountManagerAtomicStateKey(deviceKey: Data(repeating: 1, count: 32), deviceSalt: Data(repeating: 2, count: 16)), accessChallenge: AccountManagerAccessChallenge(prepare: { _ in
         }, resolve: { current, _ in
             return current
         }, finishInitialization: {
         }))
+        // The account state is on disk before a test makes a directory: a manager that opens beside account directories
+        // without a state refuses to start.
+        let _ = self.sync(self.accountManager.transaction { _ -> Void in
+        })
     }
 
     override func tearDown() {
