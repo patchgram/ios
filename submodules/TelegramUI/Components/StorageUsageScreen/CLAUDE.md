@@ -14,3 +14,8 @@ the exported-chats row opens their list, set at launch as `patchgramStorageUsage
 list lives in `PatchgramSettingsUI`, which depends on `StorageUsageScreen`. The measurement counts a hard-linked file
 once (MediaBox links a finished `_partial` to its complete name; a chat export links media-box files, so its media
 survives clearing the cache). Hidden accounts' folders are not measured, as their cache is not.
+
+The walk (`PatchgramDiskSizeCounter`) reads directories with `getattrlistbulk` at user-initiated priority. Asking for
+each file's size on its own at the background priority took 2.4 s for 30,000 files in the animation cache's layout, against
+0.03 s now (Mac, debug build, warm file cache). The last sizes are kept in `UserDefaults` per set of measured accounts
+and shown at once; the measured ones then replace them. A cancelled walk stops at the next directory and stores nothing.

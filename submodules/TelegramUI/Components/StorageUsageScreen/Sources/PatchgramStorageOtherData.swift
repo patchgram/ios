@@ -8,7 +8,7 @@ import AccountContext
 // "Documents & Data". These are measured on disk and only shown: none of them is cleared from this
 // screen (exported chats are deleted from their own list).
 
-struct PatchgramStorageOtherData: Equatable {
+struct PatchgramStorageOtherData: Equatable, Codable {
     var exportedChats: Int64 = 0
     var animationCache: Int64 = 0
     var database: Int64 = 0
@@ -26,55 +26,51 @@ private let exportedChatsDirectoryName = "PatchgramExportedChats"
 // `PatchgramExportedChatsStore.makeZip` and the export in progress (`PatchgramChatExportManager`).
 private let exportedChatsTemporaryDirectoryNames = ["PatchgramExportedChatShares", "PatchgramChatExports"]
 
-private final class PatchgramDiskSizeCounter {
-    // A file reachable by several hard links (MediaBox links a finished `_partial`, a chat export links
-    // media-box files) is counted once, at the first path met.
-    private var seenInodes = Set<UInt64>()
-    private let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey]
+// The last measured sizes, so that a screen opened again shows them at once instead of an empty section.
+// Keyed by the measured accounts' folder names: the container's path changes with every install.
+private let lastMeasurementsKey = "patchgram.storageUsage.otherData"
 
-    func size(ofPath path: String, excluding excludedPaths: Set<String> = Set()) -> Int64 {
-        return self.size(of: URL(fileURLWithPath: path), excluding: excludedPaths)
-    }
+private func lastMeasurementScope(accountBasePaths: [String]) -> String {
+    return accountBasePaths.map { ($0 as NSString).lastPathComponent }.sorted().joined(separator: ",")
+}
 
-    private func size(of url: URL, excluding excludedPaths: Set<String>) -> Int64 {
-        guard let contents = try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: Array(self.keys), options: []) else {
-            return 0
-        }
-        var total: Int64 = 0
-        for item in contents {
-            if excludedPaths.contains(item.standardizedFileURL.path) {
-                continue
-            }
-            guard let values = try? item.resourceValues(forKeys: self.keys) else {
-                continue
-            }
-            if values.isSymbolicLink == true {
-                continue
-            }
-            if values.isDirectory == true {
-                total += self.size(of: item, excluding: excludedPaths)
-                continue
-            }
-            var info = stat()
-            if lstat(item.path, &info) == 0 && info.st_nlink > 1 {
-                if !self.seenInodes.insert(UInt64(info.st_ino)).inserted {
-                    continue
-                }
-            }
-            total += Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? 0)
-        }
-        return total
+private func storedLastMeasurement(scope: String) -> PatchgramStorageOtherData? {
+    guard let data = UserDefaults.standard.dictionary(forKey: lastMeasurementsKey)?[scope] as? Data else {
+        return nil
     }
+    return try? JSONDecoder().decode(PatchgramStorageOtherData.self, from: data)
+}
+
+private let storeLastMeasurementLock = NSLock()
+
+private func storeLastMeasurement(_ value: PatchgramStorageOtherData, scope: String) {
+    guard let data = try? JSONEncoder().encode(value) else {
+        return
+    }
+    storeLastMeasurementLock.lock()
+    defer {
+        storeLastMeasurementLock.unlock()
+    }
+    var measurements = UserDefaults.standard.dictionary(forKey: lastMeasurementsKey) ?? [:]
+    measurements[scope] = data
+    UserDefaults.standard.set(measurements, forKey: lastMeasurementsKey)
 }
 
 /// Measures the data outside the media index. `rootPath` is the app group's `telegram-data`;
 /// `accountBasePaths` are the accounts in the screen's scope (hidden accounts are not listed, so their
-/// per-account folders are not measured either).
+/// per-account folders are not measured either). Sends the last stored sizes of the same accounts first, if any,
+/// then the measured ones.
 func patchgramMeasureStorageOtherData(rootPath: String, accountBasePaths: [String]) -> Signal<PatchgramStorageOtherData, NoError> {
     return Signal { subscriber in
         let cancelled = Atomic<Bool>(value: false)
-        Queue.concurrentBackgroundQueue().async {
-            let counter = PatchgramDiskSizeCounter()
+        // A person is waiting for these numbers: at the background priority the same walk took 5-6 times longer.
+        DispatchQueue.global(qos: .userInitiated).async {
+            let scope = lastMeasurementScope(accountBasePaths: accountBasePaths)
+            if let stored = storedLastMeasurement(scope: scope) {
+                subscriber.putNext(stored)
+            }
+
+            let counter = PatchgramDiskSizeCounter(isCancelled: { cancelled.with({ $0 }) })
             let fileManager = FileManager.default
             let homePath = NSHomeDirectory()
             let applicationSupportPath = (fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.path) ?? (homePath + "/Library/Application Support")
@@ -116,6 +112,7 @@ func patchgramMeasureStorageOtherData(rootPath: String, accountBasePaths: [Strin
             if cancelled.with({ $0 }) {
                 return
             }
+            storeLastMeasurement(result, scope: scope)
             subscriber.putNext(result)
             subscriber.putCompletion()
         }
