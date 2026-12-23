@@ -1739,13 +1739,14 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     }, action: { _, f in
                         f(.default)
                         stageAudio { tempFile in
-                            PatchgramSoundpadStore.addLocal(fromURL: URL(fileURLWithPath: tempFile.path), title: resolvedTitle, emojiFileId: nil, completion: { sound in
+                            PatchgramSoundpadStore.addLocal(fromURL: URL(fileURLWithPath: tempFile.path), title: resolvedTitle, emojiFileId: nil, completion: { result in
                                 Queue.mainQueue().async {
                                     EngineTempBox.shared.dispose(tempFile)
-                                    if sound != nil {
+                                    switch result {
+                                    case .success:
                                         controllerInteraction.displayUndo(.info(title: patchgramLocalized("Sound added"), text: patchgramLocalized("Give it an emoji in Patchgram settings to tell it apart in the call grid."), timeout: nil, customUndoText: nil))
-                                    } else {
-                                        controllerInteraction.displayUndo(.info(title: nil, text: stageFailedText, timeout: nil, customUndoText: nil))
+                                    case let .failure(error):
+                                        controllerInteraction.displayUndo(.info(title: nil, text: error.localizedText, timeout: nil, customUndoText: nil))
                                     }
                                 }
                             })

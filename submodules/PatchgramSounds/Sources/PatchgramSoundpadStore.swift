@@ -1,9 +1,11 @@
 import Foundation
 import AVFoundation
+import PatchgramLegacyUI
 
 // One soundpad sound: an entry of the backend pack or a file the user imported. `emojiFileId` is
 // a Telegram custom-emoji document id the user assigned through the native picker (nil = the
-// grid/list shows a plain glyph). Files live in the app group's `PatchgramSoundpad/` directory.
+// grid/list shows a plain glyph). Files live in `Library/PatchgramSoundpad/` of the
+// app group, or of the app's own container when the install has no app group.
 public struct PatchgramSoundpadSound: Codable, Equatable {
     public enum Source: String, Codable {
         case pack
@@ -56,6 +58,22 @@ private struct PatchgramSoundpadRegistry: Codable {
     }
 }
 
+/// Why a sound was not added. The two are told apart because they need different fixes: another file,
+/// or an install that can store it.
+public enum PatchgramSoundpadImportError: Error {
+    case unreadableAudio
+    case storageUnavailable
+
+    public var localizedText: String {
+        switch self {
+        case .unreadableAudio:
+            return patchgramLocalized("The file could not be read as audio.")
+        case .storageUnavailable:
+            return patchgramLocalized("The sound could not be saved on this device.")
+        }
+    }
+}
+
 public enum PatchgramSoundpadStore {
     // The call mixer holds a whole decoded clip in memory (48 kHz mono int16 ≈ 94 KB/s), so the
     // cap bounds both disk and the in-call footprint.
@@ -73,16 +91,38 @@ public enum PatchgramSoundpadStore {
         return self.directory()
     }
 
-    private static func directory() -> URL? {
+    // Inside `Library`, and that is load-bearing: `performAppGroupUpgrades` runs at every launch
+    // and deletes every directory at the group's root that is not `telegram-data` or `Library`.
+    // A soundpad kept at the root was therefore written correctly and swept away before the next
+    // launch could read it — which is exactly how sounds kept vanishing.
+    private static func soundpadDirectory(inBase base: URL) -> URL {
+        return base.appendingPathComponent("Library", isDirectory: true).appendingPathComponent("PatchgramSoundpad", isDirectory: true)
+    }
+
+    // An install re-signed with a profile that carries no app group has no shared container. The app
+    // then keeps its data in this folder of its own container (`AppDelegate`), and so do the sounds.
+    // Resolved once per process: which of the two exists depends on the signature alone.
+    private static let resolvedDirectory: URL? = {
+        let fallback = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first.map { applicationSupport in
+            return soundpadDirectory(inBase: applicationSupport.appendingPathComponent("patchgram-app-group", isDirectory: true))
+        }
         guard let bundleId = Bundle.main.bundleIdentifier,
-              let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.\(bundleId)") else {
+              let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.\(bundleId)") else {
+            return fallback
+        }
+        let directory = soundpadDirectory(inBase: group)
+        // The app group came back with a proper signature: the sounds saved without it move along.
+        if let fallback, FileManager.default.fileExists(atPath: fallback.path), !FileManager.default.fileExists(atPath: directory.path) {
+            try? FileManager.default.createDirectory(at: directory.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FileManager.default.moveItem(at: fallback, to: directory)
+        }
+        return directory
+    }()
+
+    private static func directory() -> URL? {
+        guard let directory = self.resolvedDirectory else {
             return nil
         }
-        // Inside `Library`, and that is load-bearing: `performAppGroupUpgrades` runs at every launch
-        // and deletes every directory at the group's root that is not `telegram-data` or `Library`.
-        // A soundpad kept at the root was therefore written correctly and swept away before the next
-        // launch could read it — which is exactly how sounds kept vanishing.
-        let directory = base.appendingPathComponent("Library", isDirectory: true).appendingPathComponent("PatchgramSoundpad", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
         } catch {
@@ -127,16 +167,17 @@ public enum PatchgramSoundpadStore {
         return self.loadRegistryIfReadable() ?? PatchgramSoundpadRegistry(sounds: [], hiddenPackIds: [])
     }
 
-    private static func writeRegistry(_ registry: PatchgramSoundpadRegistry) {
+    @discardableResult
+    private static func writeRegistry(_ registry: PatchgramSoundpadRegistry) -> Bool {
         guard let directory = self.directory(), let data = try? JSONEncoder().encode(registry) else {
-            return
+            return false
         }
         let url = directory.appendingPathComponent(self.registryFileName)
         do {
             try data.write(to: url, options: [.atomic])
-            // Asked immediately afterwards, because a write that reports success and leaves nothing
-            // behind is exactly the shape of the bug being chased.
+            return true
         } catch {
+            return false
         }
     }
 
@@ -161,21 +202,21 @@ public enum PatchgramSoundpadStore {
     /// Imports a local audio file. Files within the duration cap are copied as-is (the in-call
     /// decoder reads anything AVFoundation opens); longer ones are trimmed to the cap through an
     /// m4a export instead of being rejected. Completion on an arbitrary queue.
-    public static func addLocal(fromURL sourceURL: URL, title: String, emojiFileId: Int64?, completion: @escaping (PatchgramSoundpadSound?) -> Void) {
+    public static func addLocal(fromURL sourceURL: URL, title: String, emojiFileId: Int64?, completion: @escaping (Result<PatchgramSoundpadSound, PatchgramSoundpadImportError>) -> Void) {
         guard let directory = self.directory() else {
-            completion(nil)
+            completion(.failure(.storageUnavailable))
             return
         }
         let asset = AVURLAsset(url: sourceURL)
         asset.loadValuesAsynchronously(forKeys: ["duration"]) {
             var error: NSError?
             guard asset.statusOfValue(forKey: "duration", error: &error) == .loaded else {
-                completion(nil)
+                completion(.failure(.unreadableAudio))
                 return
             }
             let duration = CMTimeGetSeconds(asset.duration)
             guard duration.isFinite, duration > 0.1 else {
-                completion(nil)
+                completion(.failure(.unreadableAudio))
                 return
             }
             let id = UUID().uuidString.lowercased()
@@ -185,25 +226,23 @@ public enum PatchgramSoundpadStore {
                 do {
                     try FileManager.default.copyItem(at: sourceURL, to: directory.appendingPathComponent(fileName))
                 } catch {
-                    completion(nil)
+                    completion(.failure(.storageUnavailable))
                     return
                 }
                 self.registerLocal(id: id, title: title, duration: duration, emojiFileId: emojiFileId, fileName: fileName, completion: completion)
             } else {
                 let fileName = "\(id).m4a"
                 guard let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
-                    completion(nil)
+                    completion(.failure(.unreadableAudio))
                     return
                 }
                 export.outputURL = directory.appendingPathComponent(fileName)
                 export.outputFileType = .m4a
                 export.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: self.maximumDuration, preferredTimescale: 44100))
                 export.exportAsynchronously {
-                    if export.status == .completed {
-                            }
                     guard export.status == .completed else {
                         try? FileManager.default.removeItem(at: directory.appendingPathComponent(fileName))
-                        completion(nil)
+                        completion(.failure((export.error as? AVError)?.code == .diskFull ? .storageUnavailable : .unreadableAudio))
                         return
                     }
                     self.registerLocal(id: id, title: title, duration: self.maximumDuration, emojiFileId: emojiFileId, fileName: fileName, completion: completion)
@@ -212,21 +251,32 @@ public enum PatchgramSoundpadStore {
         }
     }
 
-    private static func registerLocal(id: String, title: String, duration: Double, emojiFileId: Int64?, fileName: String, completion: (PatchgramSoundpadSound?) -> Void) {
+    private static func registerLocal(id: String, title: String, duration: Double, emojiFileId: Int64?, fileName: String, completion: @escaping (Result<PatchgramSoundpadSound, PatchgramSoundpadImportError>) -> Void) {
+        // A file the registry does not name would stay on disk with nothing to remove it.
+        let fail: () -> Void = {
+            if let url = self.directory()?.appendingPathComponent(fileName) {
+                try? FileManager.default.removeItem(at: url)
+            }
+            completion(.failure(.storageUnavailable))
+        }
         self.registryLock.lock()
         // This one unlocks by hand rather than by defer, so bailing out has to do both — and the
         // caller is waiting on a completion that must arrive either way.
         guard var registry = self.loadRegistryIfReadable() else {
             self.registryLock.unlock()
-            completion(nil)
+            fail()
             return
         }
         let nextOrder = (registry.sounds.map { $0.order }.max() ?? 0) + 1
         let sound = PatchgramSoundpadSound(id: id, source: .local, title: title, duration: duration, emojiFileId: emojiFileId, fileName: fileName, order: nextOrder)
         registry.sounds.append(sound)
-        self.writeRegistry(registry)
+        let isSaved = self.writeRegistry(registry)
         self.registryLock.unlock()
-        completion(sound)
+        if isSaved {
+            completion(.success(sound))
+        } else {
+            fail()
+        }
     }
 
     /// Registers a pack sound whose file the sync has already written into the directory.

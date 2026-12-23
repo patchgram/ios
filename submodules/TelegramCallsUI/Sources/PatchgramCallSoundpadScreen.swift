@@ -409,16 +409,17 @@ private final class PatchgramCallSoundpadContentComponent: Component {
                     releaseSecurityScope()
                     // Mid-call import keeps the defaults (file name as the title, note glyph);
                     // renaming and the emoji live in the settings page.
-                    PatchgramSoundpadStore.addLocal(fromURL: tempURL, title: title, emojiFileId: nil, completion: { sound in
+                    PatchgramSoundpadStore.addLocal(fromURL: tempURL, title: title, emojiFileId: nil, completion: { result in
                         Queue.mainQueue().async {
                             EngineTempBox.shared.dispose(tempFile)
                             guard let self else {
                                 return
                             }
-                            if sound != nil {
+                            switch result {
+                            case .success:
                                 self.reloadSounds()
-                            } else {
-                                self.presentImportFailure(patchgramLocalized("The file could not be read as audio."))
+                            case let .failure(error):
+                                self.presentImportFailure(error.localizedText)
                             }
                         }
                     })

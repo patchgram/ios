@@ -327,17 +327,18 @@ func patchgramSoundpadController(context: AccountContext) -> ViewController {
                         return
                     }
                     releaseSecurityScope()
-                    PatchgramSoundpadStore.addLocal(fromURL: tempURL, title: title, emojiFileId: nil, completion: { sound in
+                    PatchgramSoundpadStore.addLocal(fromURL: tempURL, title: title, emojiFileId: nil, completion: { result in
                         Queue.mainQueue().async {
                             EngineTempBox.shared.dispose(tempFile)
-                            if let sound {
+                            switch result {
+                            case let .success(sound):
                                 bumpRevision()
                                 presentUndoImpl?(.info(title: patchgramLocalized("Sound added"), text: sound.title, timeout: nil, customUndoText: nil))
                                 // Straight into emoji assignment: the grid without an emoji is
                                 // a grid of identical notes.
                                 presentEmojiPicker(sound)
-                            } else {
-                                presentUndoImpl?(.info(title: patchgramLocalized("Could not add sound"), text: patchgramLocalized("The file could not be read as audio."), timeout: nil, customUndoText: nil))
+                            case let .failure(error):
+                                reportFailure(error.localizedText)
                             }
                         }
                     })

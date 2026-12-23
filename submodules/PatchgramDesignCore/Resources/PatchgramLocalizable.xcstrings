@@ -9637,6 +9637,16 @@
         }
       }
     },
+    "The sound could not be saved on this device.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить звук на этом устройстве."
+          }
+        }
+      }
+    },
     "The file could not be read as audio.": {
       "localizations": {
         "ru": {
