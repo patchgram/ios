@@ -4,7 +4,8 @@ import Foundation
 private let directoryObjectType: fsobj_type_t = 2
 private let symbolicLinkObjectType: fsobj_type_t = 5
 
-/// Sums the allocated size of the files under a directory. `getattrlistbulk` returns the name, type, size and
+/// Sums the size of the files under a directory: what they take on the disk, or, with `asIndexed`, what the media
+/// index (`StorageBox`) holds for them. `getattrlistbulk` returns the name, type, size and
 /// link count of many entries in one call: asking for each file on its own took 15 times longer on the
 /// animation cache's tens of thousands of small files.
 ///
@@ -28,11 +29,15 @@ final class PatchgramDiskSizeCounter {
     }
 
     /// `excludedPaths` are standardized paths.
-    func size(ofPath path: String, excluding excludedPaths: Set<String> = Set()) -> Int64 {
-        return self.size(ofDirectory: URL(fileURLWithPath: path).standardizedFileURL.path, excluding: excludedPaths)
+    ///
+    /// The index holds a complete file's length and a partial (sparse) file's allocated size. `asIndexed` counts the
+    /// smaller of the two, which is that size for both: a length is not rounded up to blocks, which over tens of
+    /// thousands of small files adds up to hundreds of megabytes.
+    func size(ofPath path: String, excluding excludedPaths: Set<String> = Set(), asIndexed: Bool = false) -> Int64 {
+        return self.size(ofDirectory: URL(fileURLWithPath: path).standardizedFileURL.path, excluding: excludedPaths, asIndexed: asIndexed)
     }
 
-    private func size(ofDirectory path: String, excluding excludedPaths: Set<String>) -> Int64 {
+    private func size(ofDirectory path: String, excluding excludedPaths: Set<String>, asIndexed: Bool) -> Int64 {
         if self.isCancelled() {
             return 0
         }
@@ -47,11 +52,12 @@ final class PatchgramDiskSizeCounter {
         let errorAttribute = attrgroup_t(ATTR_CMN_ERROR)
         let linkCountAttribute = attrgroup_t(ATTR_FILE_LINKCOUNT)
         let allocatedSizeAttribute = attrgroup_t(ATTR_FILE_ALLOCSIZE)
+        let lengthAttribute = attrgroup_t(ATTR_FILE_DATALENGTH)
 
         var attributes = attrlist()
         attributes.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
         attributes.commonattr = attrgroup_t(ATTR_CMN_RETURNED_ATTRS) | errorAttribute | nameAttribute | typeAttribute | fileIdAttribute
-        attributes.fileattr = linkCountAttribute | allocatedSizeAttribute
+        attributes.fileattr = linkCountAttribute | allocatedSizeAttribute | lengthAttribute
 
         var total: Int64 = 0
         var subdirectories: [String] = []
@@ -114,14 +120,19 @@ final class PatchgramDiskSizeCounter {
                 if linkCount > 1, let fileId, !self.seenFileIds.insert(fileId).inserted {
                     continue
                 }
-                total += field.loadUnaligned(as: Int64.self)
+                var size = field.loadUnaligned(as: Int64.self)
+                field += MemoryLayout<Int64>.size
+                if asIndexed && returned.fileattr & lengthAttribute != 0 {
+                    size = min(size, field.loadUnaligned(as: Int64.self))
+                }
+                total += size
             }
         }
         // Closed before descending, so that a deep tree holds one descriptor at a time.
         close(descriptor)
 
         for subdirectory in subdirectories {
-            total += self.size(ofDirectory: subdirectory, excluding: excludedPaths)
+            total += self.size(ofDirectory: subdirectory, excluding: excludedPaths, asIndexed: asIndexed)
         }
         return total
     }

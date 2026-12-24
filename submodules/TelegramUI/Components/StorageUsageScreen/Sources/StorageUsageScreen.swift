@@ -821,6 +821,12 @@ final class StorageUsageScreenComponent: Component {
 
         private var patchgramOtherData: PatchgramStorageOtherData?
         private let patchgramOtherDataDisposable = MetaDisposable()
+        // By account folder: the media files' size on the disk and in the index (`patchgramUnindexedMedia`).
+        private var patchgramMediaOnDisk: [String: Int64] = [:]
+        private var patchgramIndexedMedia: [String: Int64] = [:]
+        private var patchgramReindexedAccounts = Set<String>()
+        private var patchgramIsReindexing = false
+        private let patchgramReindexDisposable = MetaDisposable()
         private let patchgramOtherDataTitleView = ComponentView<Empty>()
         private let patchgramOtherDataDescriptionView = ComponentView<Empty>()
         private let patchgramOtherDataSectionContainerView: UIView
@@ -951,6 +957,7 @@ final class StorageUsageScreenComponent: Component {
             self.messagesDisposable?.dispose()
             self.keepScreenActiveDisposable?.dispose()
             self.patchgramOtherDataDisposable.dispose()
+            self.patchgramReindexDisposable.dispose()
         }
         
         // VoiceOver order: the header that floats over the content (title, total, which live in a zero-size container
@@ -1231,6 +1238,12 @@ final class StorageUsageScreenComponent: Component {
                 self.cacheSettings = nil
                 self.cacheSettingsExceptionCount = nil
                 self.patchgramStorageAccounts = []
+                self.patchgramReindexDisposable.set(nil)
+                if self.patchgramIsReindexing {
+                    self.patchgramIsReindexing = false
+                    self.patchgramReindexedAccounts.removeAll()
+                }
+                self.patchgramIndexedMedia = [:]
                 self.patchgramAccountsByPeer = [:]
                 self.patchgramAccountsByMessage = [:]
                 self.scrollView.setContentOffset(.zero, animated: false)
@@ -2624,12 +2637,54 @@ final class StorageUsageScreenComponent: Component {
             let accounts = component.isGlobalUsage ? component.availableAccounts : [component.context]
             self.patchgramOtherDataDisposable.set((patchgramMeasureStorageOtherData(rootPath: component.context.sharedContext.basePath, accountBasePaths: accounts.map { $0.account.basePath })
             |> deliverOnMainQueue).start(next: { [weak self] value in
-                guard let self, self.patchgramOtherData != value else {
+                guard let self else {
                     return
                 }
-                self.patchgramOtherData = value
-                if self.aggregatedData != nil {
+                var isUpdated = false
+                if self.patchgramOtherData != value.otherData {
+                    self.patchgramOtherData = value.otherData
+                    isUpdated = true
+                }
+                if let mediaOnDisk = value.mediaOnDisk, self.patchgramMediaOnDisk != mediaOnDisk {
+                    self.patchgramMediaOnDisk = mediaOnDisk
+                    isUpdated = true
+                }
+                self.patchgramReindexIfNeeded()
+                if isUpdated && self.aggregatedData != nil {
                     self.state?.updated(transition: .immediate)
+                }
+            }))
+        }
+
+        /// Adds the media files that the cache index does not know to it, so that they are counted above and cleared
+        /// like the rest. The app does this at launch once in two days, slowly, and a pass that was cut short is not
+        /// repeated before that. Once per account while the screen is open: some files cannot be added.
+        private func patchgramReindexIfNeeded() {
+            guard let component = self.component, component.peer == nil, !self.patchgramIsReindexing, !self.isClearing else {
+                return
+            }
+            let folders = Set(patchgramUnindexedMedia(onDisk: self.patchgramMediaOnDisk, indexed: self.patchgramIndexedMedia).keys).subtracting(self.patchgramReindexedAccounts)
+            let accounts = self.patchgramStorageAccounts.filter { folders.contains(patchgramStorageAccountFolder(basePath: $0.account.basePath)) }
+            guard !accounts.isEmpty else {
+                return
+            }
+            self.patchgramReindexedAccounts.formUnion(folders)
+            self.patchgramIsReindexing = true
+            var signal: Signal<Never, NoError> = .complete()
+            for account in accounts {
+                signal = signal |> then(account.engine.resources.reindexCacheInBackground(lowImpact: false))
+            }
+            self.patchgramReindexDisposable.set((signal
+            |> deliverOnMainQueue).start(completed: { [weak self] in
+                guard let self else {
+                    return
+                }
+                self.patchgramIsReindexing = false
+                // A clearing in progress loads the sizes itself when it ends.
+                if !self.isClearing {
+                    self.statsDisposable?.dispose()
+                    self.messagesDisposable?.dispose()
+                    self.reloadStats(firstTime: false, completion: {})
                 }
             }))
         }
@@ -2646,6 +2701,8 @@ final class StorageUsageScreenComponent: Component {
                 completion()
                 return
             }
+            // Measured again below; the old sizes would name files that a clearing has just removed.
+            self.patchgramMediaOnDisk = [:]
             self.patchgramReloadOtherData()
             
             // The per-chat screen stays inside the account it was opened from; only the top-level
@@ -2658,6 +2715,10 @@ final class StorageUsageScreenComponent: Component {
                     if let self {
                         self.patchgramStorageAccounts = items.map { $0.context }
                         self.patchgramAccountsByPeer = patchgramStorageAccountsByPeer(items)
+                        self.patchgramIndexedMedia = Dictionary(items.map { item in
+                            return (patchgramStorageAccountFolder(basePath: item.context.account.basePath), item.stats.totalStats.categories.values.reduce(0, { $0 + $1.size }))
+                        }, uniquingKeysWith: { $1 })
+                        self.patchgramReindexIfNeeded()
                     }
                     return patchgramMergedStorageUsageStats(items)
                 }
@@ -3775,6 +3836,8 @@ extension StorageUsageScreenComponent.View {
             let size: Int64
             let action: ((StoragePeerTypeItemComponent.View) -> Void)?
         }
+        let miscTitle = environment.strings.StorageManagement_SectionMiscellaneous
+        let clearedWithMisc = String(format: patchgramLocalized("Cleared with “%@”", languageCode: languageCode), miscTitle)
         var rows: [Row] = []
         if let data = self.patchgramOtherData {
             let minimumSize: Int64 = 1024
@@ -3784,7 +3847,14 @@ extension StorageUsageScreenComponent.View {
                 }))
             }
             if data.animationCache >= minimumSize {
-                rows.append(Row(id: "animationCache", icon: PresentationResourcesSettings.emojiTeal, title: patchgramLocalized("Sticker and Emoji Animations", languageCode: languageCode), subtitle: String(format: patchgramLocalized("Cleared with “%@”", languageCode: languageCode), environment.strings.StorageManagement_SectionMiscellaneous), size: data.animationCache, action: nil))
+                rows.append(Row(id: "animationCache", icon: PresentationResourcesSettings.emojiTeal, title: patchgramLocalized("Stickers and Emoji", languageCode: languageCode), subtitle: clearedWithMisc, size: data.animationCache, action: nil))
+            }
+            if data.demoVideos >= minimumSize {
+                rows.append(Row(id: "demoVideos", icon: PresentationResourcesSettings.videos, title: patchgramLocalized("Demo Videos", languageCode: languageCode), subtitle: clearedWithMisc, size: data.demoVideos, action: nil))
+            }
+            let unindexedMedia = patchgramUnindexedMedia(onDisk: self.patchgramMediaOnDisk, indexed: self.patchgramIndexedMedia).values.reduce(0, +)
+            if unindexedMedia > 0 {
+                rows.append(Row(id: "unindexedMedia", icon: PresentationResourcesSettings.photos, title: patchgramLocalized("Media Not in the Index", languageCode: languageCode), subtitle: self.patchgramIsReindexing ? patchgramLocalized("Being added to the cache above…", languageCode: languageCode) : nil, size: unindexedMedia, action: nil))
             }
             if data.database >= minimumSize {
                 rows.append(Row(id: "database", icon: PresentationResourcesSettings.dataAndStorage, title: patchgramLocalized("Database", languageCode: languageCode), subtitle: patchgramLocalized("Messages and settings", languageCode: languageCode), size: data.database, action: nil))
@@ -3796,7 +3866,7 @@ extension StorageUsageScreenComponent.View {
                 rows.append(Row(id: "logs", icon: PresentationResourcesSettings.dataUsage, title: patchgramLocalized("Logs", languageCode: languageCode), subtitle: nil, size: data.logs, action: nil))
             }
             if data.otherAppData >= minimumSize {
-                rows.append(Row(id: "otherAppData", icon: PresentationResourcesSettings.storageUsage, title: patchgramLocalized("Other App Data", languageCode: languageCode), subtitle: nil, size: data.otherAppData, action: nil))
+                rows.append(Row(id: "otherAppData", icon: PresentationResourcesSettings.storageUsage, title: patchgramLocalized("Other Data", languageCode: languageCode), subtitle: nil, size: data.otherAppData, action: nil))
             }
         }
 
@@ -3878,7 +3948,7 @@ extension StorageUsageScreenComponent.View {
         let descriptionSize = self.patchgramOtherDataDescriptionView.update(
             transition: transition,
             component: AnyComponent(MultilineTextComponent(
-                text: .markdown(text: patchgramLocalized("These files are not counted in the cache above and clearing the cache does not remove them. Exported chats can be deleted from their list.", languageCode: languageCode), attributes: MarkdownAttributes(body: body, bold: bold, link: body, linkAttribute: { _ in nil })),
+                text: .markdown(text: String(format: patchgramLocalized("These files are not counted in the cache above. Clearing the cache removes only sticker animations and demo videos, together with “%@”. Exported chats can be deleted from their list.", languageCode: languageCode), miscTitle), attributes: MarkdownAttributes(body: body, bold: bold, link: body, linkAttribute: { _ in nil })),
                 maximumNumberOfLines: 0
             )),
             environment: {},

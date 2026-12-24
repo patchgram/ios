@@ -14483,12 +14483,22 @@
         }
       }
     },
-    "Sticker and Emoji Animations": {
+    "Stickers and Emoji": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Анимации стикеров и эмодзи"
+            "value": "Стикеры и эмодзи"
+          }
+        }
+      }
+    },
+    "Demo Videos": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Демо-ролики"
           }
         }
       }
@@ -14498,7 +14508,27 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Очищаются вместе с «%@»"
+            "value": "Очищаются с «%@»"
+          }
+        }
+      }
+    },
+    "Media Not in the Index": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Медиа вне индекса"
+          }
+        }
+      }
+    },
+    "Being added to the cache above…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавляется в кэш выше…"
           }
         }
       }
@@ -14543,22 +14573,22 @@
         }
       }
     },
-    "Other App Data": {
+    "Other Data": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Прочие данные приложения"
+            "value": "Прочие данные"
           }
         }
       }
     },
-    "These files are not counted in the cache above. Exported chats can be deleted from their list.": {
+    "These files are not counted in the cache above. Clearing the cache removes only sticker animations and demo videos, together with “%@”. Exported chats can be deleted from their list.": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Эти файлы не входят в подсчёт кэша выше. Экспортированные чаты можно удалить в их списке."
+            "value": "Эти файлы не входят в подсчёт кэша выше. При очистке кэша удаляются только анимации стикеров и демо-ролики, вместе с «%@». Экспортированные чаты можно удалить в их списке."
           }
         }
       }
