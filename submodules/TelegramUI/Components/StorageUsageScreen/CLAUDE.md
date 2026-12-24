@@ -29,6 +29,9 @@ the clearing completes.
 `telegram-data` and the group's `Library` inside Application Support, so "Other Data" counted every account's media
 cache and database again until both were excluded from the Application Support walk.
 
+The rows use `StoragePeerTypeItemComponent`'s `multiline` style: the stock row draws one line of a text that it measured
+as two, so a title that does not fit is cut. Multiline rows keep the stock text sizes, wrap to the next line and grow.
+
 **The index can miss files that are on the disk**, and then neither the sizes above nor the clearing knows them: the app
 adds them (`cleanupTasks`) in the foreground once in two days, at a slow pace, and stamps the time at the start, so a
 pass that was cut short waits two more days. The screen therefore compares each account's `postbox/media` with its index

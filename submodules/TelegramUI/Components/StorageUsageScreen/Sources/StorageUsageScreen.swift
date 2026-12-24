@@ -3927,6 +3927,7 @@ extension StorageUsageScreenComponent.View {
                     value: dataSizeString(Int(row.size), formatting: sizeFormatting),
                     hasNext: index != rows.count - 1,
                     accessory: row.action != nil ? .disclosure : StoragePeerTypeItemComponent.Accessory.none,
+                    style: .multiline,
                     action: row.action
                 )),
                 environment: {},

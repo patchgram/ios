@@ -28,6 +28,13 @@ final class StoragePeerTypeItemComponent: Component {
         case none
     }
     
+    /// In a `multiline` row a title or subtitle that does not fit wraps to the next line and makes the row taller.
+    /// `regular` is the stock row: one line each, at a fixed height.
+    enum Style {
+        case regular
+        case multiline
+    }
+    
     let theme: PresentationTheme
     let icon: UIImage
     let title: String
@@ -35,6 +42,7 @@ final class StoragePeerTypeItemComponent: Component {
     let value: String
     let hasNext: Bool
     let accessory: Accessory?
+    let style: Style
     let action: ((View) -> Void)?
     
     init(
@@ -45,6 +53,7 @@ final class StoragePeerTypeItemComponent: Component {
         value: String,
         hasNext: Bool,
         accessory: Accessory? = nil,
+        style: Style = .regular,
         action: ((View) -> Void)?
     ) {
         self.theme = theme
@@ -54,6 +63,7 @@ final class StoragePeerTypeItemComponent: Component {
         self.value = value
         self.hasNext = hasNext
         self.accessory = accessory
+        self.style = style
         self.action = action
     }
     
@@ -77,6 +87,9 @@ final class StoragePeerTypeItemComponent: Component {
             return false
         }
         if lhs.accessory != rhs.accessory {
+            return false
+        }
+        if lhs.style != rhs.style {
             return false
         }
         if (lhs.action == nil) != (rhs.action == nil) {
@@ -190,9 +203,22 @@ final class StoragePeerTypeItemComponent: Component {
             
             var availableWidth: CGFloat = availableSize.width - leftInset - rightInset
             
+            // `Text` measures the lines a long string wraps to, but draws only one.
+            let isMultiline = component.style == .multiline
+            func textComponent(_ text: String, size: CGFloat, color: UIColor, maximumNumberOfLines: Int) -> AnyComponent<Empty> {
+                if isMultiline {
+                    return AnyComponent(MultilineTextComponent(
+                        text: .plain(NSAttributedString(string: text, font: Font.regular(size), textColor: color)),
+                        maximumNumberOfLines: maximumNumberOfLines
+                    ))
+                } else {
+                    return AnyComponent(Text(text: text, font: Font.regular(size), color: color))
+                }
+            }
+            
             let labelSize = self.label.update(
                 transition: transition,
-                component: AnyComponent(Text(text: component.value, font: Font.regular(17.0), color: component.theme.list.itemSecondaryTextColor)),
+                component: textComponent(component.value, size: 17.0, color: component.theme.list.itemSecondaryTextColor, maximumNumberOfLines: 1),
                 environment: {},
                 containerSize: CGSize(width: availableWidth, height: 100.0)
             )
@@ -200,9 +226,9 @@ final class StoragePeerTypeItemComponent: Component {
             
             let titleSize = self.title.update(
                 transition: transition,
-                component: AnyComponent(Text(text: component.title, font: Font.regular(17.0), color: component.theme.list.itemPrimaryTextColor)),
+                component: textComponent(component.title, size: 17.0, color: component.theme.list.itemPrimaryTextColor, maximumNumberOfLines: 0),
                 environment: {},
-                containerSize: CGSize(width: availableWidth, height: 100.0)
+                containerSize: CGSize(width: availableWidth, height: isMultiline ? 1000.0 : 100.0)
             )
             
             var subtitleSize: CGSize?
@@ -217,9 +243,9 @@ final class StoragePeerTypeItemComponent: Component {
                 
                 let subtitleSizeValue = subtitle.update(
                     transition: transition,
-                    component: AnyComponent(Text(text: subtitleValue, font: Font.regular(15.0), color: component.theme.list.itemSecondaryTextColor)),
+                    component: textComponent(subtitleValue, size: 15.0, color: component.theme.list.itemSecondaryTextColor, maximumNumberOfLines: 0),
                     environment: {},
-                    containerSize: CGSize(width: availableWidth, height: 100.0)
+                    containerSize: CGSize(width: availableWidth, height: isMultiline ? 1000.0 : 100.0)
                 )
                 subtitleSize = subtitleSizeValue
             } else {
@@ -232,6 +258,11 @@ final class StoragePeerTypeItemComponent: Component {
             var height: CGFloat = PatchgramDesign.isLegacyDesignEnabled ? 44.0 : 52.0
             if subtitleSize != nil {
                 height = PatchgramDesign.isLegacyDesignEnabled ? 60.0 : 64.0
+            }
+            
+            if isMultiline {
+                let textHeight = titleSize.height + (subtitleSize.flatMap { $0.height + 1.0 } ?? 0.0)
+                height = max(height, ceil(textHeight) + 20.0)
             }
             
             let titleFrame: CGRect
