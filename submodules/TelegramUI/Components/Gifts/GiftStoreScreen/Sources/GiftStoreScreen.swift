@@ -1269,7 +1269,10 @@ public final class GiftStoreContentComponent: Component {
         private var cartMarkers: [AnyHashable: ComponentView<Empty>] = [:]
         private let filterSelector = ComponentView<Empty>()
         
-        private var initialCount: Int32?
+        /// The market's size: the first loaded count with no filters applied. A filtered count says nothing about it
+        /// ("Find Similar Gifts" opens the store already filtered, often on a handful of gifts).
+        private var marketCount: Int32?
+        private var hadFilterAttributes = false
         private var showLoading = true
         
         private var selectedFilterId: AnyHashable?
@@ -1330,7 +1333,34 @@ public final class GiftStoreContentComponent: Component {
         private var currentBounds: CGRect?
         private var contentHeight: CGFloat = 0.0
         private var shouldShowFilters: Bool {
-            return (self.initialCount ?? 0) >= minimumCountToDisplayFilters || !(self.starGiftsState?.filterAttributes.isEmpty ?? true)
+            if !(self.starGiftsState?.filterAttributes.isEmpty ?? true) {
+                return true
+            }
+            if self.marketCount == nil && self.hadFilterAttributes {
+                // Opened filtered and just cleared: the row stays, with the grid below it, until the market's size loads.
+                return true
+            }
+            return (self.marketCount ?? 0) >= minimumCountToDisplayFilters
+        }
+        
+        /// Whether the header leaves out the filter row's height: only for a market known to be too small for filters.
+        fileprivate var collapsesFilterPanel: Bool {
+            return self.marketCount != nil && !self.shouldShowFilters
+        }
+        
+        private func updateMarketCount(state: ResaleGiftsContext.State) {
+            if !state.filterAttributes.isEmpty {
+                self.hadFilterAttributes = true
+                return
+            }
+            guard self.marketCount == nil, let count = state.count, count > 0 else {
+                return
+            }
+            // Until the reload after a filter change ends, the state still carries the previous filters' count.
+            guard case let .ready(canLoadMore, nextOffset) = state.dataState, !canLoadMore || nextOffset != nil else {
+                return
+            }
+            self.marketCount = count
         }
 
         public func updateScrolling(bounds: CGRect, interactive: Bool = false, transition: ComponentTransition) {
@@ -2220,6 +2250,7 @@ public final class GiftStoreContentComponent: Component {
                     let previousDataState = self.starGiftsState?.dataState
                     let previousItems = self.starGiftsState?.gifts
                     self.starGiftsState = state
+                    self.updateMarketCount(state: state)
                     
                     // Loading the next page keeps the list on screen, so no shimmer. A currency filter change goes
                     // straight to `.loading` too, from a state that still has an offset, but with the list emptied.
@@ -2244,18 +2275,6 @@ public final class GiftStoreContentComponent: Component {
                 })
             }
             self.component = component
-            
-            if let count = self.starGiftsState?.count, count > 0 {
-                if self.initialCount == nil {
-                    self.initialCount = count
-                }
-                // A count with no filters applied is the market's true size. The find-similar entry
-                // captures a filtered count first, and Clear Filters then reveals the real one — if
-                // it stayed stale, the header would collapse while the filter row keeps drawing.
-                if PatchgramDesign.isLegacyDesignEnabled, self.starGiftsState?.filterAttributes.isEmpty == true, let current = self.initialCount, count > current {
-                    self.initialCount = count
-                }
-            }
             
             let isLoading = self.effectiveIsLoading
             if case let .ready(loadMore, nextOffset) = self.starGiftsState?.dataState {
@@ -2418,6 +2437,8 @@ public final class GiftStoreContentComponent: Component {
                 if self.shouldShowFilters {
                     loadingTransition.setAlpha(view: filterSelectorView, alpha: 1.0)
                     showingFilters = true
+                } else {
+                    loadingTransition.setAlpha(view: filterSelectorView, alpha: 0.0)
                 }
             }
             
@@ -2599,24 +2620,7 @@ private final class GiftStoreScreenComponent: Component {
                     self.topPanel.view?.alpha = alpha
                     self.topSeparator.view?.alpha = alpha
                 }
-                // The panel's height only recomputes in update(), and after Clear Filters nothing
-                // else triggers one until some unrelated threshold fires — so a scroll begun right
-                // after the tap ran under a stale, collapsed panel. Absorb the refreshed unfiltered
-                // count here and request the one update that grows the panel.
-                if let contentView = self.content.view as? GiftStoreContentComponent.View, let giftsState = contentView.starGiftsState, giftsState.filterAttributes.isEmpty, let count = giftsState.count, count > (self.initialCount ?? 0) {
-                    self.initialCount = count
-                    if self.isUpdating {
-                        // Changing the scroll view's geometry can invoke its delegate during a
-                        // component update. Apply the refreshed panel height after that update ends.
-                        Queue.mainQueue().async { [weak self] in
-                            self?.state?.updated(transition: .immediate)
-                        }
-                    } else {
-                        self.state?.updated(transition: .immediate)
-                    }
-                }
             }
-            
         }
         
         func presentBalanceMenu() {
@@ -2740,15 +2744,8 @@ private final class GiftStoreScreenComponent: Component {
             // 12.0's header stack is 14pt shorter, and its title sits level with the back button rather
             // than 15pt below it, hanging out of a 44pt bar.
             var topPanelHeight = environment.navigationHeight + (PatchgramDesign.isLegacyDesignEnabled ? 39.0 : 53.0)
-            if let initialCount = self.initialCount, initialCount < minimumCountToDisplayFilters {
-                // Entered through "find similar", the first count arrives already filtered, so it
-                // undercounts the market — but active filter attributes keep the filter row visible
-                // (the content side's shouldShowFilters), and collapsing the panel here would leave
-                // that row hanging below the header, over the grid.
-                if PatchgramDesign.isLegacyDesignEnabled && !(component.resaleGiftsContext.currentState?.filterAttributes.isEmpty ?? true) {
-                } else {
-                    topPanelHeight = environment.navigationHeight
-                }
+            if let contentView = self.content.view as? GiftStoreContentComponent.View, contentView.collapsesFilterPanel {
+                topPanelHeight = environment.navigationHeight
             }
             
             let edgeEffectHeight: CGFloat = topPanelHeight + 8.0
@@ -2908,9 +2905,6 @@ private final class GiftStoreScreenComponent: Component {
             let effectiveCount: Int32
             if let contentView = self.content.view as? GiftStoreContentComponent.View, let starGiftsState = contentView.starGiftsState, let count = starGiftsState.count, count > 0 || self.initialCount != nil {
                 if self.initialCount == nil {
-                    self.initialCount = count
-                }
-                if PatchgramDesign.isLegacyDesignEnabled, starGiftsState.filterAttributes.isEmpty, count > 0, let current = self.initialCount, count > current {
                     self.initialCount = count
                 }
                 effectiveCount = Int32(count)
