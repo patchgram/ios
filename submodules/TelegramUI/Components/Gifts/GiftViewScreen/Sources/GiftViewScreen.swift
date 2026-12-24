@@ -2717,6 +2717,7 @@ private final class GiftViewSheetContent: CombinedComponent {
             let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
             
             guard case let .unique(gift) = arguments.gift else {
+                let contentSource = GiftViewContextReferenceContentSource(controller: controller, sourceView: sourceView)
                 var items: [ContextMenuItem] = []
                 if PatchgramRuntime.giftEmbed {
                     items.append(.action(ContextMenuActionItem(text: patchgramLocalized("Embed"), icon: { theme in
@@ -2725,6 +2726,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                             size: CGSize(width: 24.0, height: 24.0), opaque: false
                         )
                     }, action: { [weak self] c, _ in
+                        contentSource.closesWithoutMorph = true
                         c?.dismiss(completion: nil)
                         self?.openGiftEmbed()
                     })))
@@ -2738,7 +2740,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                     })))
                 }
                 if !items.isEmpty {
-                    let contextController = makeContextController(presentationData: presentationData, source: .reference(GiftViewContextReferenceContentSource(controller: controller, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: nil)
+                    let contextController = makeContextController(presentationData: presentationData, source: .reference(contentSource), items: .single(ContextController.Items(content: .list(items))), gesture: nil)
                     controller.presentInGlobalOverlay(contextController)
                 }
                 return
@@ -2753,6 +2755,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                 guard let self, let controller = self.getController() as? GiftViewScreen else {
                     return
                 }
+                let contentSource = GiftViewContextReferenceContentSource(controller: controller, sourceView: sourceView)
                 var items: [ContextMenuItem] = []
                 let strings = presentationData.strings
                 
@@ -2789,6 +2792,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                         items.append(.action(ContextMenuActionItem(text: presentationData.strings.Gift_View_Context_ChangePrice, icon: { theme in
                             return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/PriceTag"), color: theme.contextMenu.primaryColor)
                         }, action: { [weak self] c, _ in
+                            contentSource.closesWithoutMorph = true
                             c?.dismiss(completion: nil)
                             
                             self?.resellGift(update: true)
@@ -2809,6 +2813,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                 items.append(.action(ContextMenuActionItem(text: patchgramLocalized("Find Similar Gifts"), icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Search"), color: theme.contextMenu.primaryColor)
                 }, action: { [weak self] c, _ in
+                    contentSource.closesWithoutMorph = true
                     c?.dismiss(completion: nil)
                     self?.openSimilarGift(gift)
                 })))
@@ -2824,6 +2829,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                             opaque: false
                         )
                     }, action: { [weak self] c, _ in
+                        contentSource.closesWithoutMorph = true
                         c?.dismiss(completion: nil)
                         self?.openGiftEmbed()
                     })))
@@ -2833,6 +2839,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                 items.append(.action(ContextMenuActionItem(text: presentationData.strings.Gift_View_Context_Share, icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Forward"), color: theme.contextMenu.primaryColor)
                 }, action: { [weak self] c, _ in
+                    contentSource.closesWithoutMorph = true
                     c?.dismiss(completion: nil)
                     
                     self?.shareGift()
@@ -2852,6 +2859,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                     items.append(.action(ContextMenuActionItem(text: presentationData.strings.Gift_View_Context_Craft, icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Premium/Craft/Craft"), color: theme.contextMenu.primaryColor)
                     }, action: { [weak self] c, _ in
+                        contentSource.closesWithoutMorph = true
                         c?.dismiss(completion: nil)
                         
                         self?.craftGift()
@@ -2867,6 +2875,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                     items.append(.action(ContextMenuActionItem(text: presentationData.strings.Gift_View_Context_BuyOffer, icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Media Grid/Paid"), color: theme.contextMenu.primaryColor)
                     }, action: { [weak self] c, _ in
+                        contentSource.closesWithoutMorph = true
                         c?.dismiss(completion: nil)
                         
                         self?.openGiftOnchainBuyOffer()
@@ -2877,6 +2886,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                     items.append(.action(ContextMenuActionItem(text: presentationData.strings.Gift_View_Context_BuyOffer, icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Media Grid/Paid"), color: theme.contextMenu.primaryColor)
                     }, action: { [weak self] c, _ in
+                        contentSource.closesWithoutMorph = true
                         c?.dismiss(completion: nil)
                         
                         self?.openGiftBuyOffer()
@@ -2887,6 +2897,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                     items.append(.action(ContextMenuActionItem(text: presentationData.strings.Gift_View_Context_SetAsTheme, icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/ApplyTheme"), color: theme.contextMenu.primaryColor)
                     }, action: { [weak self] c, _ in
+                        contentSource.closesWithoutMorph = true
                         c?.dismiss(completion: nil)
                         
                         self?.setAsGiftTheme()
@@ -2900,6 +2911,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                         items.append(.action(ContextMenuActionItem(text: presentationData.strings.Gift_View_Context_Transfer, icon: { theme in
                             return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Replace"), color: theme.contextMenu.primaryColor)
                         }, action: { [weak self] c, _ in
+                            contentSource.closesWithoutMorph = true
                             c?.dismiss(completion: nil)
                             
                             self?.transferGift()
@@ -2907,7 +2919,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                     }
                 }
                                 
-                let contextController = makeContextController(presentationData: presentationData, source: .reference(GiftViewContextReferenceContentSource(controller: controller, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: nil)
+                let contextController = makeContextController(presentationData: presentationData, source: .reference(contentSource), items: .single(ContextController.Items(content: .list(items))), gesture: nil)
                 controller.presentInGlobalOverlay(contextController)
             })
         }
@@ -8772,6 +8784,8 @@ final class ButtonContentComponent: Component {
 private final class GiftViewContextReferenceContentSource: ContextReferenceContentSource {
     private let controller: ViewController
     private let sourceView: UIView
+    /// Set by an action that opens another screen: closing into the "…" button would keep it drawn over that screen.
+    var closesWithoutMorph = false
     
     init(controller: ViewController, sourceView: UIView) {
         self.controller = controller

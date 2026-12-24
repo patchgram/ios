@@ -121,6 +121,7 @@ public final class LensTransitionContainer: UIView {
     }
 
     public func animateIn(from sourceView: UIView, sourceRect: CGRect, sourcePath: UIBezierPath?, alongsideAnimations: @escaping () -> Void = {}) {
+        self.alpha = 1.0
         self.backgroundView.alpha = 1.0
         guard #available(iOS 26.0, *), Self.isMorphSupported, !PatchgramDesign.isLegacyDesignEnabled, sourceView.superview != nil,
               sourceView.window != nil, self.window != nil, !sourceRect.isEmpty else {
@@ -182,12 +183,24 @@ public final class LensTransitionContainer: UIView {
     /// source whose size changed while the menu was open (an action applied before its menu closes) takes the menu back
     /// at its new size, not the one it opened from. It can also be a different view: a source may hand its contents to
     /// a new view while the menu is open, and the menu then closes into that view.
-    public func animateOut(currentSource: (view: UIView, sourceRect: CGRect, sourcePath: UIBezierPath?)? = nil, alongsideAnimations: @escaping () -> Void = {}, completion: @escaping () -> Void) {
+    /// With `morphs` false the menu fades out where it is, and the source is handed back as soon as it is gone.
+    public func animateOut(currentSource: (view: UIView, sourceRect: CGRect, sourcePath: UIBezierPath?)? = nil, morphs: Bool = true, alongsideAnimations: @escaping () -> Void = {}, completion: @escaping () -> Void) {
         // A close requested while the menu is still opening starts now and takes over the
         // running morph. UIKit reports an opening complete about a second after the menu
         // looks open, so waiting for it left an open menu that ignored taps until then.
         let interruptsPresentation = self.isPresenting
         self.isPresenting = false
+        if !morphs {
+            // The whole container fades: UIKit still draws an opening that has not settled in it.
+            UIView.animate(withDuration: 0.15, animations: {
+                self.alpha = 0.0
+                alongsideAnimations()
+            }, completion: { [weak self] _ in
+                self?.finishDismissal()
+                completion()
+            })
+            return
+        }
         self.sourceLease?.content?.updateGeometry()
         // A close that takes over a running opening keeps the morph item UIKit holds for the
         // opening's source: keyed by that view's identity, it lands where the opening recorded

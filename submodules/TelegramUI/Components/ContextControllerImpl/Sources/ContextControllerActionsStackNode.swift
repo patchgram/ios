@@ -1879,8 +1879,8 @@ public final class ContextControllerActionsStackNodeImpl: ASDisplayNode, Context
             self.contentContainer.animateIn(from: sourceView, sourceRect: sourceRect, sourcePath: sourcePath, alongsideAnimations: alongsideAnimations)
         }
 
-        func animateOut(currentSource: (view: UIView, sourceRect: CGRect, sourcePath: UIBezierPath?)?, alongsideAnimations: @escaping () -> Void, completion: @escaping () -> Void) {
-            self.contentContainer.animateOut(currentSource: currentSource, alongsideAnimations: alongsideAnimations, completion: completion)
+        func animateOut(currentSource: (view: UIView, sourceRect: CGRect, sourcePath: UIBezierPath?)?, morphs: Bool, alongsideAnimations: @escaping () -> Void, completion: @escaping () -> Void) {
+            self.contentContainer.animateOut(currentSource: currentSource, morphs: morphs, alongsideAnimations: alongsideAnimations, completion: completion)
         }
 
         func update(presentationData: PresentationData, presentation: Presentation, size: CGSize, usesClearGlass: Bool, glassBlurRadius: CGFloat?, transition: ContainedViewLayoutTransition) {
@@ -2685,9 +2685,9 @@ public final class ContextControllerActionsStackNodeImpl: ASDisplayNode, Context
     }
 
     /// `currentSource` is the morph source's outline resolved for this close, as `animateIn` was given it at opening.
-    func animateOut(currentSource: (view: UIView, sourceRect: CGRect, sourcePath: UIBezierPath?)?, alongsideAnimations: @escaping () -> Void, completion: @escaping () -> Void) {
+    func animateOut(currentSource: (view: UIView, sourceRect: CGRect, sourcePath: UIBezierPath?)?, morphs: Bool, alongsideAnimations: @escaping () -> Void, completion: @escaping () -> Void) {
         let accessories = self.subnodes?.filter { $0 !== self.navigationContainer } ?? []
-        self.navigationContainer.animateOut(currentSource: currentSource, alongsideAnimations: {
+        self.navigationContainer.animateOut(currentSource: currentSource, morphs: morphs, alongsideAnimations: {
             for node in accessories {
                 node.alpha = 0.0
             }

@@ -309,6 +309,15 @@ into the source and leave no disc or spot, and the gallery's 26 checks and its o
 (a close before the opening completes) on K2: scripted taps reached it only with UIKit's animations slowed 10× (lldb,
 `reference-sim-slow-animations-lldb`); the user checked it by hand.
 
+## An action that opens another screen (2026-12-25)
+
+UIKit holds the source in the closing morph until every spring settles, about 1.3 s. An action that pushes a screen as its
+menu closes left the button drawn over that screen for all of it (the gift screen's "…" > Find Similar Gifts, over the
+gift store's balance pill). Such an action sets `closesWithoutMorph` on its `ContextReferenceContentSource` before it
+dismisses the menu: the menu then fades out in 0.15 s and hands the source back at once
+(`LensTransitionContainer.animateOut(morphs: false)`). `GiftViewScreen.openMore` does so for every item that opens a
+screen; items that stay on the gift (Copy Link, Pin, Hide) still morph back.
+
 ## A close is drawn at its destination's place (2026-11-19)
 
 UIKit's morph container is window subview 0, under the app's whole hierarchy. The morph shows through portals of it,

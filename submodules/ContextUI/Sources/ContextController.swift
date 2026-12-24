@@ -385,6 +385,9 @@ public protocol ContextReferenceContentSource: AnyObject {
     var keepInPlace: Bool { get }
     var shouldBeDismissed: Signal<Bool, NoError> { get }
     var forceDisplayBelowKeyboard: Bool { get }
+    /// Read when the menu closes: a menu that morphed out of its source fades out instead of morphing back into it. For an
+    /// action that covers the source with another screen, over which the morph would hold the source for about a second.
+    var closesWithoutMorph: Bool { get }
     
     func transitionInfo() -> ContextControllerReferenceViewInfo?
 }
@@ -395,6 +398,10 @@ public extension ContextReferenceContentSource {
     }
     
     var forceDisplayBelowKeyboard: Bool {
+        return false
+    }
+    
+    var closesWithoutMorph: Bool {
         return false
     }
     
