@@ -19,3 +19,7 @@ The walk (`PatchgramDiskSizeCounter`) reads directories with `getattrlistbulk` a
 each file's size on its own at the background priority took 2.4 s for 30,000 files in the animation cache's layout, against
 0.03 s now (Mac, debug build, warm file cache). The last sizes are kept in `UserDefaults` per set of measured accounts
 and shown at once; the measured ones then replace them. A cancelled walk stops at the next directory and stores nothing.
+
+Demo videos (Premium's and the usage examples', `PatchgramDemoVideoCache`) are plain copies kept in each account's folder.
+`patchgramClearStorageAcrossAccounts` deletes them before the cache itself, since the screen measures again as soon as
+the clearing completes.

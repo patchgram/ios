@@ -12,6 +12,7 @@ swift_library(
     ],
     deps = [
         "//submodules/PatchgramDesignCore:PatchgramDesignCore",
+        "//submodules/PatchgramDemoVideoCache:PatchgramDemoVideoCache",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         "//submodules/TelegramUI/Components/MessageWidget/MessageWidgetStorage",
         "//submodules/Display:Display",

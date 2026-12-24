@@ -27,6 +27,10 @@ the part it fills (aspect 119:177, 952x1416, 60 fps, stored upright): `docs/patc
   pass it too (measured on an iPhone 13 Pro Max, opening it and paging through five pages: the live memory those
   steps added fell from about 134 MB to about 50 MB, among it two 17.67 MiB buffers and twelve 1.19 MB decoded
   frames that are gone). The other `PhoneDemoComponent`s (`PremiumDemoScreen`, `GiftDemoScreen`) keep `.standard`.
+- The reader needs a plain file, and the media cache may be encrypted, so the video is copied to
+  `<account>/patchgram-demo-videos/<file id>.mp4` (`PatchgramDemoVideoCache`) and stays there: the next opening plays it
+  without a fetch or a copy. Storage Usage clears the folder with "Misc". Every export calls `prepareDirectory` first,
+  which removes a killed export's leftover before any export of this process can run.
 - Delivering `take(1)`'s value and completion onto a concurrent queue (`deliverOn(Queue.concurrentDefaultQueue())`)
   lets the completion overtake the value, which is then dropped; the file export therefore runs inside its own
   signal.

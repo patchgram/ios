@@ -13,6 +13,7 @@ import UniversalMediaPlayer
 import TelegramUniversalVideoContent
 import AppBundle
 import ShimmerEffect
+import PatchgramDemoVideoCache
 
 private let phoneSize = CGSize(width: 262.0, height: 539.0)
 /// The height of the video box: the part of the screen the demo video fills (the rest is cut off by the page).
@@ -880,10 +881,12 @@ private final class PhoneDemoScaledVideoView: UIView {
         return self.layer as! AVSampleBufferDisplayLayer
     }
     
+    private let context: AccountContext
+    private let file: TelegramMediaFile
     private let fetchDisposable = MetaDisposable()
     private let dataDisposable = MetaDisposable()
     private let localPath: String
-    private var hasLocalFile = false
+    private var isLoading = false
     private var pixelSize: CGSize?
     private var wantsPlayback = false
     private var session: PhoneDemoScaledVideoSession?
@@ -892,40 +895,20 @@ private final class PhoneDemoScaledVideoView: UIView {
     var readyUpdated: (() -> Void)?
     
     init(context: AccountContext, file: TelegramMediaFile) {
-        // A plain copy: the media cache may keep the file encrypted, and AVFoundation reads only a plain file.
-        self.localPath = NSTemporaryDirectory() + "phone-demo-\(file.fileId.id)-\(UUID().uuidString).mp4"
+        self.context = context
+        self.file = file
+        // A plain copy: the media cache may keep the file encrypted, and AVFoundation reads only a plain file. It
+        // outlives the view, so the demo plays at once the next time; Storage Usage clears it with "Misc".
+        self.localPath = PatchgramDemoVideoCache.videoPath(accountBasePath: context.account.basePath, fileId: file.fileId.id)
         
         super.init(frame: CGRect())
         
         self.isUserInteractionEnabled = false
         self.displayLayer.videoGravity = .resize
         
-        let reference = FileMediaReference.standalone(media: file).resourceReference(file.resource)
-        self.fetchDisposable.set(context.engine.resources.fetch(reference: reference, userLocation: .other, userContentType: .video).startStrict())
-        
-        let localPath = self.localPath
-        self.dataDisposable.set((context.engine.resources.data(resource: EngineMediaResource(file.resource))
-        |> filter { $0.isComplete }
-        |> take(1)
-        |> mapToSignal { data -> Signal<Bool, NoError> in
-            // Exported inside its own signal, so the result is delivered before the completion. Delivering
-            // `take(1)`'s value and completion onto a concurrent queue let the completion overtake the value while
-            // the export ran, and the value was dropped.
-            return Signal { subscriber in
-                Queue.concurrentDefaultQueue().async {
-                    subscriber.putNext(data.export(to: localPath))
-                    subscriber.putCompletion()
-                }
-                return EmptyDisposable
-            }
+        if !self.hasLocalFile {
+            self.load()
         }
-        |> deliverOnMainQueue).startStrict(next: { [weak self] exported in
-            guard let self, exported else {
-                return
-            }
-            self.hasLocalFile = true
-            self.startIfPossible()
-        }))
     }
     
     required init?(coder: NSCoder) {
@@ -936,10 +919,53 @@ private final class PhoneDemoScaledVideoView: UIView {
         self.fetchDisposable.dispose()
         self.dataDisposable.dispose()
         self.session?.invalidate()
-        let localPath = self.localPath
-        DispatchQueue.global(qos: .utility).async {
-            let _ = try? FileManager.default.removeItem(atPath: localPath)
+    }
+    
+    /// Read from the disk every time: the copy can be cleared while the view lives.
+    private var hasLocalFile: Bool {
+        return FileManager.default.fileExists(atPath: self.localPath)
+    }
+    
+    private func load() {
+        guard !self.isLoading else {
+            return
         }
+        self.isLoading = true
+        
+        let context = self.context
+        let file = self.file
+        let reference = FileMediaReference.standalone(media: file).resourceReference(file.resource)
+        self.fetchDisposable.set(context.engine.resources.fetch(reference: reference, userLocation: .other, userContentType: .video).startStrict())
+        
+        let localPath = self.localPath
+        let accountBasePath = context.account.basePath
+        self.dataDisposable.set((context.engine.resources.data(resource: EngineMediaResource(file.resource))
+        |> filter { $0.isComplete }
+        |> take(1)
+        |> mapToSignal { data -> Signal<Bool, NoError> in
+            // Exported inside its own signal, so the result is delivered before the completion. Delivering
+            // `take(1)`'s value and completion onto a concurrent queue let the completion overtake the value while
+            // the export ran, and the value was dropped.
+            return Signal { subscriber in
+                Queue.concurrentDefaultQueue().async {
+                    // Written beside `localPath` and renamed, so two views of one video may export it at once.
+                    PatchgramDemoVideoCache.prepareDirectory(accountBasePath: accountBasePath)
+                    subscriber.putNext(data.export(to: localPath))
+                    subscriber.putCompletion()
+                }
+                return EmptyDisposable
+            }
+        }
+        |> deliverOnMainQueue).startStrict(next: { [weak self] exported in
+            guard let self else {
+                return
+            }
+            self.isLoading = false
+            // After a failed export the next `play()` tries again.
+            if exported {
+                self.startIfPossible()
+            }
+        }))
     }
     
     /// The frame's size in screen pixels. The first one decides the decoding size.
@@ -966,7 +992,11 @@ private final class PhoneDemoScaledVideoView: UIView {
     }
     
     private func startIfPossible() {
-        guard self.wantsPlayback, self.session == nil, self.hasLocalFile, let pixelSize = self.pixelSize else {
+        guard self.wantsPlayback, self.session == nil, let pixelSize = self.pixelSize else {
+            return
+        }
+        guard self.hasLocalFile else {
+            self.load()
             return
         }
         let session = PhoneDemoScaledVideoSession(path: self.localPath, displayPixelSize: pixelSize, layer: self.displayLayer)

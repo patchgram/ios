@@ -63,6 +63,7 @@ swift_library(
     ],
     deps = [
         "//submodules/PatchgramDesignCore:PatchgramDesignCore",
+        "//submodules/PatchgramDemoVideoCache:PatchgramDemoVideoCache",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         "//submodules/Display:Display",

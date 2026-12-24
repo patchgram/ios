@@ -4,6 +4,7 @@ import TelegramCore
 import AccountContext
 import TelegramUIPreferences
 import PatchgramPreferences
+import PatchgramDemoVideoCache
 
 // Each account has its own cache. Aggregate only the selected, visible scope and use the same
 // scope for clearing. Retain ownership for peer navigation; shared peer/message IDs merge sizes.
@@ -97,10 +98,27 @@ private func patchgramCombinedProgress(_ signals: [Signal<Float, NoError>]) -> S
     }
 }
 
+/// Completes without a value once the account's demo videos are deleted.
+private func patchgramClearDemoVideos(accountBasePath: String) -> Signal<Float, NoError> {
+    return Signal { subscriber in
+        DispatchQueue.global(qos: .userInitiated).async {
+            PatchgramDemoVideoCache.removeAll(accountBasePath: accountBasePath)
+            subscriber.putCompletion()
+        }
+        return EmptyDisposable
+    }
+}
+
 func patchgramClearStorageAcrossAccounts(context: AccountContext, accounts: [AccountContext], peerId: EnginePeer.Id?, categories: [StorageUsageStats.CategoryKey], includeMessages: [EngineMessage], excludeMessages: [EngineMessage]) -> Signal<Float, NoError> {
     let targets = accounts.isEmpty ? [context] : accounts
     return patchgramCombinedProgress(targets.map { accountContext in
-        return accountContext.engine.resources.clearStorage(peerId: peerId, categories: categories, includeMessages: includeMessages, excludeMessages: excludeMessages)
+        let clearStorage = accountContext.engine.resources.clearStorage(peerId: peerId, categories: categories, includeMessages: includeMessages, excludeMessages: excludeMessages)
+        guard peerId == nil, categories.contains(.misc) else {
+            return clearStorage
+        }
+        // Before the rest, so that they are gone when the signal completes and the screen measures again.
+        return patchgramClearDemoVideos(accountBasePath: accountContext.account.basePath)
+        |> then(clearStorage)
     })
 }
 
