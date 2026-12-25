@@ -8367,12 +8367,22 @@
         }
       }
     },
-    "Select from user": {
+    "Select all from user": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выбрать сообщения пользователя"
+            "value": "Выбрать все от автора"
+          }
+        }
+      }
+    },
+    "Select all mine": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать все свои"
           }
         }
       }

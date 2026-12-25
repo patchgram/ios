@@ -52,7 +52,7 @@ private extension PatchgramContextMenuAction {
         case .hideForwardName: return patchgramLocalized("Hide sender name")
         case .saveToCloud: return patchgramLocalized("Save to Cloud")
         case .patchgram: return patchgramLocalized("Patchgram")
-        case .selectFromUser: return patchgramLocalized("Select from user")
+        case .selectFromUser: return patchgramLocalized("Select all from user")
         case .embed: return patchgramLocalized("Embed")
         case .report: return patchgramLocalized("Report")
         case .restrict: return patchgramLocalized("Restrict")

@@ -427,7 +427,7 @@ public enum PatchgramSettingsProfile {
         fields.append(patchgramProfileStringArrayField("contextMenuHiddenActions", .contextMenu, "Hidden actions", maxCount: 64, maxLength: 64, reader: { $0.contextMenuHiddenActions }, writer: { settings, value in
             settings.contextMenuHiddenActions = PatchgramContextMenuAction.hidden(value)
         }))
-        fields.append(patchgramProfileBoolField("contextShowSelectFromUser", .contextMenu, "Select from user", reader: { $0.contextShowSelectFromUser }, writer: { $0.contextShowSelectFromUser = $1 }))
+        fields.append(patchgramProfileBoolField("contextShowSelectFromUser", .contextMenu, "Select all from user", reader: { $0.contextShowSelectFromUser }, writer: { $0.contextShowSelectFromUser = $1 }))
         fields.append(patchgramProfileBoolField("contextShowSaveToCloud", .contextMenu, "Save to Cloud", reader: { $0.contextShowSaveToCloud }, writer: { $0.contextShowSaveToCloud = $1 }))
         fields.append(patchgramProfileBoolField("contextShowHideForwardName", .contextMenu, "Hide sender name", reader: { $0.contextShowHideForwardName }, writer: { $0.contextShowHideForwardName = $1 }))
         fields.append(patchgramProfileBoolField("contextShowRestrict", .contextMenu, "Restrict", reader: { $0.contextShowRestrict }, writer: { $0.contextShowRestrict = $1 }))

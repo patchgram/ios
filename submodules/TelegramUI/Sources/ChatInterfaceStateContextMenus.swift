@@ -2870,7 +2870,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
 
         if !isPinnedMessages, !isReplyThreadHead, data.canSelect {
             patchgramActionsIndex = actions.count
-            let selectFromUserAction: ContextMenuItem = .action(ContextMenuActionItem(id: PatchgramContextMenuAction.selectFromUser, text: patchgramLocalized("Select from user"), icon: { theme in
+            let selectFromUserAction: ContextMenuItem = .action(ContextMenuActionItem(id: PatchgramContextMenuAction.selectFromUser, text: message.author?.id == context.account.peerId ? patchgramLocalized("Select all mine") : patchgramLocalized("Select all from user"), icon: { theme in
                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/SelectAll"), color: theme.actionSheet.primaryTextColor)
             }, action: { _, f in
                 guard let authorId = message.author?.id else {
