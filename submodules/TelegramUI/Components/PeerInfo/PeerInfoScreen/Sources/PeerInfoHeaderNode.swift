@@ -3984,8 +3984,18 @@ final class PeerInfoHeaderNode: ASDisplayNode, ASGestureRecognizerDelegate {
                             component: AnyComponent(BundleIconComponent(name: "Item List/InlineTextRightArrow", tintColor: primaryColor))
                         )
                     ], spacing: 4.0)),
-                    // New Design draws the pill in the header buttons' glass; Old Design keeps its fill.
-                    background: usesConceptMusicBubble ? AnyComponent(PeerInfoHeaderGlassPillBackground(isDark: primaryColor.lightness > 0.5)) : AnyComponent(RoundedRectangle(color: contentButtonBackgroundColor, cornerRadius: sharesMusicBalanceRow ? musicHeight * 0.5 : 10.0)),
+                    // New Design draws the pill in the header buttons' glass; Old Design keeps its fill. The two sit in a
+                    // stack under their own ids: the profile's design can change while this header is alive, and a
+                    // component view traps when its component's type changes.
+                    background: AnyComponent(ZStack([
+                        usesConceptMusicBubble ? AnyComponentWithIdentity(
+                            id: "glass",
+                            component: AnyComponent(PeerInfoHeaderGlassPillBackground(isDark: primaryColor.lightness > 0.5))
+                        ) : AnyComponentWithIdentity(
+                            id: "fill",
+                            component: AnyComponent(RoundedRectangle(color: contentButtonBackgroundColor, cornerRadius: sharesMusicBalanceRow ? musicHeight * 0.5 : 10.0))
+                        )
+                    ])),
                     minSize: CGSize(width: 0.0, height: sharesMusicBalanceRow ? musicHeight : 20.0),
                     contentInsets: UIEdgeInsets(top: 1.0, left: 8.0, bottom: 1.0, right: 8.0),
                     action: { [weak self] in
