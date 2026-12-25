@@ -2156,7 +2156,7 @@ extension ChatControllerImpl {
                     selectedIds.map(TelegramEngine.EngineData.Item.Messages.Message.init)
                 ))
                 |> map { messages -> [EngineMessage] in
-                    return messages.values.compactMap { $0 }
+                    return messages.values.compactMap { $0 }.filter { patchgramCanBeForwarded($0._asMessage()) }
                 }
                 |> deliverOnMainQueue).startStandalone(next: { messages in
                     if let strongSelf = self, !messages.isEmpty {

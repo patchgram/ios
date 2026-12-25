@@ -504,14 +504,16 @@ public final class ChatMessageSelectionInputPanelNode: ChatInputPanelNode {
         if let actions = self.actions {
             self.deleteButton.isEnabled = false
             self.reportButton.isEnabled = false
-            self.forwardButton.isImplicitlyDisabled = !actions.options.contains(.forward)
+            // The chat's own forward and share leave out what cannot be forwarded; the peer media screens' do not.
+            let canForward = actions.options.contains(.forward) || (actions.canForwardPart && !self.peerMedia)
+            self.forwardButton.isImplicitlyDisabled = !canForward
             
             if self.peerMedia {
                 self.deleteButton.isEnabled = !actions.options.intersection([.deleteLocally, .deleteGlobally]).isEmpty
             } else {
                 self.deleteButton.isEnabled = !actions.disableDelete
             }
-            self.shareButton.isImplicitlyDisabled = actions.options.intersection(.forward).isEmpty || actions.options.intersection(.externalShare).isEmpty
+            self.shareButton.isImplicitlyDisabled = !canForward || actions.options.intersection(.externalShare).isEmpty
             self.reportButton.isEnabled = !actions.options.intersection([.report]).isEmpty
             
             if self.peerMedia {

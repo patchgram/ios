@@ -172,16 +172,19 @@ public struct ChatAvailableMessageActions {
     public var isCopyProtected: Bool
     /// Local Shot rendering excludes self-destructing media, independently of forwarding protection.
     public var isShotProtected: Bool
+    /// Every selected message can be forwarded but the service and unsent ones, which a forward leaves out.
+    public var canForwardPart: Bool
     public var setTag: Bool
     public var editTags: Set<MessageReaction.Reaction>
 
-    public init(options: ChatAvailableMessageActionOptions, banAuthor: EnginePeer?, banAuthors: [EnginePeer], disableDelete: Bool, isCopyProtected: Bool, setTag: Bool, editTags: Set<MessageReaction.Reaction>, isShotProtected: Bool = false) {
+    public init(options: ChatAvailableMessageActionOptions, banAuthor: EnginePeer?, banAuthors: [EnginePeer], disableDelete: Bool, isCopyProtected: Bool, setTag: Bool, editTags: Set<MessageReaction.Reaction>, isShotProtected: Bool = false, canForwardPart: Bool = false) {
         self.options = options
         self.banAuthor = banAuthor
         self.banAuthors = banAuthors
         self.disableDelete = disableDelete
         self.isCopyProtected = isCopyProtected
         self.isShotProtected = isShotProtected
+        self.canForwardPart = canForwardPart
         self.setTag = setTag
         self.editTags = editTags
     }

@@ -491,6 +491,21 @@ func patchgramCanBeForwarded(_ message: EngineRawMessage) -> Bool {
     return !message.media.contains(where: { $0 is TelegramMediaAction || $0 is TelegramMediaExpiredContent })
 }
 
+/// Service messages are left out of an author's messages, except the gifts, which the chat shows as cards.
+private func patchgramIsSelectedWithAuthorMessages(_ message: EngineRawMessage) -> Bool {
+    for media in message.media {
+        if let action = media as? TelegramMediaAction {
+            switch action.action {
+            case .giftPremium, .giftStars, .giftTon, .giftCode, .starGift, .starGiftUnique:
+                break
+            default:
+                return false
+            }
+        }
+    }
+    return true
+}
+
 private func patchgramMessageIdsFromAuthor(
     context: AccountContext,
     peerId: EnginePeer.Id,
@@ -499,14 +514,17 @@ private func patchgramMessageIdsFromAuthor(
 ) -> Signal<[EngineMessage.Id], NoError> {
     return context.account.postbox.transaction { transaction -> [EngineMessage.Id] in
         var messages: [EngineRawMessage] = []
-        transaction.withAllMessages(peerId: peerId, namespace: Namespaces.Message.Cloud, { message in
-            if message.author?.id == authorId
-                && (threadId == nil || message.threadId == threadId)
-                && !message.media.contains(where: { $0 is TelegramMediaAction }) {
-                messages.append(message)
-            }
-            return true
-        })
+        // Local: messages being sent or failed (and a secret chat's outgoing ones).
+        for namespace in [Namespaces.Message.Cloud, Namespaces.Message.Local, Namespaces.Message.SecretIncoming] {
+            transaction.withAllMessages(peerId: peerId, namespace: namespace, { message in
+                if message.author?.id == authorId
+                    && (threadId == nil || message.threadId == threadId)
+                    && patchgramIsSelectedWithAuthorMessages(message) {
+                    messages.append(message)
+                }
+                return true
+            })
+        }
         messages.sort(by: { $0.index > $1.index })
         return messages.map(\.id)
     }
@@ -2881,7 +2899,8 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     threadId: chatPresentationInterfaceState.chatLocation.threadId
                 )
                 |> deliverOnMainQueue).startStandalone(next: { ids in
-                    interfaceInteraction.beginMessageSelection(ids.isEmpty ? [message.id] : ids, { transition in
+                    // The message the menu was opened on is always selected, whatever its kind.
+                    interfaceInteraction.beginMessageSelection(ids.contains(message.id) ? ids : [message.id] + ids, { transition in
                         f(.custom(transition))
                     })
                     progressDisposable.dispose()
@@ -4065,7 +4084,10 @@ func chatAvailableMessageActionsImpl(engine: TelegramEngine, accountPeerId: Engi
                 commonTags = nil
             }
             
-            return ChatAvailableMessageActions(options: reducedOptions, banAuthor: banPeer.flatMap(EnginePeer.init), banAuthors: banPeers.map(EnginePeer.init), disableDelete: disableDelete, isCopyProtected: isCopyProtected, setTag: setTag, editTags: commonTags ?? Set(), isShotProtected: isShotProtected)
+            let forwardableOptions = optionsMap.filter { id, _ in getMessage(id).map(patchgramCanBeForwarded) ?? false }.values
+            let canForwardPart = !forwardableOptions.isEmpty && forwardableOptions.allSatisfy { $0.contains(.forward) }
+            
+            return ChatAvailableMessageActions(options: reducedOptions, banAuthor: banPeer.flatMap(EnginePeer.init), banAuthors: banPeers.map(EnginePeer.init), disableDelete: disableDelete, isCopyProtected: isCopyProtected, setTag: setTag, editTags: commonTags ?? Set(), isShotProtected: isShotProtected, canForwardPart: canForwardPart)
         } else {
             return ChatAvailableMessageActions(options: [], banAuthor: nil, banAuthors: [], disableDelete: false, isCopyProtected: isCopyProtected, setTag: false, editTags: Set(), isShotProtected: isShotProtected)
         }

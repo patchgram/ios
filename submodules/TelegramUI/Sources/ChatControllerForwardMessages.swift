@@ -86,8 +86,11 @@ extension ChatControllerImpl {
             messageIds.map(TelegramEngine.EngineData.Item.Messages.Message.init)
         ))
         |> deliverOnMainQueue).startStandalone(next: { [weak self] messages in
-            let sortedMessages = messages.values.compactMap { $0?._asMessage() }.sorted { lhs, rhs in
+            let sortedMessages = messages.values.compactMap { $0?._asMessage() }.filter(patchgramCanBeForwarded).sorted { lhs, rhs in
                 return lhs.id < rhs.id
+            }
+            guard !sortedMessages.isEmpty else {
+                return
             }
             self?.forwardMessages(messages: sortedMessages, options: options, resetCurrent: resetCurrent)
         })
