@@ -221,6 +221,7 @@ final class GiftOptionsScreenComponent: Component {
         private var starsItems: [AnyHashable: ComponentView<Empty>] = [:]
         private let tabSelector = ComponentView<Empty>()
         private let collectiblesSearch = ComponentView<Empty>()
+        private let collectiblesEmptyText = ComponentView<Empty>()
         private let collectiblesSearchState = EmptyComponentState()
         private var collectiblesSearchQuery = ""
         private var starsFilter: StarsFilter = .all
@@ -262,9 +263,15 @@ final class GiftOptionsScreenComponent: Component {
                             }
                             sortedGifts = updatedGifts
                         }
+                        let hasResaleOffers = patchgramHasResaleOffers(sortedGifts)
+                        let isChannel = self.component?.peerId.namespace == Namespaces.Peer.CloudChannel
                         let filteredGifts: [StarGift] = sortedGifts.filter {
                             switch self.starsFilter {
                             case .all:
+                                // A channel's list keeps sold-out gifts for the Collectibles tab alone.
+                                if isChannel, case let .generic(gift) = $0, let availability = gift.availability, availability.resale == 0 {
+                                    return false
+                                }
                                 return true
                             case .limited:
                                 if case let .generic(gift) = $0 {
@@ -286,9 +293,7 @@ final class GiftOptionsScreenComponent: Component {
                                 }
                             case .resale:
                                 if case let .generic(gift) = $0 {
-                                    if let availability = gift.availability, availability.resale > 0 {
-                                        return true
-                                    }
+                                    return patchgramIsCollectible(gift, hasResaleOffers: hasResaleOffers)
                                 }
                             case .transfer:
                                 break
@@ -2076,22 +2081,9 @@ final class GiftOptionsScreenComponent: Component {
                     ))
                 }
                 
-                var hasResale = false
-                var starsAmountsSet = Set<Int64>()
-                if let starGifts = self.state?.starGifts {
-                    for gift in starGifts {
-                        if case let .generic(gift) = gift {
-                            starsAmountsSet.insert(gift.price)
-                            if let availability = gift.availability {
-                                if availability.remains == 0 && availability.resale > 0 {
-                                    hasResale = true
-                                }
-                            }
-                        }
-                    }
-                }
-                
-                if hasResale {
+                // Patchgram: always there, whatever the market reports (`patchgramIsCollectible`), unless the recipient takes
+                // no collectibles.
+                if self.state?.disallowedGifts?.contains(.unique) != true {
                     tabSelectorItems.append(TabSelectorComponent.Item(
                         id: AnyHashable(StarsFilter.resale.rawValue),
                         title: strings.Gift_Options_Gift_Filter_Collectibles
@@ -2212,6 +2204,28 @@ final class GiftOptionsScreenComponent: Component {
                 let optionSpacing: CGFloat = 10.0
                 contentHeight += ceil(CGFloat(starGifts.count) / 3.0) * (starsOptionSize.height + optionSpacing)
                 contentHeight += -optionSpacing + 66.0
+            }
+            
+            if self.starsFilter == .resale, self.filteredStarGifts?.isEmpty == true {
+                let emptyTextSize = self.collectiblesEmptyText.update(
+                    transition: .immediate,
+                    component: AnyComponent(MultilineTextComponent(
+                        text: .plain(NSAttributedString(string: strings.Gift_Store_EmptyResults, font: textFont, textColor: theme.list.itemSecondaryTextColor)),
+                        horizontalAlignment: .center,
+                        maximumNumberOfLines: 0
+                    )),
+                    environment: {},
+                    containerSize: CGSize(width: availableSize.width - headerSideInset - headerRightSideInset, height: 200.0)
+                )
+                if let emptyTextView = self.collectiblesEmptyText.view {
+                    if emptyTextView.superview == nil {
+                        self.scrollView.addSubview(emptyTextView)
+                    }
+                    emptyTextView.isHidden = false
+                    emptyTextView.frame = CGRect(origin: CGPoint(x: floor(bandCenterX - emptyTextSize.width / 2.0), y: self.starsItemsOrigin + 12.0), size: emptyTextSize)
+                }
+            } else if let emptyTextView = self.collectiblesEmptyText.view {
+                emptyTextView.isHidden = true
             }
             
             contentHeight += bottomContentInset
@@ -2377,9 +2391,10 @@ final class GiftOptionsScreenComponent: Component {
                 
                 var filteredStarGifts = starGifts
                 if peerId.namespace == Namespaces.Peer.CloudChannel {
+                    let hasResaleOffers = patchgramHasResaleOffers(starGifts ?? [])
                     filteredStarGifts = filteredStarGifts?.filter { gift in
                         if case let .generic(gift) = gift, let availability = gift.availability, availability.resale == 0 {
-                            return false
+                            return patchgramIsCollectible(gift, hasResaleOffers: hasResaleOffers)
                         }
                         return true
                     }
@@ -2433,6 +2448,25 @@ final class GiftOptionsScreenComponent: Component {
     func update(view: View, availableSize: CGSize, state: State, environment: Environment<EnvironmentType>, transition: ComponentTransition) -> CGSize {
         return view.update(component: self, availableSize: availableSize, state: state, environment: environment, transition: transition)
     }
+}
+
+/// Patchgram: whether the in-app market has offers for any of the gifts. While it is off, the server reports none for all.
+private func patchgramHasResaleOffers(_ gifts: [StarGift]) -> Bool {
+    return gifts.contains(where: {
+        if case let .generic(gift) = $0, let availability = gift.availability {
+            return availability.resale > 0
+        }
+        return false
+    })
+}
+
+/// Patchgram: whether a gift belongs to the Collectibles tab: it is on resale. While the market has no offers at all the tab
+/// keeps the sold-out gifts, which open their own card instead of the market's.
+private func patchgramIsCollectible(_ gift: StarGift.Gift, hasResaleOffers: Bool) -> Bool {
+    guard let availability = gift.availability else {
+        return false
+    }
+    return hasResaleOffers ? availability.resale > 0 : availability.remains == 0
 }
 
 open class GiftOptionsScreen: ViewControllerComponentContainer, GiftOptionsScreenProtocol {
