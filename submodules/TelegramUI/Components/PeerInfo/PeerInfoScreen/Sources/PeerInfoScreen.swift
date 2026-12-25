@@ -7108,7 +7108,8 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         cancelContextGestures(view: scrollView)
         
         self.canAddVelocity = true
-        self.canOpenAvatarByDragging = self.headerNode.isAvatarExpanded
+        // Patchgram: a page without a navigation controller is New Design's profile preview, which opens nothing.
+        self.canOpenAvatarByDragging = self.headerNode.isAvatarExpanded && self.controller?.navigationController != nil
         self.paneContainerNode.currentPane?.node.cancelPreviewGestures()
         self.scrollRefreshLease.begin(in: scrollView, scrollView: scrollView)
     }

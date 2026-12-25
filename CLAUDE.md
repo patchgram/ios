@@ -210,6 +210,7 @@ written here hold everywhere. `C/` is `submodules/TelegramUI/Components/`.
 | Video send modes | `C/MediaEditor/CLAUDE.md` |
 | Now Playing in re-signed installs | `submodules/TelegramUI/Sources/CLAUDE.md` |
 | App icons | `Telegram/CLAUDE.md` |
+| New Design: profile design preview | `submodules/PatchgramSettingsUI/CLAUDE.md` |
 | Old Design: share and schedule sheets | `submodules/PatchgramLegacyShareController/CLAUDE.md` |
 | Old Design: what outlives the switch | `C/MinimizedContainer/CLAUDE.md` |
 | Old Design: Premium "What's included" | `submodules/PremiumUI/CLAUDE.md` |

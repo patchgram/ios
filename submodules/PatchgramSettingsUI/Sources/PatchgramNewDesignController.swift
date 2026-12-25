@@ -22,16 +22,16 @@ private final class PatchgramNewDesignArguments {
     let updateGlassLevel: (Double, Bool) -> Void
     let updateMaster: (Bool) -> Void
     let updatePart: (PatchgramProfileDesign.Part, Bool) -> Void
-    let selectProfileStyle: (PatchgramProfileStyle) -> Void
+    let openProfilePreview: () -> Void
 
-    init(context: AccountContext, selectGlass: @escaping (Bool) -> Void, updateGlassSync: @escaping (Bool) -> Void, updateGlassLevel: @escaping (Double, Bool) -> Void, updateMaster: @escaping (Bool) -> Void, updatePart: @escaping (PatchgramProfileDesign.Part, Bool) -> Void, selectProfileStyle: @escaping (PatchgramProfileStyle) -> Void) {
+    init(context: AccountContext, selectGlass: @escaping (Bool) -> Void, updateGlassSync: @escaping (Bool) -> Void, updateGlassLevel: @escaping (Double, Bool) -> Void, updateMaster: @escaping (Bool) -> Void, updatePart: @escaping (PatchgramProfileDesign.Part, Bool) -> Void, openProfilePreview: @escaping () -> Void) {
         self.selectGlass = selectGlass
         self.context = context
         self.updateGlassSync = updateGlassSync
         self.updateGlassLevel = updateGlassLevel
         self.updateMaster = updateMaster
         self.updatePart = updatePart
-        self.selectProfileStyle = selectProfileStyle
+        self.openProfilePreview = openProfilePreview
     }
 }
 
@@ -182,13 +182,14 @@ private enum PatchgramNewDesignEntry: ItemListNodeEntry {
         case .profileHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: patchgramLocalized("PROFILE"), sectionId: self.section)
         case let .profile(value, style, enabled):
-            // One row: the switch turns the profile on, the design it turns on is under the title, and a tap on the
-            // row picks it.
+            // One row: the switch turns the profile on, and the design it turns on is named under the title. The gear
+            // beside the switch opens your own profile, where the design is picked; like the switch, it is dimmed while
+            // New Design is off.
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramProfileDesign", theme: presentationData.theme), title: patchgramLocalized("Profile"), text: patchgramProfileStyleTitle(style), value: value, enabled: enabled, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updatePart(.profile, value)
-            }, action: enabled ? {
-                arguments.selectProfileStyle(style)
-            } : nil, tag: PatchgramProfileStyleTag())
+            }, exampleAction: {
+                arguments.openProfilePreview()
+            }, exampleAccessibilityLabel: patchgramLocalized("Profile design"), exampleIconName: "PatchgramMenuSettings", exampleIconScale: 1.075, exampleEnabled: enabled && !PatchgramDesign.isLegacyDesignEnabled)
         case let .profilePosts(value, enabled):
             return partItem(.profilePosts, "PatchgramStories", "Posts panel", value, enabled)
         case let .telegramSettings(value, enabled):
@@ -286,12 +287,8 @@ private struct PatchgramGlassTypeTag: ItemListItemTag {
     func isEqual(to other: ItemListItemTag) -> Bool { other is PatchgramGlassTypeTag }
 }
 
-private struct PatchgramProfileStyleTag: ItemListItemTag {
-    func isEqual(to other: ItemListItemTag) -> Bool { other is PatchgramProfileStyleTag }
-}
-
 /// Custom is Patchgram's Liquid Glass profile; Telegram is Telegram's own new profile screen (Profile v2).
-private func patchgramProfileStyleTitle(_ style: PatchgramProfileStyle) -> String {
+func patchgramProfileStyleTitle(_ style: PatchgramProfileStyle) -> String {
     switch style {
     case .custom:
         // Proper names, as on the Glass row: the shared "Custom" key reads "Other" in Russian.
@@ -299,6 +296,16 @@ private func patchgramProfileStyleTitle(_ style: PatchgramProfileStyle) -> Strin
     case .telegram:
         return "Telegram"
     }
+}
+
+/// Picks the profile's design and turns the Profile part on: a design is picked to be seen. The mirror is pushed first, so
+/// the next profile opens on it.
+func patchgramSetProfileStyle(_ style: PatchgramProfileStyle, context: AccountContext) {
+    PatchgramProfileDesign.setProfileStyleTelegram(style == .telegram)
+    PatchgramProfileDesign.setPart(.profile, true)
+    let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, {
+        $0.withUpdatedNewDesignProfileStyle(style).withUpdatedNewDesignProfile(true)
+    }).start()
 }
 
 func patchgramNewDesignController(context: AccountContext, deepLinkEntry: String? = nil) -> ViewController {
@@ -365,15 +372,8 @@ func patchgramNewDesignController(context: AccountContext, deepLinkEntry: String
                 return settings
             }).start()
         },
-        selectProfileStyle: { current in
-            patchgramPresentSelector(context: context, sourceNode: nil, sourceView: (controllerReference?.itemNode(forTag: PatchgramProfileStyleTag()) as? ItemListSwitchItemNode)?.view, alignToLeadingEdge: true, presentInGlobalOverlay: { controllerReference?.presentInGlobalOverlay($0, with: nil) }, presentActionSheet: { controllerReference?.present($0, in: .window(.root)) }, options: PatchgramProfileStyle.allCases.map { style in
-                (title: patchgramProfileStyleTitle(style), isSelected: current == style, action: {
-                    PatchgramProfileDesign.setProfileStyleTelegram(style == .telegram)
-                    let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, {
-                        $0.withUpdatedNewDesignProfileStyle(style)
-                    }).start()
-                })
-            })
+        openProfilePreview: {
+            controllerReference?.push(PatchgramProfilePreviewScreen(context: context))
         }
     )
 

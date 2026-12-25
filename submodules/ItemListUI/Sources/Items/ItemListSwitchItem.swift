@@ -44,9 +44,15 @@ public class ItemListSwitchItem: ListViewItem, ItemListItem {
     let action: (() -> Void)?
     let exampleAction: (() -> Void)?
     let exampleAccessibilityLabel: String?
+    /// The icon of the `exampleAction` button; the usage example's by default.
+    let exampleIconName: String
+    /// Enlarges artwork with a margin in its canvas, so that it is drawn as large as the usage example's icon, which has none.
+    let exampleIconScale: CGFloat
+    /// Off, the button stays in its place, dimmed, and takes no taps.
+    let exampleEnabled: Bool
     public let tag: ItemListItemTag?
     
-    public init(presentationData: ItemListPresentationData, systemStyle: ItemListSystemStyle = .legacy, icon: UIImage? = nil, title: String, text: String? = nil, textColor: TextColor = .primary, titleBadgeComponent: AnyComponent<Empty>? = nil, value: Bool, type: ItemListSwitchItemNodeType = .regular, enableInteractiveChanges: Bool = true, enabled: Bool = true, displayLocked: Bool = false, disableLeadingInset: Bool = false, maximumNumberOfLines: Int = 0, noCorners: Bool = false, sectionId: ItemListSectionId, style: ItemListStyle, updated: @escaping (Bool) -> Void, activatedWhileDisabled: @escaping () -> Void = {}, action: (() -> Void)? = nil, tag: ItemListItemTag? = nil, displayReorderControl: Bool = false, displaySwitch: Bool = true, reorderingGroup: AnyHashable? = nil, exampleAction: (() -> Void)? = nil, exampleAccessibilityLabel: String? = nil) {
+    public init(presentationData: ItemListPresentationData, systemStyle: ItemListSystemStyle = .legacy, icon: UIImage? = nil, title: String, text: String? = nil, textColor: TextColor = .primary, titleBadgeComponent: AnyComponent<Empty>? = nil, value: Bool, type: ItemListSwitchItemNodeType = .regular, enableInteractiveChanges: Bool = true, enabled: Bool = true, displayLocked: Bool = false, disableLeadingInset: Bool = false, maximumNumberOfLines: Int = 0, noCorners: Bool = false, sectionId: ItemListSectionId, style: ItemListStyle, updated: @escaping (Bool) -> Void, activatedWhileDisabled: @escaping () -> Void = {}, action: (() -> Void)? = nil, tag: ItemListItemTag? = nil, displayReorderControl: Bool = false, displaySwitch: Bool = true, reorderingGroup: AnyHashable? = nil, exampleAction: (() -> Void)? = nil, exampleAccessibilityLabel: String? = nil, exampleIconName: String = "PatchgramExample", exampleIconScale: CGFloat = 1.0, exampleEnabled: Bool = true) {
         self.presentationData = presentationData
         self.systemStyle = systemStyle.patchgramResolved
         self.icon = icon
@@ -72,6 +78,9 @@ public class ItemListSwitchItem: ListViewItem, ItemListItem {
         self.action = action
         self.exampleAction = exampleAction
         self.exampleAccessibilityLabel = exampleAccessibilityLabel
+        self.exampleIconName = exampleIconName
+        self.exampleIconScale = exampleIconScale
+        self.exampleEnabled = exampleEnabled
         self.tag = tag
     }
     
@@ -157,6 +166,18 @@ extension IconSwitchNode: ItemListSwitchNodeImpl {
 
 private let patchgramExampleIconSize: CGFloat = 22.0
 private let patchgramExampleIconSpacing: CGFloat = 14.0
+
+/// Drawn at the icon's size: some of the artwork sits on a canvas far larger than that.
+private func patchgramExampleIconImage(name: String, scale: CGFloat, color: UIColor) -> UIImage? {
+    guard let image = UIImage(bundleImageName: name)?.withTintColor(color, renderingMode: .alwaysOriginal) else {
+        return nil
+    }
+    let size = CGSize(width: patchgramExampleIconSize, height: patchgramExampleIconSize)
+    return UIGraphicsImageRenderer(size: size).image { _ in
+        let margin = patchgramExampleIconSize * (1.0 - scale) / 2.0
+        image.draw(in: CGRect(origin: CGPoint(), size: size).insetBy(dx: margin, dy: margin))
+    }
+}
 
 public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode, ItemListNavigationHighlightNode {
     private let backgroundNode: ASDisplayNode
@@ -683,7 +704,7 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode, ItemLis
                     if item.exampleAction != nil {
                         let buttonNode: HighlightTrackingButtonNode
                         let iconNode: ASImageNode
-                        var updateImage = updatedTheme != nil
+                        var updateImage = updatedTheme != nil || currentItem?.exampleIconName != item.exampleIconName
                         if let currentButton = strongSelf.exampleButtonNode, let currentIcon = strongSelf.exampleIconNode {
                             buttonNode = currentButton
                             iconNode = currentIcon
@@ -713,8 +734,10 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode, ItemLis
                         }
                         if updateImage {
                             // Accent-tinted, so it follows the theme the way a link does.
-                            iconNode.image = generateTintedImage(image: UIImage(bundleImageName: "PatchgramExample"), color: item.presentationData.theme.list.itemAccentColor)
+                            iconNode.image = patchgramExampleIconImage(name: item.exampleIconName, scale: item.exampleIconScale, color: item.presentationData.theme.list.itemAccentColor)
                         }
+                        iconNode.alpha = item.exampleEnabled ? 1.0 : 0.4
+                        buttonNode.isEnabled = item.exampleEnabled
                         buttonNode.accessibilityLabel = item.exampleAccessibilityLabel
                         buttonNode.isAccessibilityElement = true
                         let switchFrame = strongSelf.switchNode.frame

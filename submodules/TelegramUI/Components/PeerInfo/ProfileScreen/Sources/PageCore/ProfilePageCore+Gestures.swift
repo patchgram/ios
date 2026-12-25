@@ -136,8 +136,9 @@ extension ProfilePageCore {
     }
 
     /// Where a drag down from the expanded photo can open the gallery: photos in its list and a screen to present it.
+    /// Patchgram: a page without a navigation controller is New Design's profile preview, which opens nothing.
     var canOpenGalleryFromPhoto: Bool {
-        return self.peer != nil && self.avatarActions != nil && self.photoView.listContainer?.galleryEntries.isEmpty == false
+        return self.peer != nil && self.avatarActions?.controller?.navigationController != nil && self.photoView.listContainer?.galleryEntries.isEmpty == false
     }
 
     /// The drag down from the expanded photo stretched it 32 pt (today's `canOpenAvatarByDragging` at `offsetY <= -32`):
