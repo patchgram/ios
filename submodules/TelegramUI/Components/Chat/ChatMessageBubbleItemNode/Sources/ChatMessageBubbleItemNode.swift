@@ -2329,7 +2329,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             }
         }
         
-        if isPreview {
+        if isPreview || item.message.media.contains(where: { $0 is TelegramMediaAction }) {
             needsShareButton = false
             needsSummarizeButton = false
         }

@@ -482,6 +482,15 @@ private func patchgramMessageContextMenuActions(_ actions: [ContextMenuItem], st
     return result
 }
 
+/// Whether the server accepts a forward of this message: not of a service message (a gift, a transfer), and not of
+/// one that has not been sent.
+func patchgramCanBeForwarded(_ message: EngineRawMessage) -> Bool {
+    if message.flags.isSending || message.flags.contains(.Failed) {
+        return false
+    }
+    return !message.media.contains(where: { $0 is TelegramMediaAction || $0 is TelegramMediaExpiredContent })
+}
+
 private func patchgramMessageIdsFromAuthor(
     context: AccountContext,
     peerId: EnginePeer.Id,
@@ -3884,7 +3893,7 @@ func chatAvailableMessageActionsImpl(engine: TelegramEngine, accountPeerId: Engi
                         optionsMap[id]!.insert(.deleteLocally)
                     }
                 } else if id.peerId == accountPeerId {
-                    if !(message.flags.isSending || message.flags.contains(.Failed)) && !isShareProtected {
+                    if patchgramCanBeForwarded(message) && !isShareProtected {
                         optionsMap[id]!.insert(.forward)
                     }
                     optionsMap[id]!.insert(.deleteLocally)
