@@ -347,6 +347,10 @@ The reflection under the expanded photo and the blur behind the titles are the p
 The avatar drawn into the Dynamic Island is recorded with the header, so it never lags the avatar (the stall proof on
 K2: the neck stays on the avatar in every frame). It replaced a Metal layer redrawn per tick (`ProfileSuction.metal`:
 a smooth minimum of the island's capsule and the avatar, the darkening over the photo).
+- **Patchgram: the black is drawn only over a Dynamic Island** (`profileCollapse`'s `suctionAlpha`: the island's frame
+  starts below the screen's top; the user, 2026-12-25, on a 13 Pro Max). Out of a notch it read as a copy of the
+  island. On a notch and without a cutout the avatar still shrinks away along the same path, with no black, darkening or
+  neck; the two notes below say where that path leads there.
 - **Without a cutout** (iPad, iPhone Duo, a home-button iPhone) the island is a stand-in pill, 126 pt wide and the
   status bar's height, just above the screen's top (`profileIslandRect`): the suck-in runs as over a cutout, its neck
   reaching up to the screen's edge, and the pill itself never shows. The user's reports of 2026-11-18: drawn at the top

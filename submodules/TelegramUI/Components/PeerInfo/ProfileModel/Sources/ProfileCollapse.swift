@@ -205,7 +205,12 @@ public func profileCollapse(_ input: ProfileCollapseInput) -> ProfileCollapse {
             avatarCenter = CGPoint(x: C.mix(rest.midX, island.midX, suction), y: C.mix(rest.midY, island.midY, suction))
         }
         avatarRadius = restRadius * pow(max(0.0, 1.0 - suction), M.radiusExponent)
-        suctionAlpha = C.smooth(C.ramp(scroll, M.suctionFadeInStart, M.suctionFadeInEnd)) * (1.0 - C.smooth(C.ramp(suction, 0.96, 1.0)))
+        // Patchgram: the black is a Dynamic Island's, the only cutout clear of the screen's top. Drawn out of a notch, or
+        // of the stand-in pill of a screen without a cutout, it reads as a second island; there the avatar only shrinks
+        // away.
+        if island.minY > 0.0 {
+            suctionAlpha = C.smooth(C.ramp(scroll, M.suctionFadeInStart, M.suctionFadeInEnd)) * (1.0 - C.smooth(C.ramp(suction, 0.96, 1.0)))
+        }
     }
     if scroll < 0.0 {
         // The pull's stretch (F §3.6): the avatar follows at 0.6 and grows, as the photo's circle does (`profilePhoto`).

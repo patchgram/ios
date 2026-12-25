@@ -282,6 +282,21 @@ final class ProfileCollapseTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(area.maxX, 160.0 + 26.0)
     }
 
+    /// Patchgram: the suck-in's black belongs to a Dynamic Island. A notch (its frame starts at the screen's top) and the
+    /// stand-in pill above a screen without a cutout draw none; the avatar still leaves the same way.
+    func test_collapse_withoutDynamicIsland_drawsNoBlack() {
+        let notch = CGRect(x: 120.3, y: 0.0, width: 161.3, height: 33.7)
+        let standIn = CGRect(x: 138.0, y: -20.0, width: 126.0, height: 20.0)
+        for island in [notch, standIn] {
+            for scroll in stride(from: CGFloat(0.0), through: 240.0, by: 4.0) {
+                XCTAssertEqual(profileCollapse(input(scroll: scroll, island: island)).suctionAlpha, 0.0)
+            }
+            let c = profileCollapse(input(scroll: 240.0, island: island))
+            XCTAssertEqual(c.avatarCenter.y, island.midY, accuracy: 0.01)
+            XCTAssertEqual(c.avatarRadius, 0.0, accuracy: 0.01)
+        }
+    }
+
     func test_island_dynamicIsland_usesTheCutout() {
         XCTAssertEqual(profileIslandRect(cutout: ProfileCollapseTests.island, statusBarHeight: 54.0, reachesScreenTop: true, bandMinX: 0.0, bandWidth: 402.0), ProfileCollapseTests.island)
     }
