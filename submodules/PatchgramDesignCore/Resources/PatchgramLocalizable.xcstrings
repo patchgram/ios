@@ -9177,12 +9177,62 @@
         }
       }
     },
-    "Snow in Chats": {
+    "Background Effects": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Снег в чатах"
+            "value": "Эффекты на фоне"
+          }
+        }
+      }
+    },
+    "Effect Type": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тип эффекта"
+          }
+        }
+      }
+    },
+    "Snow": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снег"
+          }
+        }
+      }
+    },
+    "Rain": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дождь"
+          }
+        }
+      }
+    },
+    "Sakura": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сакура"
+          }
+        }
+      }
+    },
+    "Leaves": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Листья"
           }
         }
       }

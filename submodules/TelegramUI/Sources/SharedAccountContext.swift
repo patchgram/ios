@@ -996,7 +996,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             PatchgramRuntime.tripleTapReaction = PatchgramRuntime.parseSuggestedReaction(settings.tripleTapReaction)
             PatchgramRuntime.disableCustomBackground = settings.disableCustomBackground
             PatchgramRuntime.chatAvatarOnlineIndicator = settings.chatAvatarOnlineIndicator
-            PatchgramRuntime.chatSnowfall = settings.chatSnowfall
+            PatchgramRuntime.chatBackgroundEffect = settings.chatSnowfall ? settings.chatBackgroundEffect : nil
             PatchgramRuntime.redo3DEnabled = settings.redo3DEnabled
             PatchgramRuntime.blackHoleDeletion = settings.blackHoleDeletion
             PatchgramRuntime.pullToNextChannel = settings.pullToNextChannel

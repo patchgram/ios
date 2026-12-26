@@ -594,8 +594,11 @@ public struct PatchgramSettings: Codable, Equatable {
     /// iPhone Duo unfolded in landscape: keep the chat list column beside an open chat or profile (the split view).
     /// Off, an open chat or profile takes the whole screen, as on a phone.
     public var duoChatListBesideChats: Bool = true
-    /// Snow falls in chats, between the wallpaper and the messages.
+    /// Background Effects: something falls in chats, between the wallpaper and the messages. The key is from when
+    /// snow was the only effect.
     public var chatSnowfall: Bool = false
+    /// Which effect falls while `chatSnowfall` is on.
+    public var chatBackgroundEffect: PatchgramChatBackgroundEffect = .snow
     // Pulling past the end of a channel or topic opens the next unread one.
     public var pullToNextChannel: Bool = true
     public var pullToNextTopic: Bool = true
@@ -1169,6 +1172,7 @@ public struct PatchgramSettings: Codable, Equatable {
         self.blackHoleDeletion = try container.decodeIfPresent(Bool.self, forKey: "blackHoleDeletion") ?? false
         self.duoChatListBesideChats = try container.decodeIfPresent(Bool.self, forKey: "duoChatListBesideChats") ?? true
         self.chatSnowfall = try container.decodeIfPresent(Bool.self, forKey: "chatSnowfall") ?? false
+        self.chatBackgroundEffect = (try container.decodeIfPresent(Int32.self, forKey: "chatBackgroundEffect")).flatMap(PatchgramChatBackgroundEffect.init(rawValue:)) ?? .snow
         self.pullToNextChannel = try container.decodeIfPresent(Bool.self, forKey: "pullToNextChannel") ?? true
         self.pullToNextTopic = try container.decodeIfPresent(Bool.self, forKey: "pullToNextTopic") ?? true
         self.hideTranscriptionButton = try container.decodeIfPresent(Bool.self, forKey: "hideTranscriptionButton") ?? false
@@ -1467,6 +1471,7 @@ public struct PatchgramSettings: Codable, Equatable {
         try container.encode(self.blackHoleDeletion, forKey: "blackHoleDeletion")
         try container.encode(self.duoChatListBesideChats, forKey: "duoChatListBesideChats")
         try container.encode(self.chatSnowfall, forKey: "chatSnowfall")
+        try container.encode(self.chatBackgroundEffect.rawValue, forKey: "chatBackgroundEffect")
         try container.encode(self.pullToNextChannel, forKey: "pullToNextChannel")
         try container.encode(self.pullToNextTopic, forKey: "pullToNextTopic")
         try container.encode(self.hideTranscriptionButton, forKey: "hideTranscriptionButton")
@@ -1760,6 +1765,7 @@ public struct PatchgramSettings: Codable, Equatable {
             && lhs.blackHoleDeletion == rhs.blackHoleDeletion
             && lhs.duoChatListBesideChats == rhs.duoChatListBesideChats
             && lhs.chatSnowfall == rhs.chatSnowfall
+            && lhs.chatBackgroundEffect == rhs.chatBackgroundEffect
             && lhs.pullToNextChannel == rhs.pullToNextChannel
             && lhs.pullToNextTopic == rhs.pullToNextTopic
             && lhs.hideTranscriptionButton == rhs.hideTranscriptionButton
@@ -2992,6 +2998,12 @@ public func withUpdatedOtherProfileHidePhone(_ value: Bool) -> PatchgramSettings
     public func withUpdatedChatSnowfall(_ value: Bool) -> PatchgramSettings {
         var settings = self
         settings.chatSnowfall = value
+        return settings
+    }
+
+    public func withUpdatedChatBackgroundEffect(_ value: PatchgramChatBackgroundEffect) -> PatchgramSettings {
+        var settings = self
+        settings.chatBackgroundEffect = value
         return settings
     }
 

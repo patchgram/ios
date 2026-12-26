@@ -497,7 +497,7 @@ for enabled in [false, true] {
 precondition(PatchgramProfileFieldIcons.name(for: "chatAvatarOnlineIndicator") == "system:person.crop.circle.badge")
 print("PASS: avatar online dot defaults, equality, Postbox persistence and shared profiles")
 
-// Snow in chats: off by default, a portable choice.
+// Background effects (snow in chats at first): off by default, a portable choice.
 let snowfallDefaults = try JSONSerialization.jsonObject(with: encoder.encode(PatchgramSettings.defaultSettings)) as! [String: Any]
 precondition(snowfallDefaults["chatSnowfall"] as? Bool == false, "Snow must be off by default")
 for enabled in [false, true] {
@@ -515,7 +515,24 @@ for enabled in [false, true] {
     precondition(importedJSON["chatSnowfall"] as? Bool == enabled, "A shared snow choice must round trip")
 }
 precondition(PatchgramProfileFieldIcons.name(for: "chatSnowfall") == "system:snowflake")
-print("PASS: snow in chats defaults, equality, Postbox persistence and shared profiles")
+
+// Which background effect falls: snow by default (settings saved when snow was the only one name none), portable.
+precondition((snowfallDefaults["chatBackgroundEffect"] as? NSNumber)?.int32Value == PatchgramChatBackgroundEffect.snow.rawValue)
+let snowOnlySettings = try decoder.decode(PatchgramSettings.self, from: JSONSerialization.data(withJSONObject: ["chatSnowfall": true]))
+precondition(snowOnlySettings.chatSnowfall && snowOnlySettings.chatBackgroundEffect == .snow, "Snow that was on must stay on")
+let unknownEffect = try decoder.decode(PatchgramSettings.self, from: JSONSerialization.data(withJSONObject: ["chatBackgroundEffect": 99]))
+precondition(unknownEffect.chatBackgroundEffect == .snow, "An effect this build does not know falls back to snow")
+for effect in PatchgramChatBackgroundEffect.allCases {
+    let settings = PatchgramSettings.defaultSettings.withUpdatedChatBackgroundEffect(effect)
+    precondition((settings != PatchgramSettings.defaultSettings) == (effect != .snow), "The effect must participate in equality")
+    let restored = try AdaptedPostboxDecoder().decode(PatchgramSettings.self, from: AdaptedPostboxEncoder().encode(settings))
+    precondition(restored.chatBackgroundEffect == effect, "The effect must survive account storage")
+    let payload = PatchgramProfilePayload.capture(from: settings).shareable()
+    let imported = try decoder.decode(PatchgramProfilePayload.self, from: encoder.encode(payload)).sanitizedForImport().applied(to: .defaultSettings)
+    precondition(imported.chatBackgroundEffect == effect, "A shared effect must round trip")
+}
+precondition(PatchgramProfileFieldIcons.name(for: "chatBackgroundEffect") == "system:snowflake")
+print("PASS: background effects defaults, equality, Postbox persistence and shared profiles")
 
 // Open menu on tap: off by default, a portable choice.
 let menuOnTapDefaults = try JSONSerialization.jsonObject(with: encoder.encode(PatchgramSettings.defaultSettings)) as! [String: Any]

@@ -572,7 +572,13 @@ public enum PatchgramSettingsProfile {
         fields.append(patchgramProfileBoolField("redo3DEnabled", .appearance, "3D Redo", reader: { $0.redo3DEnabled }, writer: { $0.redo3DEnabled = $1 }))
         fields.append(patchgramProfileBoolField("blackHoleDeletion", .appearance, "Black Hole", reader: { $0.blackHoleDeletion }, writer: { $0.blackHoleDeletion = $1 }))
         fields.append(patchgramProfileBoolField("duoChatListBesideChats", .appearance, "Chat List Beside Chats", reader: { $0.duoChatListBesideChats }, writer: { $0.duoChatListBesideChats = $1 }))
-        fields.append(patchgramProfileBoolField("chatSnowfall", .appearance, "Snow in Chats", reader: { $0.chatSnowfall }, writer: { $0.chatSnowfall = $1 }))
+        fields.append(patchgramProfileBoolField("chatSnowfall", .appearance, "Background Effects", reader: { $0.chatSnowfall }, writer: { $0.chatSnowfall = $1 }))
+        // Mirror the range of the "chatBackgroundEffect" key in the backend's profiles.ts registry.
+        fields.append(patchgramProfileIntField("chatBackgroundEffect", .appearance, "Effect Type", range: 0 ... 3, reader: { $0.chatBackgroundEffect.rawValue }, writer: { settings, value in
+            if let effect = PatchgramChatBackgroundEffect(rawValue: value) {
+                settings.chatBackgroundEffect = effect
+            }
+        }))
         fields.append(patchgramProfileBoolField("pullToNextChannel", .appearance, "Pull to Next Unread Channel", reader: { $0.pullToNextChannel }, writer: { $0.pullToNextChannel = $1 }))
         fields.append(patchgramProfileBoolField("pullToNextTopic", .appearance, "Pull to Next Topic", reader: { $0.pullToNextTopic }, writer: { $0.pullToNextTopic = $1 }))
         fields.append(patchgramProfileBoolField("disableAds", .appearance, "Disable ads", requiredPremiumFeature: .ads, reader: { $0.disableAds }, writer: { $0.disableAds = $1 }))

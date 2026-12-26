@@ -175,7 +175,7 @@
 | `pg://appearance/all-chats-title` | Название «Все чаты» | — |
 | `pg://appearance/bad-trip-mode` | Bad Trip Mode | — |
 | `pg://appearance/black-hole` | Чёрная дыра | — |
-| `pg://appearance/snowfall` | Снег в чатах | — |
+| `pg://appearance/snowfall` | Эффекты на фоне (старая ссылка) | — |
 | `pg://appearance/camera-in-gallery` | Камера в галерее | — |
 | `pg://appearance/camera-preview-in-gallery` | Превью камеры в галерее | — |
 | `pg://appearance/chats-at-bottom` | Чаты снизу | — |
@@ -219,6 +219,7 @@
 | Ссылка | Функция | Premium |
 |---|---|---|
 | `pg://appearance/chats-channels` | Чаты и каналы | — |
+| `pg://appearance/chats-channels/background-effects` | Эффекты на фоне | — |
 | `pg://appearance/chats-channels/chat-list-beside-chats` | Список чатов сбоку (iPhone Duo) | — |
 | `pg://appearance/chats-channels/chat-links` | Связанные чаты | — |
 | `pg://appearance/chats-channels/chat-list-swipe-options` | Действия по свайпу в списке чатов | — |

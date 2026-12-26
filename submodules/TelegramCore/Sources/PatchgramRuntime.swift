@@ -1132,19 +1132,19 @@ public final class PatchgramRuntime {
         return chatAvatarOnlineIndicatorPromise.get()
     }
 
-    private static let chatSnowfallValue = Atomic<Bool>(value: false)
-    private static let chatSnowfallPromise = ValuePromise<Bool>(false, ignoreRepeated: true)
-    /// Snow falls in chats (Patchgram → Appearance).
-    public static var chatSnowfall: Bool {
-        get { return chatSnowfallValue.with { $0 } }
+    private static let chatBackgroundEffectValue = Atomic<PatchgramChatBackgroundEffect?>(value: nil)
+    private static let chatBackgroundEffectPromise = ValuePromise<PatchgramChatBackgroundEffect?>(nil, ignoreRepeated: true)
+    /// What falls over the wallpaper in chats (Patchgram → Appearance → Chats & Channels); nil while the switch is off.
+    public static var chatBackgroundEffect: PatchgramChatBackgroundEffect? {
+        get { return chatBackgroundEffectValue.with { $0 } }
         set {
-            if chatSnowfallValue.swap(newValue) != newValue {
-                chatSnowfallPromise.set(newValue)
+            if chatBackgroundEffectValue.swap(newValue) != newValue {
+                chatBackgroundEffectPromise.set(newValue)
             }
         }
     }
-    public static var chatSnowfallSignal: Signal<Bool, NoError> {
-        return chatSnowfallPromise.get()
+    public static var chatBackgroundEffectSignal: Signal<PatchgramChatBackgroundEffect?, NoError> {
+        return chatBackgroundEffectPromise.get()
     }
 
     private static let redo3DEnabledValue = Atomic<Bool>(value: false)

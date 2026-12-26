@@ -4164,6 +4164,7 @@ private final class PatchgramAppearanceArguments {
     let updateHideAllChats: (Bool) -> Void
     let updateSmallerFolderSpacing: (Bool) -> Void
     let presentAllChatsTitlePicker: (PatchgramAllChatsTitle) -> Void
+    let presentChatBackgroundEffectPicker: (PatchgramChatBackgroundEffect, UIView) -> Void
     let updateOpenLastFolder: (Bool) -> Void
     let updateFolderBadge: (Bool) -> Void
     let openSettingsMenu: () -> Void
@@ -4196,7 +4197,7 @@ private final class PatchgramAppearanceArguments {
     let openMyBadges: () -> Void
     let presentRecentChatsModePicker: (PatchgramRecentChatsMode) -> Void
 
-    init(autoTune: PatchgramAutoTuneArguments, context: AccountContext, updateRecentChats: @escaping (Int, Int32) -> Void, toggleRecentExpansion: @escaping (Int32) -> Void, selectSuggestedReaction: @escaping (Int, UIView) -> Void, moveSuggestedReaction: @escaping (Int, Int) -> Void, updateHideSuggestedReactions: @escaping (Bool) -> Void, updateServerSuggestedReactions: @escaping (Bool) -> Void, updateUseOldDesign: @escaping (Bool) -> Void, updateShowContactsTab: @escaping (Bool) -> Void, updateShowCallsTab: @escaping (Bool) -> Void, updateShowTabNames: @escaping (Bool) -> Void, updateWideTabBar: @escaping (Bool) -> Void, presentTabBarNotificationsPicker: @escaping (Bool, Bool) -> Void, openNewDesign: @escaping () -> Void, updateFoldersAtBottom: @escaping (Bool) -> Void, updateHideAllChats: @escaping (Bool) -> Void, updateSmallerFolderSpacing: @escaping (Bool) -> Void, presentAllChatsTitlePicker: @escaping (PatchgramAllChatsTitle) -> Void, updateOpenLastFolder: @escaping (Bool) -> Void, updateFolderBadge: @escaping (Bool) -> Void, openCustomizeMoney: @escaping () -> Void, openSettingsMenu: @escaping () -> Void, updateStickerSize: @escaping (Int32) -> Void, updateStickerTimestamp: @escaping (Bool) -> Void, updateRoundVideoRearCamera: @escaping (Bool) -> Void, updateRoundVideoKeepMusic: @escaping (Bool) -> Void, presentRecordingInputPicker: @escaping (MediaRecordingInput, String?, String?) -> Void, updateRoundVideoSelectCamera: @escaping (Bool) -> Void, updateRoundVideoForce60FPS: @escaping (Bool) -> Void, updateRememberVoicePlayback: @escaping (Bool) -> Void, updateRoundVideoHD: @escaping (Bool) -> Void, updateRoundVideoForce05Zoom: @escaping (Bool) -> Void, updateCustomVoicePitchEnabled: @escaping (Bool) -> Void, updateVoicePitch: @escaping (Int32) -> Void, updateGalleryCamera: @escaping (Bool) -> Void, updateGalleryCameraPreview: @escaping (Bool) -> Void, updatePullToNextChannel: @escaping (Bool) -> Void, updatePullToNextTopic: @escaping (Bool) -> Void, updateDisableAds: @escaping (Bool) -> Void, updateDisableProxySponsor: @escaping (Bool) -> Void, updateFixInvisibleName: @escaping (Bool) -> Void, openRankColors: @escaping () -> Void, updatePaidVisualSelection: @escaping (Int32) -> Void, togglePaidVisualExpansion: @escaping () -> Void, updateDisableAllPaidVisuals: @escaping (Bool) -> Void, updateDisableVisualBadge: @escaping (Bool) -> Void, updateDisableBadgeEffect: @escaping (Bool) -> Void, openMyBadges: @escaping () -> Void, presentRecentChatsModePicker: @escaping (PatchgramRecentChatsMode) -> Void) {
+    init(autoTune: PatchgramAutoTuneArguments, context: AccountContext, updateRecentChats: @escaping (Int, Int32) -> Void, toggleRecentExpansion: @escaping (Int32) -> Void, selectSuggestedReaction: @escaping (Int, UIView) -> Void, moveSuggestedReaction: @escaping (Int, Int) -> Void, updateHideSuggestedReactions: @escaping (Bool) -> Void, updateServerSuggestedReactions: @escaping (Bool) -> Void, updateUseOldDesign: @escaping (Bool) -> Void, updateShowContactsTab: @escaping (Bool) -> Void, updateShowCallsTab: @escaping (Bool) -> Void, updateShowTabNames: @escaping (Bool) -> Void, updateWideTabBar: @escaping (Bool) -> Void, presentTabBarNotificationsPicker: @escaping (Bool, Bool) -> Void, openNewDesign: @escaping () -> Void, updateFoldersAtBottom: @escaping (Bool) -> Void, updateHideAllChats: @escaping (Bool) -> Void, updateSmallerFolderSpacing: @escaping (Bool) -> Void, presentAllChatsTitlePicker: @escaping (PatchgramAllChatsTitle) -> Void, presentChatBackgroundEffectPicker: @escaping (PatchgramChatBackgroundEffect, UIView) -> Void, updateOpenLastFolder: @escaping (Bool) -> Void, updateFolderBadge: @escaping (Bool) -> Void, openCustomizeMoney: @escaping () -> Void, openSettingsMenu: @escaping () -> Void, updateStickerSize: @escaping (Int32) -> Void, updateStickerTimestamp: @escaping (Bool) -> Void, updateRoundVideoRearCamera: @escaping (Bool) -> Void, updateRoundVideoKeepMusic: @escaping (Bool) -> Void, presentRecordingInputPicker: @escaping (MediaRecordingInput, String?, String?) -> Void, updateRoundVideoSelectCamera: @escaping (Bool) -> Void, updateRoundVideoForce60FPS: @escaping (Bool) -> Void, updateRememberVoicePlayback: @escaping (Bool) -> Void, updateRoundVideoHD: @escaping (Bool) -> Void, updateRoundVideoForce05Zoom: @escaping (Bool) -> Void, updateCustomVoicePitchEnabled: @escaping (Bool) -> Void, updateVoicePitch: @escaping (Int32) -> Void, updateGalleryCamera: @escaping (Bool) -> Void, updateGalleryCameraPreview: @escaping (Bool) -> Void, updatePullToNextChannel: @escaping (Bool) -> Void, updatePullToNextTopic: @escaping (Bool) -> Void, updateDisableAds: @escaping (Bool) -> Void, updateDisableProxySponsor: @escaping (Bool) -> Void, updateFixInvisibleName: @escaping (Bool) -> Void, openRankColors: @escaping () -> Void, updatePaidVisualSelection: @escaping (Int32) -> Void, togglePaidVisualExpansion: @escaping () -> Void, updateDisableAllPaidVisuals: @escaping (Bool) -> Void, updateDisableVisualBadge: @escaping (Bool) -> Void, updateDisableBadgeEffect: @escaping (Bool) -> Void, openMyBadges: @escaping () -> Void, presentRecentChatsModePicker: @escaping (PatchgramRecentChatsMode) -> Void) {
         self.autoTune = autoTune
         self.context = context
         self.updateRecentChats = updateRecentChats
@@ -4216,6 +4217,7 @@ private final class PatchgramAppearanceArguments {
         self.updateHideAllChats = updateHideAllChats
         self.updateSmallerFolderSpacing = updateSmallerFolderSpacing
         self.presentAllChatsTitlePicker = presentAllChatsTitlePicker
+        self.presentChatBackgroundEffectPicker = presentChatBackgroundEffectPicker
         self.updateOpenLastFolder = updateOpenLastFolder
         self.updateFolderBadge = updateFolderBadge
         self.openSettingsMenu = openSettingsMenu
@@ -4247,6 +4249,19 @@ private final class PatchgramAppearanceArguments {
         self.updateDisableBadgeEffect = updateDisableBadgeEffect
         self.openMyBadges = openMyBadges
         self.presentRecentChatsModePicker = presentRecentChatsModePicker
+    }
+}
+
+private func patchgramChatBackgroundEffectTitle(_ effect: PatchgramChatBackgroundEffect) -> String {
+    switch effect {
+    case .snow:
+        return patchgramLocalized("Snow")
+    case .rain:
+        return patchgramLocalized("Rain")
+    case .sakura:
+        return patchgramLocalized("Sakura")
+    case .leaves:
+        return patchgramLocalized("Leaves")
     }
 }
 
@@ -4406,7 +4421,7 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
     case badTripMode(Bool)
     case redo3DEnabled(Bool, Bool)
     case blackHoleDeletion(Bool)
-    case chatSnowfall(Bool)
+    case chatSnowfall(Bool, PatchgramChatBackgroundEffect)
 
     var section: ItemListSectionId {
         switch self {
@@ -4414,7 +4429,7 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
             return PatchgramAppearanceSection.autoTune.rawValue
         case .stickersAndEmojisHeader, .stickersAndEmojis, .settingsMenu, .chatsAndChannels, .customizeMoney:
             return PatchgramAppearanceSection.stickersAndEmojis.rawValue
-        case .disableCustomBackground, .chatAvatarOnlineIndicator, .chatLinksEnabled, .multipanel:
+        case .disableCustomBackground, .chatSnowfall, .chatAvatarOnlineIndicator, .chatLinksEnabled, .multipanel:
             return PatchgramAppearanceSection.customBackground.rawValue
         case .designsHeader, .newProfileDesign, .oldDesign, .footer:
             return PatchgramAppearanceSection.design.rawValue
@@ -4454,7 +4469,7 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
             return PatchgramAppearanceSection.names.rawValue
         case .paidVisualsHeader, .disableAllPaidVisuals, .paidVisualsFooter:
             return PatchgramAppearanceSection.paidVisuals.rawValue
-        case .conceptsHeader, .badTripMode, .redo3DEnabled, .blackHoleDeletion, .chatSnowfall:
+        case .conceptsHeader, .badTripMode, .redo3DEnabled, .blackHoleDeletion:
             return PatchgramAppearanceSection.concepts.rawValue
         case .patchgramHeader, .disableVisualBadge, .disableBadgeEffect, .myBadges:
             return PatchgramAppearanceSection.patchgram.rawValue
@@ -5098,10 +5113,11 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
                 PatchgramRuntime.blackHoleDeletion = value
                 let _ = updatePatchgramSettingsInteractively(accountManager: arguments.context.sharedContext.accountManager, { $0.withUpdatedBlackHoleDeletion(value) }).start()
             })
-        case let .chatSnowfall(value):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramSnowflake", theme: presentationData.theme), title: patchgramLocalized("Snow in Chats"), value: value, sectionId: self.section, style: .blocks, updated: { value in
-                PatchgramRuntime.chatSnowfall = value
+        case let .chatSnowfall(value, effect):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramSnowflake", theme: presentationData.theme), title: patchgramLocalized("Background Effects"), value: value, sectionId: self.section, style: .blocks, updated: { value in
                 let _ = updatePatchgramSettingsInteractively(accountManager: arguments.context.sharedContext.accountManager, { $0.withUpdatedChatSnowfall(value) }).start()
+            }, selectionLabel: patchgramChatBackgroundEffectTitle(effect), selectionAccessibilityLabel: patchgramLocalized("Effect Type"), selectionAction: { sourceView in
+                arguments.presentChatBackgroundEffectPicker(effect, sourceView)
             })
         case .patchgramHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: patchgramLocalized("PATCHGRAM BADGE"), sectionId: self.section)
@@ -5291,6 +5307,20 @@ private func patchgramAppearanceController(context: AccountContext, recordingSet
                     (title: patchgramLocalized("All"), isSelected: currentValue == .short, action: { updateAllChatsTitle(.short) }),
                     (title: patchgramLocalized("All Chats"), isSelected: currentValue == .long, action: { updateAllChatsTitle(.long) })
                 ]
+            )
+        },
+        presentChatBackgroundEffectPicker: { currentValue, sourceView in
+            patchgramPresentSelector(
+                context: context,
+                sourceNode: nil,
+                sourceView: sourceView,
+                presentInGlobalOverlay: presentInGlobalOverlayImpl,
+                presentActionSheet: presentControllerImpl,
+                options: PatchgramChatBackgroundEffect.allCases.map { effect in
+                    (title: patchgramChatBackgroundEffectTitle(effect), isSelected: currentValue == effect, action: {
+                        let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { $0.withUpdatedChatBackgroundEffect(effect) }).start()
+                    })
+                }
             )
         },
         updateOpenLastFolder: { value in
@@ -5616,6 +5646,7 @@ private func patchgramAppearanceController(context: AccountContext, recordingSet
             entries.append(.pullToNextChannel(settings.pullToNextChannel))
             entries.append(.pullToNextTopic(settings.pullToNextTopic))
             entries.append(.disableCustomBackground(settings.disableCustomBackground))
+            entries.append(.chatSnowfall(settings.chatSnowfall, settings.chatBackgroundEffect))
             entries.append(.chatAvatarOnlineIndicator(settings.chatAvatarOnlineIndicator))
             entries.append(.chatLinksEnabled(settings.chatLinksEnabled))
             entries.append(.multipanel)
@@ -5731,7 +5762,6 @@ private func patchgramAppearanceController(context: AccountContext, recordingSet
             entries.append(.badTripMode(badTripMode))
             entries.append(.redo3DEnabled(settings.redo3DEnabled, !settings.disableCustomGifts))
             entries.append(.blackHoleDeletion(settings.blackHoleDeletion))
-            entries.append(.chatSnowfall(settings.chatSnowfall))
         } else {
             entries.append(.roundVideoSelectCamera(settings.roundVideoSelectCamera))
             entries.append(.roundVideoRearCamera(value: settings.roundVideoRearCamera, enabled: !settings.roundVideoSelectCamera))

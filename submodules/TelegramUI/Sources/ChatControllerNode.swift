@@ -292,10 +292,10 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     var restrictedNode: ChatRecentActionsEmptyNode?
     
     private(set) var validLayout: (ContainerViewLayout, CGFloat)?
-    /// Patchgram "Snow in Chats": a child of the wallpaper, so it stays above it and below the messages wherever the
+    /// Patchgram "Background Effects": a child of the wallpaper, so it stays above it and below the messages wherever the
     /// wallpaper is moved (the overlay presentation reparents it).
-    private var snowfallNode: ChatSnowfallNode?
-    private var snowfallDisposable: Disposable?
+    private var fallingEffectNode: ChatFallingEffectNode?
+    private var fallingEffectDisposable: Disposable?
     private var visibleAreaInset = UIEdgeInsets()
     private var loadingNodeInsets = UIEdgeInsets()
     private var currentListViewLayout: (size: CGSize, insets: UIEdgeInsets, scrollIndicatorInsets: UIEdgeInsets)?
@@ -1291,9 +1291,9 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         
         self.contentContainerNode.contentNode.addSubnode(self.messageTransitionNode)
         
-        self.snowfallDisposable = (PatchgramRuntime.chatSnowfallSignal
-        |> deliverOnMainQueue).startStrict(next: { [weak self] enabled in
-            self?.updateSnowfall(enabled: enabled)
+        self.fallingEffectDisposable = (PatchgramRuntime.chatBackgroundEffectSignal
+        |> deliverOnMainQueue).startStrict(next: { [weak self] effect in
+            self?.updateFallingEffect(effect)
         })
         
         self.contentContainerNode.contentNode.addSubnode(self.floatingTopicsPanelContainer)
@@ -1554,7 +1554,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     }
 
     deinit {
-        self.snowfallDisposable?.dispose()
+        self.fallingEffectDisposable?.dispose()
         self.patchgramForwardDisposable?.dispose()
         self.patchgramLinkDownloadDisposable?.dispose()
         self.patchgramChatExportDisposable?.dispose()
@@ -1757,24 +1757,26 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         self.wrappingNode.update(size: layout.size, cornerRadius: layout.deviceMetrics.screenCornerRadius, transition: .immediate)
     }
     
-    private func updateSnowfall(enabled: Bool) {
-        if enabled {
-            if self.snowfallNode == nil {
-                let snowfallNode = ChatSnowfallNode()
-                self.snowfallNode = snowfallNode
-                self.backgroundNode.addSubnode(snowfallNode)
-                let size = self.backgroundNode.bounds.size
-                if !size.width.isZero {
-                    snowfallNode.frame = CGRect(origin: CGPoint(), size: size)
-                    snowfallNode.update(size: size, isDark: self.chatPresentationInterfaceState.theme.overallDarkAppearance)
-                }
-                snowfallNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.4)
-            }
-        } else if let snowfallNode = self.snowfallNode {
-            self.snowfallNode = nil
-            snowfallNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false, completion: { [weak snowfallNode] _ in
-                snowfallNode?.removeFromSupernode()
+    private func updateFallingEffect(_ effect: PatchgramChatBackgroundEffect?) {
+        if self.fallingEffectNode?.effect == effect {
+            return
+        }
+        if let fallingEffectNode = self.fallingEffectNode {
+            self.fallingEffectNode = nil
+            fallingEffectNode.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.3, removeOnCompletion: false, completion: { [weak fallingEffectNode] _ in
+                fallingEffectNode?.removeFromSupernode()
             })
+        }
+        if let effect {
+            let fallingEffectNode = ChatFallingEffectNode(effect: effect)
+            self.fallingEffectNode = fallingEffectNode
+            self.backgroundNode.addSubnode(fallingEffectNode)
+            let size = self.backgroundNode.bounds.size
+            if !size.width.isZero {
+                fallingEffectNode.frame = CGRect(origin: CGPoint(), size: size)
+                fallingEffectNode.update(size: size, isDark: self.chatPresentationInterfaceState.theme.overallDarkAppearance)
+            }
+            fallingEffectNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.4)
         }
     }
 
@@ -2843,9 +2845,9 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         
         if self.ownsBackgroundNode {
             transition.updateFrame(node: self.backgroundNode, frame: wallpaperBounds)
-            if let snowfallNode = self.snowfallNode {
-                snowfallNode.frame = CGRect(origin: CGPoint(), size: wallpaperBounds.size)
-                snowfallNode.update(size: wallpaperBounds.size, isDark: self.chatPresentationInterfaceState.theme.overallDarkAppearance)
+            if let fallingEffectNode = self.fallingEffectNode {
+                fallingEffectNode.frame = CGRect(origin: CGPoint(), size: wallpaperBounds.size)
+                fallingEffectNode.update(size: wallpaperBounds.size, isDark: self.chatPresentationInterfaceState.theme.overallDarkAppearance)
             }
 
             // Outside the chat screen (a profile pane, hashtag search, an overlay) the history covers only part of the

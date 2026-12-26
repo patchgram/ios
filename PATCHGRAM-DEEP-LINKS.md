@@ -175,7 +175,7 @@
 | `pg://appearance/all-chats-title` | All chats title | — |
 | `pg://appearance/bad-trip-mode` | Bad Trip Mode | — |
 | `pg://appearance/black-hole` | Black Hole | — |
-| `pg://appearance/snowfall` | Snow in Chats | — |
+| `pg://appearance/snowfall` | Background Effects (old link) | — |
 | `pg://appearance/camera-in-gallery` | Camera in Gallery | — |
 | `pg://appearance/camera-preview-in-gallery` | Camera Preview in Gallery | — |
 | `pg://appearance/chats-at-bottom` | Chats at Bottom | — |
@@ -219,6 +219,7 @@
 | Link | Function | Premium |
 |---|---|---|
 | `pg://appearance/chats-channels` | Chats & Channels | — |
+| `pg://appearance/chats-channels/background-effects` | Background Effects | — |
 | `pg://appearance/chats-channels/chat-list-beside-chats` | Chat List Beside Chats (iPhone Duo) | — |
 | `pg://appearance/chats-channels/chat-links` | Chat Links | — |
 | `pg://appearance/chats-channels/chat-list-swipe-options` | Chat List Swipe Options | — |

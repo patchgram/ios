@@ -50,9 +50,14 @@ public class ItemListSwitchItem: ListViewItem, ItemListItem {
     let exampleIconScale: CGFloat
     /// Off, the button stays in its place, dimmed, and takes no taps.
     let exampleEnabled: Bool
+    /// What the row's switch turns on, shown before the switch with option arrows. A tap on it calls `selectionAction`
+    /// with the label, for a menu to hang on; the switch works on its own. Not for a row with an `exampleAction`.
+    let selectionLabel: String?
+    let selectionAccessibilityLabel: String?
+    let selectionAction: ((UIView) -> Void)?
     public let tag: ItemListItemTag?
     
-    public init(presentationData: ItemListPresentationData, systemStyle: ItemListSystemStyle = .legacy, icon: UIImage? = nil, title: String, text: String? = nil, textColor: TextColor = .primary, titleBadgeComponent: AnyComponent<Empty>? = nil, value: Bool, type: ItemListSwitchItemNodeType = .regular, enableInteractiveChanges: Bool = true, enabled: Bool = true, displayLocked: Bool = false, disableLeadingInset: Bool = false, maximumNumberOfLines: Int = 0, noCorners: Bool = false, sectionId: ItemListSectionId, style: ItemListStyle, updated: @escaping (Bool) -> Void, activatedWhileDisabled: @escaping () -> Void = {}, action: (() -> Void)? = nil, tag: ItemListItemTag? = nil, displayReorderControl: Bool = false, displaySwitch: Bool = true, reorderingGroup: AnyHashable? = nil, exampleAction: (() -> Void)? = nil, exampleAccessibilityLabel: String? = nil, exampleIconName: String = "PatchgramExample", exampleIconScale: CGFloat = 1.0, exampleEnabled: Bool = true) {
+    public init(presentationData: ItemListPresentationData, systemStyle: ItemListSystemStyle = .legacy, icon: UIImage? = nil, title: String, text: String? = nil, textColor: TextColor = .primary, titleBadgeComponent: AnyComponent<Empty>? = nil, value: Bool, type: ItemListSwitchItemNodeType = .regular, enableInteractiveChanges: Bool = true, enabled: Bool = true, displayLocked: Bool = false, disableLeadingInset: Bool = false, maximumNumberOfLines: Int = 0, noCorners: Bool = false, sectionId: ItemListSectionId, style: ItemListStyle, updated: @escaping (Bool) -> Void, activatedWhileDisabled: @escaping () -> Void = {}, action: (() -> Void)? = nil, tag: ItemListItemTag? = nil, displayReorderControl: Bool = false, displaySwitch: Bool = true, reorderingGroup: AnyHashable? = nil, exampleAction: (() -> Void)? = nil, exampleAccessibilityLabel: String? = nil, exampleIconName: String = "PatchgramExample", exampleIconScale: CGFloat = 1.0, exampleEnabled: Bool = true, selectionLabel: String? = nil, selectionAccessibilityLabel: String? = nil, selectionAction: ((UIView) -> Void)? = nil) {
         self.presentationData = presentationData
         self.systemStyle = systemStyle.patchgramResolved
         self.icon = icon
@@ -81,6 +86,9 @@ public class ItemListSwitchItem: ListViewItem, ItemListItem {
         self.exampleIconName = exampleIconName
         self.exampleIconScale = exampleIconScale
         self.exampleEnabled = exampleEnabled
+        self.selectionLabel = selectionLabel
+        self.selectionAccessibilityLabel = selectionAccessibilityLabel
+        self.selectionAction = selectionAction
         self.tag = tag
     }
     
@@ -166,6 +174,8 @@ extension IconSwitchNode: ItemListSwitchNodeImpl {
 
 private let patchgramExampleIconSize: CGFloat = 22.0
 private let patchgramExampleIconSpacing: CGFloat = 14.0
+private let patchgramSelectionArrowsSpacing: CGFloat = 5.0
+private let patchgramSelectionSwitchSpacing: CGFloat = 12.0
 
 /// Drawn at the icon's size: some of the artwork sits on a canvas far larger than that.
 private func patchgramExampleIconImage(name: String, scale: CGFloat, color: UIColor) -> UIImage? {
@@ -199,6 +209,10 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode, ItemLis
     // Patchgram: the "Show example usage" icon, between the title and the switch.
     private var exampleButtonNode: HighlightTrackingButtonNode?
     private var exampleIconNode: ASImageNode?
+    // Patchgram: the current choice and its option arrows, between the title and the switch.
+    private var selectionLabelNode: TextNode?
+    private var selectionArrowsNode: ASImageNode?
+    private var selectionButtonNode: HighlightTrackingButtonNode?
     
     private var lockedIconNode: ASImageNode?
     
@@ -338,6 +352,7 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode, ItemLis
     func asyncLayout() -> (_ item: ItemListSwitchItem, _ params: ListViewItemLayoutParams, _ insets: ItemListNeighbors) -> (ListViewItemNodeLayout, (Bool) -> Void) {
         let makeTitleLayout = TextNode.asyncLayout(self.titleNode)
         let makeTextLayout = TextNode.asyncLayout(self.textNode)
+        let makeSelectionLabelLayout = TextNode.asyncLayout(self.selectionLabelNode)
         
         let switchSize = self.switchNode.calculateSizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude))
         let currentItem = self.item
@@ -411,6 +426,13 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode, ItemLis
             var titleTrailingInset: CGFloat = switchSize.width + 15.0 + 12.0
             if item.exampleAction != nil {
                 titleTrailingInset += patchgramExampleIconSize + patchgramExampleIconSpacing
+            }
+            var selectionLayoutAndApply: (TextNodeLayout, () -> TextNode)?
+            let selectionArrowsImage = item.selectionLabel != nil ? PresentationResourcesItemList.disclosureOptionArrowsImage(item.presentationData.theme) : nil
+            if let selectionLabel = item.selectionLabel {
+                let (selectionLayout, selectionApply) = makeSelectionLabelLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: selectionLabel, font: titleFont, textColor: item.presentationData.theme.list.itemSecondaryTextColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: CGSize(width: max(1.0, (params.width - leftInset - params.rightInset - titleTrailingInset) * 0.5), height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
+                selectionLayoutAndApply = (selectionLayout, selectionApply)
+                titleTrailingInset += selectionLayout.size.width + patchgramSelectionArrowsSpacing + (selectionArrowsImage?.size.width ?? 0.0) + patchgramSelectionSwitchSpacing
             }
             let textWidth = max(1.0, params.width - leftInset - params.rightInset - titleTrailingInset)
             let (titleLayout, titleApply) = makeTitleLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: item.title, font: titleFont, textColor: item.presentationData.theme.list.itemPrimaryTextColor), backgroundColor: nil, maximumNumberOfLines: item.maximumNumberOfLines, truncationType: .end, constrainedSize: CGSize(width: textWidth, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
@@ -753,6 +775,63 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode, ItemLis
                         strongSelf.exampleIconNode = nil
                     }
                     
+                    if let (selectionLayout, selectionApply) = selectionLayoutAndApply {
+                        let labelNode = selectionApply()
+                        let arrowsNode: ASImageNode
+                        let buttonNode: HighlightTrackingButtonNode
+                        if let currentArrows = strongSelf.selectionArrowsNode, let currentButton = strongSelf.selectionButtonNode {
+                            arrowsNode = currentArrows
+                            buttonNode = currentButton
+                        } else {
+                            labelNode.isUserInteractionEnabled = false
+                            arrowsNode = ASImageNode()
+                            arrowsNode.isLayerBacked = true
+                            arrowsNode.displaysAsynchronously = false
+                            buttonNode = HighlightTrackingButtonNode()
+                            buttonNode.isAccessibilityElement = true
+                            buttonNode.addTarget(strongSelf, action: #selector(strongSelf.selectionButtonPressed), forControlEvents: .touchUpInside)
+                            buttonNode.highligthedChanged = { [weak labelNode, weak arrowsNode] highlighted in
+                                for node in [labelNode, arrowsNode] as [ASDisplayNode?] {
+                                    guard let node else {
+                                        continue
+                                    }
+                                    if highlighted {
+                                        node.layer.removeAnimation(forKey: "opacity")
+                                        node.alpha = 0.4
+                                    } else {
+                                        node.alpha = 1.0
+                                        node.layer.animateAlpha(from: 0.4, to: 1.0, duration: 0.2)
+                                    }
+                                }
+                            }
+                            strongSelf.selectionLabelNode = labelNode
+                            strongSelf.selectionArrowsNode = arrowsNode
+                            strongSelf.selectionButtonNode = buttonNode
+                            strongSelf.addSubnode(labelNode)
+                            strongSelf.addSubnode(arrowsNode)
+                            strongSelf.addSubnode(buttonNode)
+                        }
+                        arrowsNode.image = selectionArrowsImage
+                        buttonNode.accessibilityLabel = item.selectionAccessibilityLabel
+                        buttonNode.accessibilityValue = item.selectionLabel
+
+                        let arrowsSize = selectionArrowsImage?.size ?? CGSize()
+                        let arrowsFrame = CGRect(origin: CGPoint(x: strongSelf.switchNode.frame.minX - patchgramSelectionSwitchSpacing - arrowsSize.width, y: floorToScreenPixels((contentSize.height - arrowsSize.height) / 2.0)), size: arrowsSize)
+                        let labelFrame = CGRect(origin: CGPoint(x: arrowsFrame.minX - patchgramSelectionArrowsSpacing - selectionLayout.size.width, y: floorToScreenPixels((contentSize.height - selectionLayout.size.height) / 2.0)), size: selectionLayout.size)
+                        // A new choice has another width: the text takes its place at once, never stretched on the way.
+                        arrowsNode.frame = arrowsFrame
+                        labelNode.frame = labelFrame
+                        // The whole height of the row, stopping short of the switch.
+                        buttonNode.frame = CGRect(x: labelFrame.minX - 8.0, y: 0.0, width: arrowsFrame.maxX + 6.0 - (labelFrame.minX - 8.0), height: contentSize.height)
+                    } else if let labelNode = strongSelf.selectionLabelNode {
+                        strongSelf.selectionLabelNode = nil
+                        labelNode.removeFromSupernode()
+                        strongSelf.selectionArrowsNode?.removeFromSupernode()
+                        strongSelf.selectionArrowsNode = nil
+                        strongSelf.selectionButtonNode?.removeFromSupernode()
+                        strongSelf.selectionButtonNode = nil
+                    }
+                    
                     if let component = item.titleBadgeComponent {
                         let componentView: ComponentView<Empty>
                         if let current = strongSelf.titleBadgeComponentView {
@@ -789,6 +868,13 @@ public class ItemListSwitchItemNode: ListViewItemNode, ItemListItemNode, ItemLis
     
     @objc private func exampleButtonPressed() {
         self.item?.exampleAction?()
+    }
+    
+    @objc private func selectionButtonPressed() {
+        guard let labelNode = self.selectionLabelNode else {
+            return
+        }
+        self.item?.selectionAction?(labelNode.view)
     }
     
     override public var reorderingGroupId: AnyHashable? {

@@ -486,6 +486,7 @@ enum PatchgramProfileFieldIcons {
             ]),
             ("system:snowflake", [
                 "chatSnowfall",
+                "chatBackgroundEffect",
             ]),
             ("system:hand.tap", [
                 "openMessageMenuOnTap",

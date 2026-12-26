@@ -59,6 +59,7 @@ public enum PatchgramRuntime {
     sources = [directory / "Status.swift", directory / "Settings.swift", directory / "Profile.swift", directory / "Dependencies.swift", directory / "Money.swift"]
     sources += [root / path for path in [
         "submodules/TelegramCore/Sources/TelegramEngine/Utils/StringCodingKey.swift",
+        "submodules/TelegramCore/Sources/PatchgramChatBackgroundEffect.swift",
         "submodules/TelegramCore/Sources/PatchgramVoiceOrigin.swift",
         "submodules/TelegramCore/Sources/PatchgramRoundVideoOrigin.swift",
         "submodules/TelegramCore/Sources/PatchgramRoundVideoSpoof.swift",
