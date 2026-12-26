@@ -3188,8 +3188,12 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                 self.footerPanelsView = footerPanelsView
             }
             
-            var footerPanelsWidth = layout.size.width - layout.safeInsets.left - layout.safeInsets.right + 16.0
-            footerPanelsWidth -= 2.0 * chatBottomControlsCompactSideInset(bottomInset: containerInsets.bottom, deviceMetrics: layout.deviceMetrics)
+            var footerPanelsWidth = layout.size.width - layout.safeInsets.left - layout.safeInsets.right
+            if !PatchgramDesign.isLegacyDesignEnabled {
+                // Old Design's strip is a full-width bar, like the header's; only the floating card is inset.
+                footerPanelsWidth += 16.0
+                footerPanelsWidth -= 2.0 * chatBottomControlsCompactSideInset(bottomInset: containerInsets.bottom, deviceMetrics: layout.deviceMetrics)
+            }
             
             let footerPanelsSizeValue = footerPanelsView.update(
                 transition: footerPanelsTransition,
@@ -3213,17 +3217,27 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
             }
         }
         
+        // Old Design: the part of `inputPanelsHeight` taken by the footer strip (the topics at the bottom). The strip has
+        // its own background and lies below the input panel's opaque one, which therefore must not reach over it.
+        var legacyFooterPanelsHeight: CGFloat = 0.0
         if let footerPanelsSize {
-            inputPanelsHeight += 12.0 + footerPanelsSize.height
+            if PatchgramDesign.isLegacyDesignEnabled {
+                legacyFooterPanelsHeight = footerPanelsSize.height
+                inputPanelsHeight += legacyFooterPanelsHeight
+            } else {
+                inputPanelsHeight += 12.0 + footerPanelsSize.height
+            }
         }
         
         if self.dismissedAsOverlay {
             inputPanelsHeight = 0.0
+            legacyFooterPanelsHeight = 0.0
         }
         
         if let inputNode = self.inputNode {
             if inputNode.hideInput && inputNode.adjustLayoutForHiddenInput {
                 inputPanelsHeight = 0.0
+                legacyFooterPanelsHeight = 0.0
             }
         }
         
@@ -3246,7 +3260,8 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                 inputBackgroundInset = cleanInsets.bottom
             }
         }
-        var inputBackgroundFrame = CGRect(origin: CGPoint(x: 0.0, y: layout.size.height - insets.bottom - bottomOverflowOffset - inputPanelsHeight - inputPanelsInset), size: CGSize(width: layout.size.width, height: inputPanelsHeight + inputBackgroundInset))
+        let inputBackgroundPanelsHeight = inputPanelsHeight - legacyFooterPanelsHeight
+        var inputBackgroundFrame = CGRect(origin: CGPoint(x: 0.0, y: layout.size.height - insets.bottom - bottomOverflowOffset - inputBackgroundPanelsHeight - inputPanelsInset), size: CGSize(width: layout.size.width, height: inputBackgroundPanelsHeight + inputBackgroundInset))
         if PatchgramDesign.isLegacyDesignEnabled, let inputNode = self.inputNode, inputNode.hideInput && !inputNode.adjustLayoutForHiddenInput {
             // Expanding the pack strip raises the composer and reply panel independently of
             // the keyboard. Keep their shared background connected to the keyboard below.
@@ -3669,7 +3684,12 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
         
         if let footerPanelsComponentView = self.footerPanelsView?.view, let footerPanelsSize {
             // Sized to the band between the side insets, so centred in it (they differ beside iPhone Duo's side strip).
-            let footerPanelsFrame = CGRect(origin: CGPoint(x: layout.safeInsets.left + floor((layout.size.width - layout.safeInsets.left - layout.safeInsets.right - footerPanelsSize.width) * 0.5), y: layout.size.height - (containerInsets.bottom + inputPanelsHeight + 8.0)), size: footerPanelsSize)
+            var footerPanelsFrame = CGRect(origin: CGPoint(x: layout.safeInsets.left + floor((layout.size.width - layout.safeInsets.left - layout.safeInsets.right - footerPanelsSize.width) * 0.5), y: layout.size.height - (containerInsets.bottom + inputPanelsHeight + 8.0)), size: footerPanelsSize)
+            if PatchgramDesign.isLegacyDesignEnabled {
+                // Sits right on the input panel's background, wherever that is (it may be moved off screen when there
+                // is no input panel, so never below the bottom inset).
+                footerPanelsFrame.origin.y = min(apparentInputBackgroundFrame.minY, layout.size.height - containerInsets.bottom) - legacyFooterPanelsHeight
+            }
             var footerPanelsTransition = ComponentTransition(transition)
             if footerPanelsComponentView.superview == nil {
                 footerPanelsTransition.animateAlpha(view: footerPanelsComponentView, from: 0.0, to: 1.0)
