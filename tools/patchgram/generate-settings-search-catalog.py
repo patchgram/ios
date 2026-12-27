@@ -34,9 +34,6 @@ SECTION_ICONS = {
     'settings': 'PatchgramMenuSettings',
 }
 
-# Links kept only so old messages keep working; the search lists the current one.
-SKIPPED_NAME_MARKERS = ('(old link)', '(compatibility alias)')
-
 # Rows whose title alone repeats another row's on the same page: the section they sit under.
 EXTRA_PARENTS = {
     'accounts/my-profile-hide-phone': ['MY PROFILE'],
@@ -70,8 +67,6 @@ def parse_report():
         path, name = row.group(1), row.group(2).strip()
         if '/' not in path:
             sections[path] = section
-            continue
-        if any(marker in name for marker in SKIPPED_NAME_MARKERS):
             continue
         rows.append((path, name))
     return sections, rows

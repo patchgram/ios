@@ -26,7 +26,6 @@
 | `pg://accounts/hide-usernames` | Скрывать юзернеймы | — |
 | `pg://accounts/hide-visual-balance` | Скрыть визуальный баланс | — |
 | `pg://accounts/manage-list-accounts` | Управление списком аккаунтов | Yes |
-| `pg://accounts/manage-list-accounts/hide-accounts` | Управление списком аккаунтов (старая ссылка) | Yes |
 | `pg://accounts/my-profile-hide-phone` | Скрыть номер телефона | — |
 | `pg://accounts/notifications` | Уведомления | — |
 | `pg://accounts/other-profile-hide-id` | Скрывать ID профиля | — |
@@ -175,7 +174,6 @@
 | `pg://appearance/all-chats-title` | Название «Все чаты» | — |
 | `pg://appearance/bad-trip-mode` | Bad Trip Mode | — |
 | `pg://appearance/black-hole` | Чёрная дыра | — |
-| `pg://appearance/snowfall` | Эффекты на фоне (старая ссылка) | — |
 | `pg://appearance/camera-in-gallery` | Камера в галерее | — |
 | `pg://appearance/camera-preview-in-gallery` | Превью камеры в галерее | — |
 | `pg://appearance/chats-at-bottom` | Чаты снизу | — |

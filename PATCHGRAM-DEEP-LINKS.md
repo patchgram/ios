@@ -26,7 +26,6 @@
 | `pg://accounts/hide-usernames` | Hide Usernames | — |
 | `pg://accounts/hide-visual-balance` | Hide Visual Balance | — |
 | `pg://accounts/manage-list-accounts` | Manage List Accounts | Yes |
-| `pg://accounts/manage-list-accounts/hide-accounts` | Manage List Accounts (old link) | Yes |
 | `pg://accounts/my-profile-hide-phone` | Hide Phone | — |
 | `pg://accounts/notifications` | Notifications | — |
 | `pg://accounts/other-profile-hide-id` | Hide Profile ID | — |
@@ -175,7 +174,6 @@
 | `pg://appearance/all-chats-title` | All chats title | — |
 | `pg://appearance/bad-trip-mode` | Bad Trip Mode | — |
 | `pg://appearance/black-hole` | Black Hole | — |
-| `pg://appearance/snowfall` | Background Effects (old link) | — |
 | `pg://appearance/camera-in-gallery` | Camera in Gallery | — |
 | `pg://appearance/camera-preview-in-gallery` | Camera Preview in Gallery | — |
 | `pg://appearance/chats-at-bottom` | Chats at Bottom | — |

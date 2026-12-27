@@ -173,6 +173,8 @@ and row highlight, and update `PATCHGRAM-DEEP-LINKS.md` (English) and `PATCHGRAM
 the parent button; Shot is `pg://messages/shot`. Links must navigate and highlight without
 changing a setting. Mark Premium functions accordingly, so inactive subscribers cannot open
 them. Include each new function's name, readable settings path and link in the release notes.
+The two lists name current links only: a renamed link or an alias that still opens stays in the routes and goes into
+`UNLISTED` in the test below, never into the lists.
 Run `python3 build-system/tests/test-patchgram-settings-deep-links.py` after catalog changes.
 The Settings search lists every link as a result (`SettingsUI/Sources/Search/PatchgramSettingsSearchCatalog.swift`,
 generated): run `tools/patchgram/generate-settings-search-catalog.py` after changing the catalog, or that test fails.

@@ -13,8 +13,31 @@ assert len(paths) == len(set(paths)), 'duplicate routes crash dictionary initial
 assert 'messages/shot' in paths
 # The Settings search lists every function from the published catalog; regenerate it with the catalog.
 subprocess.run(['python3', str(root / 'tools/patchgram/generate-settings-search-catalog.py'), '--check'], check=True)
-report = (root / 'PATCHGRAM-DEEP-LINKS.md').read_text()
-assert set(re.findall(r'`pg://([^`]+)`', report)) == set(paths), 'published list differs from production routes'
+# Old links and aliases: the app may still open them, but the published lists and the search name only current links.
+UNLISTED = {
+    'accounts/manage-list-accounts/hide-accounts',
+    'appearance/chat-list-beside-chats',
+    'appearance/new-design/profile-design',
+    'appearance/show-feed-tab',
+    'appearance/snowfall',
+    'messages/send-photos-in-hd',
+    'misc/download-tik-tok-from-link',
+    'misc/download-type',
+    'misc/exported-chats',
+    'misc/instant-view-for-x-post',
+    'misc/rich-message-with-buttons',
+    'misc/source-link',
+    'misc/telegram-codes-money',
+    'misc/telegram-codes-money/protect-from-screenshots',
+    'misc/telegram-codes-money/spoiler-for-codes',
+    'misc/telegram-codes-money/wallet-secret-capture-protection',
+    'misc/video-author',
+    'misc/video-description',
+}
+for name in ('PATCHGRAM-DEEP-LINKS.md', 'PATCHGRAM-DEEP-LINKS.ru.md'):
+    listed = re.findall(r'`pg://([^`]+)`', (root / name).read_text())
+    assert len(listed) == len(set(listed)), 'link listed twice in ' + name
+    assert set(listed) == set(paths) - UNLISTED, name + ' differs from the current production routes'
 factory = (root / 'submodules/PatchgramSettingsUI/Sources/PatchgramSettingsController.swift').read_text()
 for page in set(re.findall(r'page: "([^"]+)"', text)):
     assert 'case "' + page + '":' in factory, 'missing screen factory: ' + page
