@@ -4901,7 +4901,8 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
                 let _ = updatePatchgramSettingsInteractively(accountManager: arguments.context.sharedContext.accountManager, { $0.withUpdatedTripleTapReactions(value) }).start()
             })
         case let .tripleTapReaction(reaction, availableReactions):
-            return ItemListReactionItem(context: arguments.context, presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon(systemName: "face.smiling", theme: presentationData.theme), title: patchgramLocalized("Reaction for Triple Tap"), reaction: reaction, availableReactions: availableReactions, sectionId: self.section, style: .blocks, action: {
+            // Not the SF Symbol face.smiling: iOS 27 draws that one filled.
+            return ItemListReactionItem(context: arguments.context, presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("RichText/ToolEmoji", theme: presentationData.theme), title: patchgramLocalized("Reaction for Triple Tap"), reaction: reaction, availableReactions: availableReactions, sectionId: self.section, style: .blocks, action: {
                 arguments.selectTripleTapReaction()
             })
         case .suggestReactionHeader:

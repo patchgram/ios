@@ -159,7 +159,7 @@ let patchgramSettingsSearchEntries: [PatchgramSettingsSearchEntry] = [
     PatchgramSettingsSearchEntry(path: "appearance/old-design", title: "Old Design", parents: ["Appearance"], icon: "PatchgramOldDesign"),
     PatchgramSettingsSearchEntry(path: "appearance/open-last-folder", title: "Open Last Folder", parents: ["Appearance"], icon: "PatchgramFolder"),
     PatchgramSettingsSearchEntry(path: "appearance/rank-colors", title: "Rank Colors", parents: ["Appearance"], icon: "PatchgramText"),
-    PatchgramSettingsSearchEntry(path: "appearance/reaction-for-triple-tap", title: "Reaction for Triple Tap", parents: ["Appearance"], icon: "system:face.smiling"),
+    PatchgramSettingsSearchEntry(path: "appearance/reaction-for-triple-tap", title: "Reaction for Triple Tap", parents: ["Appearance"], icon: "RichText/ToolEmoji"),
     PatchgramSettingsSearchEntry(path: "appearance/recent-chats", title: "Recent Chats", parents: ["Appearance"], icon: "PatchgramClock"),
     PatchgramSettingsSearchEntry(path: "appearance/recent-chats-badges", title: "Recent Chats badges", parents: ["Appearance"], icon: "PatchgramMenuAppearance"),
     PatchgramSettingsSearchEntry(path: "appearance/recent-chats-mode", title: "Recent Chats mode", parents: ["Appearance"], icon: "PatchgramRecentChatsMode"),
