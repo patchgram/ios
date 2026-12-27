@@ -385,7 +385,8 @@ closed position completes at once while the slide still runs). The panel itself 
 after it (emoji status or Premium star). A name too long for the row is not truncated: it is clipped and fades out over
 32 pt on an eased curve (alpha `(1 - t)²`), a left-to-right one up to the badge, fully transparent at its leading edge,
 the badge keeping its place after the longest name that fits; a right-to-left one keeps its start next to the badge and
-fades out on the left. A name that fits has no fade.
+fades out on the left. A name that fits has no fade. The account's unread count ends at the row's content edge whatever
+the name's length, and its width is kept out of the name's.
 
 `//submodules/TelegramUI/Components/DCTAnimationCacheImpl:DCTAnimationCacheImplTests` pins the animation cache's reused
 decode buffers: a frame already returned (RGBA or YUVA planes) never changes, and every pass, jump and repeat decodes the

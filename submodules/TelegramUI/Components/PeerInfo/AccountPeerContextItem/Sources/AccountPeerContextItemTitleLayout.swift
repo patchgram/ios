@@ -37,6 +37,19 @@ public struct AccountPeerContextItemTitleLayout: Equatable {
     }
     /// The gap between the name and the badge after it.
     public static let badgeSpacing: CGFloat = 2.0
+    /// The gap kept between the name (with its badge) and the unread count at the end of the row's content.
+    public static let countSpacing: CGFloat = 8.0
+    
+    /// The width the unread count takes away from the name, zero without a count.
+    public static func countReservedWidth(countSize: CGSize?) -> CGFloat {
+        return countSize.map { $0.width + AccountPeerContextItemTitleLayout.countSpacing } ?? 0.0
+    }
+    
+    /// The unread count's frame in the row: it ends at `contentMaxX`, whatever the name's length, so the counts of all
+    /// the accounts line up, and is centred on the name's line.
+    public static func countFrame(countSize: CGSize, contentMaxX: CGFloat, textOriginY: CGFloat, textHeight: CGFloat) -> CGRect {
+        return CGRect(origin: CGPoint(x: contentMaxX - countSize.width, y: textOriginY + floor((textHeight - countSize.height) / 2.0)), size: countSize)
+    }
     
     /// The part of the row the name is clipped to.
     public let clipFrame: CGRect

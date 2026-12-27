@@ -8527,7 +8527,7 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
         
         for account in other {
             let id = account.0.account.id
-            items.append(.custom(AccountPeerContextItem(context: self.context, account: account.0.account, peer: account.1, namePrefix: account.0.account.testingEnvironment ? "[T] " : nil, action: { [weak self] _, f in
+            items.append(.custom(AccountPeerContextItem(context: self.context, account: account.0.account, peer: account.1, namePrefix: account.0.account.testingEnvironment ? "[T] " : nil, unreadCount: account.2, action: { [weak self] _, f in
                 guard let strongSelf = self else {
                     return
                 }

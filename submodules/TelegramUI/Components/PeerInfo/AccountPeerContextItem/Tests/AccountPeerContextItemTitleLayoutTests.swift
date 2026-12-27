@@ -65,6 +65,24 @@ final class AccountPeerContextItemTitleLayoutTests: XCTestCase {
         }
     }
     
+    func testCountEndsAtTheContentEdgeAfterTheNameAndItsBadge() {
+        let countSize = CGSize(width: 26.0, height: 18.0)
+        let contentMaxX: CGFloat = 300.0
+        let emojiReservedWidth: CGFloat = 32.0
+        let availableWidth = contentMaxX - self.origin.x - emojiReservedWidth - AccountPeerContextItemTitleLayout.countReservedWidth(countSize: countSize)
+        for textWidth: CGFloat in [20.0, 340.0] {
+            let layout = AccountPeerContextItemTitleLayout(textOrigin: self.origin, availableWidth: availableWidth, textSize: CGSize(width: textWidth, height: 22.0), isRTL: false, badgeSize: self.badgeSize)
+            let countFrame = AccountPeerContextItemTitleLayout.countFrame(countSize: countSize, contentMaxX: contentMaxX, textOriginY: self.origin.y, textHeight: 22.0)
+            // The same place for a short name and for one that fades out, and never over the emoji status.
+            XCTAssertEqual(countFrame, CGRect(x: 274.0, y: 13.0, width: 26.0, height: 18.0))
+            XCTAssertLessThanOrEqual((layout.badgeFrame?.maxX ?? 0.0) + AccountPeerContextItemTitleLayout.countSpacing, countFrame.minX)
+        }
+    }
+    
+    func testNoCountTakesNoWidth() {
+        XCTAssertEqual(AccountPeerContextItemTitleLayout.countReservedWidth(countSize: nil), 0.0)
+    }
+    
     func testFadeIsWideAndEasesOutToAlmostNothingBeforeItsEnd() {
         XCTAssertGreaterThanOrEqual(AccountPeerContextItemTitleLayout.fadeWidth, 28.0)
         XCTAssertLessThanOrEqual(AccountPeerContextItemTitleLayout.fadeWidth, 36.0)
