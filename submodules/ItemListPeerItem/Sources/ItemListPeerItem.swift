@@ -493,6 +493,9 @@ public final class ItemListPeerItem: ListViewItem, ItemListItem, ItemListRevealO
     /// change's transition on the node (`pendingTintTransition`) before updating it. For a theme update that must not
     /// cross-fade (Profile v2's look switch). Off: the item draws as it always has.
     public var tintsText = false
+    /// A note after a `.text` line ("text   • note"). When the line has no room for it, the note moves whole to a line of
+    /// its own below, without the bullet, and the row grows; it is never truncated away. Set before the item is used.
+    public var trailingText: String?
     /// The theme the avatar draws with (its icons and story ring; its placeholder colour is the row's when it loads, and
     /// an avatar loaded in one look keeps that one's), when not the row's. A host whose themes
     /// differ only in the text colours (`tintsText`'s look switch) passes the one they derive from: a new theme object
@@ -1398,7 +1401,22 @@ public class ItemListPeerItemNode: ItemListRevealOptionsItemNode, ItemListItemNo
             let titleEmojiApply = item.tintsText && titleLayout.hasEmojiContent ? makeTitleEmojiLayout(TextNodeTint.twinArguments(titleArguments)).1 : nil
             
             let constrainedStatusSize = CGSize(width: params.width - leftInset - 8.0 - editingOffset - rightInset - labelLayout.size.width - labelInset, height: CGFloat.greatestFiniteMagnitude)
-            let statusArguments = TextNodeLayoutArguments(attributedString: statusAttributedString, backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .end, constrainedSize: constrainedStatusSize, alignment: .natural, cutout: nil, insets: UIEdgeInsets())
+            var statusMaximumNumberOfLines = 1
+            if let trailingText = item.trailingText, let text = statusAttributedString, text.length != 0 {
+                let attributes = text.attributes(at: 0, effectiveRange: nil)
+                let singleLine = NSMutableAttributedString(attributedString: text)
+                singleLine.append(NSAttributedString(string: "   • " + trailingText, attributes: attributes))
+                if ceil(singleLine.size().width) <= constrainedStatusSize.width {
+                    statusAttributedString = singleLine
+                } else {
+                    let twoLines = NSMutableAttributedString(attributedString: text)
+                    twoLines.append(NSAttributedString(string: "\n" + trailingText, attributes: attributes))
+                    statusAttributedString = twoLines
+                    // One more for a text that is itself too long for its line, so that it cannot push the note out.
+                    statusMaximumNumberOfLines = 3
+                }
+            }
+            let statusArguments = TextNodeLayoutArguments(attributedString: statusAttributedString, backgroundColor: nil, maximumNumberOfLines: statusMaximumNumberOfLines, truncationType: .end, constrainedSize: constrainedStatusSize, alignment: .natural, cutout: nil, insets: UIEdgeInsets())
             let (statusLayout, statusApply) = makeStatusLayout(statusArguments)
             let statusEmojiApply = item.tintsText && statusLayout.hasEmojiContent ? makeStatusEmojiLayout(TextNodeTint.twinArguments(statusArguments)).1 : nil
             

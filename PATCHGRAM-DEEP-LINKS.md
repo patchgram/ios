@@ -26,7 +26,7 @@
 | `pg://accounts/hide-usernames` | Hide Usernames | — |
 | `pg://accounts/hide-visual-balance` | Hide Visual Balance | — |
 | `pg://accounts/manage-list-accounts` | Manage List Accounts | Yes |
-| `pg://accounts/manage-list-accounts/hide-accounts` | Manage List Accounts → Hide Accounts | Yes |
+| `pg://accounts/manage-list-accounts/hide-accounts` | Manage List Accounts (old link) | Yes |
 | `pg://accounts/my-profile-hide-phone` | Hide Phone | — |
 | `pg://accounts/notifications` | Notifications | — |
 | `pg://accounts/other-profile-hide-id` | Hide Profile ID | — |

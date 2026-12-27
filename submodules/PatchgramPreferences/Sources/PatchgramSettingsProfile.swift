@@ -602,13 +602,6 @@ public enum PatchgramSettingsProfile {
         fields.append(patchgramProfileBoolField("standardEmojisFirst", .appearance, "Standard emojis first", reader: { $0.standardEmojisFirst }, writer: { $0.standardEmojisFirst = $1 }))
         fields.append(patchgramProfileBoolField("hideCustomVerification", .appearance, "Custom Verification", reader: { $0.hideCustomVerification }, writer: { $0.hideCustomVerification = $1 }))
         fields.append(patchgramProfileBoolField("hideSessionFileFeatures", .appearance, "Hide Session File Features", requiredPremiumFeature: .accounts, reader: { $0.hideSessionFileFeatures }, writer: { $0.hideSessionFileFeatures = $1 }))
-        // "full" or "inSettings": how the device's own hidden accounts are hidden (the account ids
-        // themselves never travel). Mirror the "hiddenAccountsMode" key in the backend's profiles.ts registry.
-        fields.append(patchgramProfileStringField("hiddenAccountsMode", .appearance, "Hide Accounts", maxLength: 16, requiredPremiumFeature: .accounts, reader: { $0.hiddenAccountsMode.rawValue }, writer: { settings, value in
-            if let mode = PatchgramHiddenAccountsMode(rawValue: value) {
-                settings.hiddenAccountsMode = mode
-            }
-        }, accepts: { PatchgramHiddenAccountsMode(rawValue: $0) != nil }))
 
         // MARK: Appearance — tabs
         fields.append(patchgramProfileBoolField("showTabNames", .tabs, "Show Tab Names", reader: { $0.showTabNames }, writer: { $0.showTabNames = $1 }))
@@ -846,7 +839,7 @@ public enum PatchgramSettingsProfile {
         //   loginCodeSpoiler, loginCodeCaptureProtection — login-code protection.
         //   warnMisleadingLinks — the disguised-link warning, a protection switch of the same kind.
         //   confirmGiftActionsWithTwoStep, giftTwoStepScopes, giftTwoStepMethod — the gift guard.
-        //   hiddenAccountIds, notificationsDisabledAccounts, defaultSendAsPeerId — account and peer
+        //   hiddenAccountIds, menuHiddenAccountIds, notificationsDisabledAccounts, defaultSendAsPeerId — account and peer
         //     identifiers, which name something else on another device or nothing at all.
         //   extendedCachePeerExceptions, disableReadMessagesExceptions,
         //     disableWritingStatusExceptions — per-chat lists, same reason.

@@ -52,7 +52,7 @@ public final class SettingsScreen: ViewControllerComponentContainer, PeerInfoScr
 
     /// The data's inputs (today's controller's and node's, Q §2).
     /// The tab's accounts: its avatar and badge, the long-press switcher and the double tap. Patchgram: without the
-    /// accounts marked "Hide from Telegram list" under Hide Accounts ▸ Full (the classic tab's `accountsAndPeers`).
+    /// accounts hidden everywhere in Manage List Accounts (the classic tab's `accountsAndPeers`).
     let accountsAndPeers = Promise<((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)])>()
     /// Patchgram: the page's own account rows, which always leave the hidden accounts out (the classic tab's
     /// `settingsAccountsAndPeers`). Preferences stay stored while an expired lease makes every account visible.
@@ -468,16 +468,16 @@ public final class SettingsScreen: ViewControllerComponentContainer, PeerInfoScr
         }
         self.activeSessionsContextAndCount.set(activeSessionsContextAndCountSignal)
         // Patchgram: the accounts marked "Hide from Telegram list" (Manage List Accounts), as the classic tab leaves them
-        // out: always from the page's rows, from the tab's avatar, badge and switcher only under Hide Accounts ▸ Full.
-        let patchgramAccounts = Promise<(((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)]), Set<Int64>, PatchgramHiddenAccountsMode)>()
+        // out: always from the page's rows, from the tab's avatar, badge and switcher only the ones hidden everywhere.
+        let patchgramAccounts = Promise<(((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)]), PatchgramHiddenAccounts)>()
         patchgramAccounts.set(combineLatest(queue: .mainQueue(),
             activeAccountsAndPeers(context: context),
             patchgramSettingsSignal(accountManager: context.sharedContext.accountManager),
             PatchgramRuntime.premiumAccessSignal
         )
         |> map { accountsAndPeers, settings, _ in
-            let hidden: Set<Int64> = PatchgramRuntime.hasPremiumFeature(.accounts) ? Set(settings.hiddenAccountIds) : Set()
-            return (accountsAndPeers, hidden, settings.hiddenAccountsMode)
+            let hidden = PatchgramRuntime.hasPremiumFeature(.accounts) ? settings.hiddenAccounts : PatchgramHiddenAccounts(ids: Set(), menuIds: Set())
+            return (accountsAndPeers, hidden)
         })
         let filterHidden: (((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)]), Set<Int64>) -> ((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)]) = { accountsAndPeers, hidden in
             if hidden.isEmpty {
@@ -486,12 +486,12 @@ public final class SettingsScreen: ViewControllerComponentContainer, PeerInfoScr
             return (accountsAndPeers.0, accountsAndPeers.1.filter { !hidden.contains($0.0.account.id.int64) })
         }
         self.settingsAccountsAndPeers.set(patchgramAccounts.get()
-        |> map { accountsAndPeers, hidden, _ in
-            return filterHidden(accountsAndPeers, hidden)
+        |> map { accountsAndPeers, hidden in
+            return filterHidden(accountsAndPeers, hidden.ids)
         })
         self.accountsAndPeers.set(patchgramAccounts.get()
-        |> map { accountsAndPeers, hidden, mode in
-            return filterHidden(accountsAndPeers, mode == .full ? hidden : Set())
+        |> map { accountsAndPeers, hidden in
+            return filterHidden(accountsAndPeers, hidden.menuIds)
         })
         self.notificationExceptions.set(.single(NotificationExceptionsList(peers: [:], settings: [:]))
         |> then(

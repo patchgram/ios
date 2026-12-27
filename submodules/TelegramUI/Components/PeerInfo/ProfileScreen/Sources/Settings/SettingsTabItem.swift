@@ -29,7 +29,7 @@ struct SettingsTabItemValue {
 /// with several accounts first from the primary account alone, until every account is open) and their unread total when
 /// the app shows notifications from all accounts; "!" for a notifications permission warning or a phone number or
 /// password check (`settingsTabBadge`). Patchgram: the accounts given are the tab's (`SettingsScreen.accountsAndPeers`,
-/// hidden accounts left out under Hide Accounts ▸ Full), so with only hidden accounts besides this one the tab keeps the
+/// accounts hidden everywhere left out), so with only such accounts besides this one the tab keeps the
 /// gear; the badge follows "Tab Bar Notifications ▸ Settings".
 func settingsTabItemSignal(context: AccountContext, accountsAndPeers: Signal<((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)]), NoError>) -> Signal<SettingsTabItemValue, NoError> {
     let notificationsFromAllAccounts = context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.inAppNotificationSettings])

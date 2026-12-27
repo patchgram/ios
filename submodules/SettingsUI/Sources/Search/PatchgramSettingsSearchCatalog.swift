@@ -27,7 +27,6 @@ let patchgramSettingsSearchEntries: [PatchgramSettingsSearchEntry] = [
     PatchgramSettingsSearchEntry(path: "accounts/hide-usernames", title: "Hide Usernames", parents: ["Accounts", "MY PROFILE"], icon: "PatchgramText"),
     PatchgramSettingsSearchEntry(path: "accounts/hide-visual-balance", title: "Hide Visual Balance", parents: ["Accounts", "MY PROFILE"], icon: "PatchgramMoneyNotifications"),
     PatchgramSettingsSearchEntry(path: "accounts/manage-list-accounts", title: "Manage List Accounts", parents: ["Accounts"], icon: "PatchgramMenuManageAccounts"),
-    PatchgramSettingsSearchEntry(path: "accounts/manage-list-accounts/hide-accounts", title: "Hide Accounts", parents: ["Accounts", "Manage List Accounts"], icon: "PatchgramStoryHide"),
     PatchgramSettingsSearchEntry(path: "accounts/my-profile-hide-phone", title: "Hide Phone", parents: ["Accounts", "MY PROFILE"], icon: "PatchgramPhone"),
     PatchgramSettingsSearchEntry(path: "accounts/notifications", title: "Notifications", parents: ["Accounts"], icon: "PatchgramNotification"),
     PatchgramSettingsSearchEntry(path: "accounts/other-profile-hide-id", title: "Hide Profile ID", parents: ["Accounts", "OTHER PROFILES"], icon: "PatchgramID"),

@@ -25,7 +25,7 @@ public struct PatchgramSettingsDeepLink: Equatable {
         "misc": .init(page: "misc", entry: nil, requiresPremium: false),
         "settings": .init(page: "settings", entry: nil, requiresPremium: false),
         "accounts/manage-list-accounts": .init(page: "accounts", entry: "manageList", requiresPremium: true),
-        "accounts/manage-list-accounts/hide-accounts": .init(page: "accounts/manage-list-accounts", entry: "hiddenAccountsMode", requiresPremium: true),
+        "accounts/manage-list-accounts/hide-accounts": .init(page: "accounts/manage-list-accounts", entry: nil, requiresPremium: true),
         "accounts/accounts-backup": .init(page: "accounts", entry: "sessionBackup", requiresPremium: true),
         "accounts/unlimited-accounts": .init(page: "accounts", entry: "unlimitedAccounts", requiresPremium: false),
         "accounts/hide-phone": .init(page: "accounts", entry: "hidePhone", requiresPremium: false),

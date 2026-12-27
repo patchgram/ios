@@ -7552,7 +7552,7 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
     
     private let accountsAndPeers = Promise<((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)])>()
     // Patchgram: the Settings screen's own account list. It equals `accountsAndPeers` (the tab bar's
-    // switcher) except under Hide Accounts ▸ In Settings, where hidden accounts leave only this one.
+    // switcher) except for the accounts hidden only in Settings, which leave just this one.
     private let settingsAccountsAndPeers = Promise<((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)])>()
     private var accountsAndPeersValue: ((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)])?
     private var accountsAndPeersDisposable: Disposable?
@@ -7723,17 +7723,17 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
             // Patchgram: hide accounts marked "Hide from Telegram list" (Manage List Accounts) from the
             // stock switcher. `settingsAccountsAndPeers` feeds the Settings list and always leaves them
             // out; `accountsAndPeers` feeds the tab-bar avatar/badge and the long-press account menu and
-            // leaves them out only under Hide Accounts ▸ Full. Preferences remain stored while an expired
+            // leaves out only the ones hidden everywhere. Preferences remain stored while an expired
             // lease makes every account visible.
-            let patchgramAccounts = Promise<(((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)]), Set<Int64>, PatchgramHiddenAccountsMode)>()
+            let patchgramAccounts = Promise<(((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)]), PatchgramHiddenAccounts)>()
             patchgramAccounts.set(combineLatest(queue: .mainQueue(),
                 activeAccountsAndPeers(context: context),
                 patchgramSettingsSignal(accountManager: context.sharedContext.accountManager),
                 PatchgramRuntime.premiumAccessSignal
             )
             |> map { accountsAndPeers, settings, _ in
-                let hidden: Set<Int64> = PatchgramRuntime.hasPremiumFeature(.accounts) ? Set(settings.hiddenAccountIds) : Set()
-                return (accountsAndPeers, hidden, settings.hiddenAccountsMode)
+                let hidden = PatchgramRuntime.hasPremiumFeature(.accounts) ? settings.hiddenAccounts : PatchgramHiddenAccounts(ids: Set(), menuIds: Set())
+                return (accountsAndPeers, hidden)
             })
             let filterHidden: (((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)]), Set<Int64>) -> ((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)]) = { accountsAndPeers, hidden in
                 if hidden.isEmpty {
@@ -7742,12 +7742,12 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
                 return (accountsAndPeers.0, accountsAndPeers.1.filter { !hidden.contains($0.0.account.id.int64) })
             }
             self.settingsAccountsAndPeers.set(patchgramAccounts.get()
-            |> map { accountsAndPeers, hidden, _ in
-                return filterHidden(accountsAndPeers, hidden)
+            |> map { accountsAndPeers, hidden in
+                return filterHidden(accountsAndPeers, hidden.ids)
             })
             self.accountsAndPeers.set(patchgramAccounts.get()
-            |> map { accountsAndPeers, hidden, mode in
-                return filterHidden(accountsAndPeers, mode == .full ? hidden : Set())
+            |> map { accountsAndPeers, hidden in
+                return filterHidden(accountsAndPeers, hidden.menuIds)
             })
             self.accountsAndPeersDisposable = (self.accountsAndPeers.get()
             |> deliverOnMainQueue).startStrict(next: { [weak self] value in

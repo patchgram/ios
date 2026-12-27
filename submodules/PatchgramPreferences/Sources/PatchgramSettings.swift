@@ -31,11 +31,6 @@ public enum PatchgramProfileStyle: String, Codable, CaseIterable {
 /// Where an account hidden in Manage List Accounts stays out of sight. `full` keeps it only in that
 /// list; `inSettings` hides it from the Settings screen's account list alone, so the Settings tab's
 /// long-press switcher (and the tab's avatar and badge, which describe that switcher) still offer it.
-public enum PatchgramHiddenAccountsMode: String, Codable, CaseIterable {
-    case full
-    case inSettings
-}
-
 public struct PatchgramSettings: Codable, Equatable {
     /// Device-specific fallback only; an explicitly saved preference always takes priority.
     public static let defaultShowTabNames: Bool = patchgramDefaultShowTabNames
@@ -354,10 +349,12 @@ public struct PatchgramSettings: Codable, Equatable {
     // Which credential the confirmation prompt asks for. Defaults to the account's Two-Step
     // Verification password; the user can switch to biometrics or a local gift-only passcode.
     public var giftTwoStepMethod: PatchgramGiftGuardMethod = .twoStep
-    // Accounts hidden from the stock Telegram account switcher (Settings + tab bar). Stored as the
-    // AccountRecordId int64 values. They stay reachable via Patchgram → Manage list account.
+    // Accounts hidden from the Settings list. Stored as the AccountRecordId int64 values. They stay
+    // reachable via Patchgram → Manage list account.
     public var hiddenAccountIds: [Int64]
-    public var hiddenAccountsMode: PatchgramHiddenAccountsMode = .full
+    // The ones among them that the Settings tab's menu and badge leave out too. Read and change both
+    // lists through `hiddenAccounts`.
+    public var menuHiddenAccountIds: [Int64] = []
     // Selected categories are retained while the master switch is off.
     public var disableAllPaidVisuals: Bool = false
     public var paidVisualsSelection: Int32 {
@@ -1044,7 +1041,12 @@ public struct PatchgramSettings: Codable, Equatable {
         self.giftTwoStepScopes = PatchgramGiftTwoStepScope(rawValue: try container.decodeIfPresent(Int32.self, forKey: "giftTwoStepScopes") ?? PatchgramGiftTwoStepScope.all.rawValue)
         self.giftTwoStepMethod = PatchgramGiftGuardMethod(rawValue: try container.decodeIfPresent(Int32.self, forKey: "giftTwoStepMethod") ?? PatchgramGiftGuardMethod.twoStep.rawValue) ?? .twoStep
         self.hiddenAccountIds = try container.decodeIfPresent([Int64].self, forKey: "hiddenAccountIds") ?? []
-        self.hiddenAccountsMode = (try container.decodeIfPresent(String.self, forKey: "hiddenAccountsMode")).flatMap(PatchgramHiddenAccountsMode.init(rawValue:)) ?? .full
+        // "hiddenAccountsMode" is the one mode for all accounts that older builds stored.
+        self.menuHiddenAccountIds = PatchgramHiddenAccounts(
+            storedIds: self.hiddenAccountIds,
+            storedMenuIds: try container.decodeIfPresent([Int64].self, forKey: "menuHiddenAccountIds"),
+            legacyMode: try container.decodeIfPresent(String.self, forKey: "hiddenAccountsMode")
+        ).menuIds.sorted()
         self.disablePaidVisualsPremium = try container.decodeIfPresent(Bool.self, forKey: "disablePaidVisualsPremium") ?? false
         self.disablePaidVisualsBusiness = try container.decodeIfPresent(Bool.self, forKey: "disablePaidVisualsBusiness") ?? false
         self.disablePaidVisualsStars = try container.decodeIfPresent(Bool.self, forKey: "disablePaidVisualsStars") ?? false
@@ -1362,7 +1364,7 @@ public struct PatchgramSettings: Codable, Equatable {
         try container.encode(self.giftTwoStepScopes.rawValue, forKey: "giftTwoStepScopes")
         try container.encode(self.giftTwoStepMethod.rawValue, forKey: "giftTwoStepMethod")
         try container.encode(self.hiddenAccountIds, forKey: "hiddenAccountIds")
-        try container.encode(self.hiddenAccountsMode.rawValue, forKey: "hiddenAccountsMode")
+        try container.encode(self.menuHiddenAccountIds, forKey: "menuHiddenAccountIds")
         try container.encode(self.disableAllPaidVisuals, forKey: "disableAllPaidVisuals")
         try container.encode(self.disablePaidVisualsPremium, forKey: "disablePaidVisualsPremium")
         try container.encode(self.disablePaidVisualsBusiness, forKey: "disablePaidVisualsBusiness")
@@ -1657,7 +1659,7 @@ public struct PatchgramSettings: Codable, Equatable {
             && lhs.giftTwoStepScopes == rhs.giftTwoStepScopes
             && lhs.giftTwoStepMethod == rhs.giftTwoStepMethod
             && lhs.hiddenAccountIds == rhs.hiddenAccountIds
-            && lhs.hiddenAccountsMode == rhs.hiddenAccountsMode
+            && lhs.menuHiddenAccountIds == rhs.menuHiddenAccountIds
             && lhs.disableAllPaidVisuals == rhs.disableAllPaidVisuals
             && lhs.disablePaidVisualsPremium == rhs.disablePaidVisualsPremium
             && lhs.disablePaidVisualsBusiness == rhs.disablePaidVisualsBusiness
@@ -2571,10 +2573,13 @@ public struct PatchgramSettings: Codable, Equatable {
         return settings
     }
 
-    public func withUpdatedHiddenAccountIds(_ hiddenAccountIds: [Int64]) -> PatchgramSettings {
-        var settings = self
-        settings.hiddenAccountIds = hiddenAccountIds
-        return settings
+    public var hiddenAccounts: PatchgramHiddenAccounts {
+        get {
+            return PatchgramHiddenAccounts(ids: Set(self.hiddenAccountIds), menuIds: Set(self.menuHiddenAccountIds))
+        } set(value) {
+            self.hiddenAccountIds = value.ids.sorted()
+            self.menuHiddenAccountIds = value.menuIds.sorted()
+        }
     }
 
     public func withUpdatedDisablePaidVisualsPremium(_ value: Bool) -> PatchgramSettings {

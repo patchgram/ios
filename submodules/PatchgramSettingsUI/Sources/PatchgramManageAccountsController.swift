@@ -41,16 +41,15 @@ private final class PatchgramManageAccountContextReferenceContentSource: Context
 private final class PatchgramManageAccountsArguments {
     let context: AccountContext
     let accountTapped: (AccountRecordId) -> Void
-    let accountContextAction: (AccountRecordId, Bool, ASDisplayNode, ContextGesture?) -> Void
+    let accountContextAction: (AccountRecordId, PatchgramAccountHiding?, ASDisplayNode, ContextGesture?) -> Void
     let addProduction: () -> Void
     let addTest: () -> Void
     let addFromSession: () -> Void
     let updateHideSessionFileFeatures: (Bool) -> Void
-    let presentHiddenAccountsModePicker: (PatchgramHiddenAccountsMode) -> Void
     let deleteSelected: () -> Void
     let hideSelected: () -> Void
 
-    init(context: AccountContext, accountTapped: @escaping (AccountRecordId) -> Void, accountContextAction: @escaping (AccountRecordId, Bool, ASDisplayNode, ContextGesture?) -> Void, addProduction: @escaping () -> Void, addTest: @escaping () -> Void, addFromSession: @escaping () -> Void, updateHideSessionFileFeatures: @escaping (Bool) -> Void, presentHiddenAccountsModePicker: @escaping (PatchgramHiddenAccountsMode) -> Void, deleteSelected: @escaping () -> Void, hideSelected: @escaping () -> Void) {
+    init(context: AccountContext, accountTapped: @escaping (AccountRecordId) -> Void, accountContextAction: @escaping (AccountRecordId, PatchgramAccountHiding?, ASDisplayNode, ContextGesture?) -> Void, addProduction: @escaping () -> Void, addTest: @escaping () -> Void, addFromSession: @escaping () -> Void, updateHideSessionFileFeatures: @escaping (Bool) -> Void, deleteSelected: @escaping () -> Void, hideSelected: @escaping () -> Void) {
         self.context = context
         self.accountTapped = accountTapped
         self.accountContextAction = accountContextAction
@@ -58,27 +57,67 @@ private final class PatchgramManageAccountsArguments {
         self.addTest = addTest
         self.addFromSession = addFromSession
         self.updateHideSessionFileFeatures = updateHideSessionFileFeatures
-        self.presentHiddenAccountsModePicker = presentHiddenAccountsModePicker
         self.deleteSelected = deleteSelected
         self.hideSelected = hideSelected
     }
 }
 
-private enum PatchgramManageAccountsEntryTag: ItemListItemTag, Equatable {
-    case hiddenAccountsMode
-
-    func isEqual(to other: ItemListItemTag) -> Bool {
-        return (other as? PatchgramManageAccountsEntryTag) == self
+/// The two places an account can be hidden in, as the choice offers them.
+private func patchgramAccountHidingTitle(_ hiding: PatchgramAccountHiding) -> String {
+    switch hiding {
+    case .inSettings:
+        return patchgramLocalized("Only in Settings")
+    case .everywhere:
+        return patchgramLocalized("In Settings and Menu")
     }
 }
 
-private func patchgramHiddenAccountsModeTitle(_ mode: PatchgramHiddenAccountsMode) -> String {
-    switch mode {
-    case .full:
-        return patchgramLocalized("Full")
-    case .inSettings:
-        return patchgramLocalized("In Settings")
+/// An account's context menu. Where to hide it is the menu's second page, with a way back, like Add to Folder in the chat
+/// list's menu.
+private func patchgramAccountContextItems(hiding: PatchgramAccountHiding?, canHide: Bool, setHiding: @escaping (PatchgramAccountHiding?) -> Void, delete: @escaping () -> Void) -> [ContextMenuItem] {
+    var items: [ContextMenuItem] = []
+    if hiding != nil {
+        items.append(.action(ContextMenuActionItem(text: patchgramLocalized("Show Account"), icon: { theme in
+            return generateTintedImage(image: UIImage(bundleImageName: "Peer Info/ShowIcon"), color: theme.contextMenu.primaryColor)
+        }, action: { _, f in
+            f(.dismissWithoutContent)
+            setHiding(nil)
+        })))
     }
+    if hiding != nil || canHide {
+        items.append(.action(ContextMenuActionItem(text: patchgramLocalized(hiding != nil ? "Where Hidden" : "Hide Account"), icon: { theme in
+            return generateTintedImage(image: UIImage(bundleImageName: "Peer Info/HideIcon"), color: theme.contextMenu.primaryColor)
+        }, action: { c, _ in
+            var placeItems: [ContextMenuItem] = []
+            placeItems.append(.action(ContextMenuActionItem(text: patchgramLocalized("Back"), icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Back"), color: theme.contextMenu.primaryColor)
+            }, iconPosition: .left, action: { c, _ in
+                let items = patchgramAccountContextItems(hiding: hiding, canHide: canHide, setHiding: setHiding, delete: delete)
+                c?.setItems(.single(ContextController.Items(content: .list(items))), minHeight: nil, animated: true)
+            })))
+            placeItems.append(.separator)
+            for place in PatchgramAccountHiding.allCases {
+                placeItems.append(.action(ContextMenuActionItem(text: patchgramAccountHidingTitle(place), icon: { theme in
+                    if place == hiding {
+                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Check"), color: theme.contextMenu.primaryColor)
+                    } else {
+                        return UIImage()
+                    }
+                }, action: { _, f in
+                    f(.dismissWithoutContent)
+                    setHiding(place)
+                })))
+            }
+            c?.setItems(.single(ContextController.Items(content: .list(placeItems))), minHeight: nil, animated: true)
+        })))
+    }
+    items.append(.action(ContextMenuActionItem(text: patchgramLocalized("Delete"), textColor: .destructive, icon: { theme in
+        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.contextMenu.destructiveColor)
+    }, action: { _, f in
+        f(.dismissWithoutContent)
+        delete()
+    })))
+    return items
 }
 
 private enum PatchgramManageAccountsSection: Int32 {
@@ -97,14 +136,13 @@ private enum PatchgramManageAccountsEntryId: Hashable {
 
 private enum PatchgramManageAccountsEntry: ItemListNodeEntry {
     case accountsHeader(String)
-    case account(index: Int, context: AccountContext, peer: EnginePeer, recordId: AccountRecordId, selected: Bool, editing: Bool, isHidden: Bool)
+    case account(index: Int, context: AccountContext, peer: EnginePeer, recordId: AccountRecordId, selected: Bool, editing: Bool, hiding: PatchgramAccountHiding?)
     case hideSelected(count: Int, showAction: Bool)
     case deleteSelected(Int)
     case addProduction
     case addTest
     case addFromSession
     case hideSessionFileFeatures(Bool)
-    case hiddenAccountsMode(PatchgramHiddenAccountsMode)
 
     var section: ItemListSectionId {
         switch self {
@@ -114,7 +152,7 @@ private enum PatchgramManageAccountsEntry: ItemListNodeEntry {
             return PatchgramManageAccountsSection.delete.rawValue
         case .addProduction, .addTest, .addFromSession:
             return PatchgramManageAccountsSection.add.rawValue
-        case .hideSessionFileFeatures, .hiddenAccountsMode:
+        case .hideSessionFileFeatures:
             return PatchgramManageAccountsSection.sessionFeatures.rawValue
         }
     }
@@ -137,8 +175,6 @@ private enum PatchgramManageAccountsEntry: ItemListNodeEntry {
             return .index(10003)
         case .hideSessionFileFeatures:
             return .index(10004)
-        case .hiddenAccountsMode:
-            return .index(10005)
         }
     }
 
@@ -160,8 +196,6 @@ private enum PatchgramManageAccountsEntry: ItemListNodeEntry {
             return 10003
         case .hideSessionFileFeatures:
             return 10004
-        case .hiddenAccountsMode:
-            return 10005
         }
     }
 
@@ -173,8 +207,8 @@ private enum PatchgramManageAccountsEntry: ItemListNodeEntry {
         switch lhs {
         case let .accountsHeader(text):
             if case let .accountsHeader(rText) = rhs { return rText == text } else { return false }
-        case let .account(index, _, lhsPeer, recordId, selected, editing, isHidden):
-            if case let .account(rIndex, _, rPeer, rRecordId, rSelected, rEditing, rIsHidden) = rhs, index == rIndex, lhsPeer == rPeer, recordId == rRecordId, selected == rSelected, editing == rEditing, isHidden == rIsHidden {
+        case let .account(index, _, lhsPeer, recordId, selected, editing, hiding):
+            if case let .account(rIndex, _, rPeer, rRecordId, rSelected, rEditing, rHiding) = rhs, index == rIndex, lhsPeer == rPeer, recordId == rRecordId, selected == rSelected, editing == rEditing, hiding == rHiding {
                 return true
             }
             return false
@@ -190,8 +224,6 @@ private enum PatchgramManageAccountsEntry: ItemListNodeEntry {
             if case .addFromSession = rhs { return true } else { return false }
         case let .hideSessionFileFeatures(value):
             if case let .hideSessionFileFeatures(otherValue) = rhs { return value == otherValue } else { return false }
-        case let .hiddenAccountsMode(value):
-            if case let .hiddenAccountsMode(otherValue) = rhs { return value == otherValue } else { return false }
         }
     }
 
@@ -200,17 +232,14 @@ private enum PatchgramManageAccountsEntry: ItemListNodeEntry {
         switch self {
         case let .accountsHeader(text):
             return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
-        case let .account(_, accountContext, peer, recordId, selected, editing, isHidden):
+        case let .account(_, accountContext, peer, recordId, selected, editing, hiding):
             var subtitle = "\(accountContext.account.testingEnvironment ? "[T] " : "")id \(peer.id.id._internalGetInt64Value())"
             // Use addressName (resolves the active username from the multi-username list), not the legacy
             // `username` field, which is nil for peers whose handle lives only in the usernames array.
             if let username = peer.addressName, !username.isEmpty {
                 subtitle += "   @\(username)"
             }
-            if isHidden {
-                subtitle += "   • Hidden"
-            }
-            return ItemListPeerItem(
+            let item = ItemListPeerItem(
                 presentationData: presentationData,
                 systemStyle: .glass,
                 dateTimeFormat: PresentationDateTimeFormat(),
@@ -234,9 +263,18 @@ private enum PatchgramManageAccountsEntry: ItemListNodeEntry {
                 setPeerIdWithRevealedOptions: { _, _ in },
                 removePeer: { _ in },
                 contextAction: editing ? nil : { node, gesture in
-                    arguments.accountContextAction(recordId, isHidden, node, gesture)
+                    arguments.accountContextAction(recordId, hiding, node, gesture)
                 }
             )
+            switch hiding {
+            case .none:
+                break
+            case .inSettings:
+                item.trailingText = patchgramLocalized("Hidden in Settings")
+            case .everywhere:
+                item.trailingText = patchgramLocalized("Hidden Everywhere")
+            }
+            return item
         case let .hideSelected(count, showAction):
             let title = patchgramLocalizedFormat(showAction ? "Show in Telegram List (%d)" : "Hide from Telegram List (%d)", count)
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: title, kind: count > 0 ? .generic : .disabled, alignment: .natural, sectionId: self.section, style: .blocks, action: {
@@ -260,10 +298,6 @@ private enum PatchgramManageAccountsEntry: ItemListNodeEntry {
             })
         case let .hideSessionFileFeatures(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramAccounts", theme: presentationData.theme), title: patchgramLocalized("Hide Session File Features"), value: value, sectionId: self.section, style: .blocks, updated: arguments.updateHideSessionFileFeatures)
-        case let .hiddenAccountsMode(value):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramStoryHide", theme: presentationData.theme), title: patchgramLocalized("Hide Accounts"), label: patchgramHiddenAccountsModeTitle(value), sectionId: self.section, style: .blocks, action: {
-                arguments.presentHiddenAccountsModePicker(value)
-            }, tag: PatchgramManageAccountsEntryTag.hiddenAccountsMode)
         }
     }
 }
@@ -279,7 +313,6 @@ extension PatchgramManageAccountsEntry: PatchgramDeepLinkEntry {
         case .addTest: return "addTest"
         case .addFromSession: return "addFromSession"
         case .hideSessionFileFeatures: return "hideSessionFileFeatures"
-        case .hiddenAccountsMode: return "hiddenAccountsMode"
         }
     }
 }
@@ -300,13 +333,11 @@ func patchgramManageAccountsController(context: AccountContext, deepLinkEntry: S
     // Latest (recordId, isPrimary) list, kept for the delete flow (pick a survivor when the current
     // account is removed).
     let accountIdsValue = Atomic<[AccountRecordId]>(value: [])
-    // Latest set of hidden account ids (AccountRecordId int64), kept for the hide/show toggle.
-    let hiddenIdsValue = Atomic<Set<Int64>>(value: Set())
+    // Latest hidden accounts, kept for the hide/show toggle.
+    let hiddenAccountsValue = Atomic<PatchgramHiddenAccounts>(value: PatchgramHiddenAccounts(ids: Set(), menuIds: Set()))
 
     var pushControllerImpl: ((ViewController) -> Void)?
     var presentControllerImpl: ((ViewController) -> Void)?
-    var presentInGlobalOverlayImpl: ((ViewController) -> Void)?
-    var findItemNode: ((PatchgramManageAccountsEntryTag) -> ItemListDisclosureItemNode?)?
 
     let performDelete: (Set<AccountRecordId>, Bool) -> Void = { ids, global in
         guard !ids.isEmpty else {
@@ -416,14 +447,16 @@ func patchgramManageAccountsController(context: AccountContext, deepLinkEntry: S
         presentControllerImpl?(actionSheet)
     }
 
-    let updateAccountVisibility: (Set<AccountRecordId>, Bool) -> Bool = { ids, hide in
+    let updateAccountHiding: (Set<AccountRecordId>, PatchgramAccountHiding?) -> Bool = { ids, hiding in
         guard !ids.isEmpty else {
             return false
         }
         let accountIds = Set(ids.map { $0.int64 })
-        if hide {
+        let hiddenIds = hiddenAccountsValue.with { $0.ids }
+        // Moving accounts that are already hidden to another place hides nothing more.
+        if hiding != nil && !accountIds.isSubset(of: hiddenIds) {
             let allAccountIds = Set(accountIdsValue.with { $0 }.map { $0.int64 })
-            let wouldBeHidden = hiddenIdsValue.with { $0 }.union(accountIds)
+            let wouldBeHidden = hiddenIds.union(accountIds)
             if !allAccountIds.isEmpty && allAccountIds.isSubset(of: wouldBeHidden) {
                 let presentationData = context.sharedContext.currentPresentationData.with { $0 }
                 presentControllerImpl?(textAlertController(context: context, title: nil, text: patchgramLocalized("At least one account must stay visible. Leave one account unhidden."), actions: [
@@ -433,13 +466,9 @@ func patchgramManageAccountsController(context: AccountContext, deepLinkEntry: S
             }
         }
         let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { settings in
-            var hiddenIds = Set(settings.hiddenAccountIds)
-            if hide {
-                hiddenIds.formUnion(accountIds)
-            } else {
-                hiddenIds.subtract(accountIds)
-            }
-            return settings.withUpdatedHiddenAccountIds(Array(hiddenIds))
+            var settings = settings
+            settings.hiddenAccounts.set(hiding, for: accountIds)
+            return settings
         }).start()
         return true
     }
@@ -462,25 +491,15 @@ func patchgramManageAccountsController(context: AccountContext, deepLinkEntry: S
                 context.sharedContext.switchToAccount(id: recordId, fromSettingsController: nil, withChatListController: nil)
             }
         },
-        accountContextAction: { recordId, isHidden, node, gesture in
+        accountContextAction: { recordId, hiding, node, gesture in
             let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-            var items: [ContextMenuItem] = []
-            if isHidden || accountIdsValue.with({ $0.count }) > 1 {
-                items.append(.action(ContextMenuActionItem(text: patchgramLocalized(isHidden ? "Show Account" : "Hide Account"), icon: { theme in
-                    return generateTintedImage(image: UIImage(bundleImageName: isHidden ? "Peer Info/ShowIcon" : "Peer Info/HideIcon"), color: theme.contextMenu.primaryColor)
-                }, action: { _, f in
-                    f(.dismissWithoutContent)
-                    let _ = updateAccountVisibility(Set([recordId]), !isHidden)
-                })))
-            }
-            items.append(.action(ContextMenuActionItem(text: patchgramLocalized("Delete"), textColor: .destructive, icon: { theme in
-                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.contextMenu.destructiveColor)
-            }, action: { _, f in
-                f(.dismissWithoutContent)
+            let items = patchgramAccountContextItems(hiding: hiding, canHide: accountIdsValue.with({ $0.count }) > 1, setHiding: { hiding in
+                let _ = updateAccountHiding(Set([recordId]), hiding)
+            }, delete: {
                 Queue.mainQueue().after(0.2) {
                     presentDeleteFlow(Set([recordId]))
                 }
-            })))
+            })
             let contextController = makeContextController(
                 presentationData: presentationData,
                 source: .reference(PatchgramManageAccountContextReferenceContentSource(sourceView: node.view)),
@@ -502,23 +521,6 @@ func patchgramManageAccountsController(context: AccountContext, deepLinkEntry: S
             PatchgramRuntime.hideSessionFileFeatures = value
             let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { $0.withUpdatedHideSessionFileFeatures(value) }).start()
         },
-        presentHiddenAccountsModePicker: { currentValue in
-            patchgramPresentSelector(
-                context: context,
-                sourceNode: findItemNode?(.hiddenAccountsMode),
-                presentInGlobalOverlay: presentInGlobalOverlayImpl,
-                presentActionSheet: presentControllerImpl,
-                options: PatchgramHiddenAccountsMode.allCases.map { mode in
-                    (title: patchgramHiddenAccountsModeTitle(mode), isSelected: currentValue == mode, action: {
-                        let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { settings in
-                            var settings = settings
-                            settings.hiddenAccountsMode = mode
-                            return settings
-                        }).start()
-                    })
-                }
-            )
-        },
         deleteSelected: {
             let selected = stateValue.with { $0.selectedIds }
             presentDeleteFlow(selected)
@@ -528,17 +530,37 @@ func patchgramManageAccountsController(context: AccountContext, deepLinkEntry: S
             guard !selected.isEmpty else {
                 return
             }
+            let apply: (PatchgramAccountHiding?) -> Void = { hiding in
+                guard updateAccountHiding(selected, hiding) else {
+                    return
+                }
+                updateState { state in
+                    var state = state
+                    state.selectedIds = Set()
+                    return state
+                }
+            }
+            // If every selected account is already hidden, the button acts as "Show"; otherwise it asks where to hide them.
             let selectedInt64 = Set(selected.map { $0.int64 })
-            // If every selected account is already hidden, the button acts as "Show"; otherwise it hides.
-            let shouldShow = selectedInt64.isSubset(of: hiddenIdsValue.with { $0 })
-            guard updateAccountVisibility(selected, !shouldShow) else {
+            if selectedInt64.isSubset(of: hiddenAccountsValue.with { $0.ids }) {
+                apply(nil)
                 return
             }
-            updateState { state in
-                var state = state
-                state.selectedIds = Set()
-                return state
-            }
+            let actionSheet = ActionSheetController(presentationData: context.sharedContext.currentPresentationData.with { $0 })
+            actionSheet.setItemGroups([
+                ActionSheetItemGroup(items: PatchgramAccountHiding.allCases.map { place in
+                    return ActionSheetButtonItem(title: patchgramAccountHidingTitle(place), color: .accent, action: { [weak actionSheet] in
+                        actionSheet?.dismissAnimated()
+                        apply(place)
+                    })
+                }),
+                ActionSheetItemGroup(items: [
+                    ActionSheetButtonItem(title: patchgramLocalized("Cancel"), color: .accent, font: .bold, action: { [weak actionSheet] in
+                        actionSheet?.dismissAnimated()
+                    })
+                ])
+            ])
+            presentControllerImpl?(actionSheet)
         }
     )
 
@@ -565,21 +587,21 @@ func patchgramManageAccountsController(context: AccountContext, deepLinkEntry: S
         let _ = accountIdsValue.swap(accounts.map { $0.0.account.id })
 
         let settings = sharedData
-        let hiddenSet = Set(settings.hiddenAccountIds)
-        let _ = hiddenIdsValue.swap(hiddenSet)
+        let hiddenAccounts = settings.hiddenAccounts
+        let _ = hiddenAccountsValue.swap(hiddenAccounts)
 
         var entries: [PatchgramManageAccountsEntry] = []
         entries.append(.accountsHeader(patchgramLocalized("ACCOUNTS")))
         var index = 0
         for (accountContext, peer, _) in accounts {
             let recordId = accountContext.account.id
-            entries.append(.account(index: index, context: accountContext, peer: peer, recordId: recordId, selected: state.selectedIds.contains(recordId), editing: state.editing, isHidden: hiddenSet.contains(recordId.int64)))
+            entries.append(.account(index: index, context: accountContext, peer: peer, recordId: recordId, selected: state.selectedIds.contains(recordId), editing: state.editing, hiding: hiddenAccounts.hiding(of: recordId.int64)))
             index += 1
         }
 
         if state.editing {
             let selectedInt64 = Set(state.selectedIds.map { $0.int64 })
-            let showAction = !selectedInt64.isEmpty && selectedInt64.isSubset(of: hiddenSet)
+            let showAction = !selectedInt64.isEmpty && selectedInt64.isSubset(of: hiddenAccounts.ids)
             entries.append(.hideSelected(count: state.selectedIds.count, showAction: showAction))
             entries.append(.deleteSelected(state.selectedIds.count))
         } else {
@@ -588,7 +610,6 @@ func patchgramManageAccountsController(context: AccountContext, deepLinkEntry: S
             entries.append(.addFromSession)
             if premiumState.active {
                 entries.append(.hideSessionFileFeatures(settings.hideSessionFileFeatures))
-                entries.append(.hiddenAccountsMode(settings.hiddenAccountsMode))
             }
         }
 
@@ -692,12 +713,6 @@ func patchgramManageAccountsController(context: AccountContext, deepLinkEntry: S
     }
     presentControllerImpl = { [weak controller] c in
         controller?.present(c, in: .window(.root))
-    }
-    presentInGlobalOverlayImpl = { [weak controller] c in
-        controller?.presentInGlobalOverlay(c, with: nil)
-    }
-    findItemNode = { [weak controller] tag in
-        return controller?.itemNode(forTag: tag) as? ItemListDisclosureItemNode
     }
     return controller
 }

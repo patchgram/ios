@@ -81,22 +81,52 @@
         }
       }
     },
-    "Hide Accounts": {
+    "Only in Settings": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Скрытие аккаунтов"
+            "value": "Только в настройках"
           }
         }
       }
     },
-    "In Settings": {
+    "In Settings and Menu": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "В настройках"
+            "value": "В настройках и в меню"
+          }
+        }
+      }
+    },
+    "Where Hidden": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Где скрыт"
+          }
+        }
+      }
+    },
+    "Hidden in Settings": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыт в настройках"
+          }
+        }
+      }
+    },
+    "Hidden Everywhere": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыт везде"
           }
         }
       }
@@ -8792,7 +8822,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показывать аккаунт"
+            "value": "Показать аккаунт"
           }
         }
       }

@@ -26,7 +26,7 @@
 | `pg://accounts/hide-usernames` | Скрывать юзернеймы | — |
 | `pg://accounts/hide-visual-balance` | Скрыть визуальный баланс | — |
 | `pg://accounts/manage-list-accounts` | Управление списком аккаунтов | Yes |
-| `pg://accounts/manage-list-accounts/hide-accounts` | Управление списком аккаунтов → Скрытие аккаунтов | Yes |
+| `pg://accounts/manage-list-accounts/hide-accounts` | Управление списком аккаунтов (старая ссылка) | Yes |
 | `pg://accounts/my-profile-hide-phone` | Скрыть номер телефона | — |
 | `pg://accounts/notifications` | Уведомления | — |
 | `pg://accounts/other-profile-hide-id` | Скрывать ID профиля | — |

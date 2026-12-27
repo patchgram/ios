@@ -326,7 +326,6 @@ enum PatchgramProfileFieldIcons {
             ]),
             ("PatchgramStoryHide", [
                 "disableAds",
-                "hiddenAccountsMode",
                 "disableAllPaidVisuals",
                 "disableMediaSpoilers",
                 "disableProxySponsor",
