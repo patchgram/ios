@@ -154,6 +154,23 @@ func fetchAndUpdateSupplementalCachedPeerData(peerId rawPeerId: PeerId, accountP
     }
 }
 
+/// What `channels.getFullChannel` answered for `_internal_fetchAndUpdateCachedPeerData`.
+private enum FullChannelFetchResult {
+    case answered(Api.messages.ChatFull)
+    /// The server refused the account the channel (`fullChannelErrorsDenyingAccess`): it is stored as not accessible.
+    case accessDenied
+    /// Anything else went wrong: nothing is written, and the next view of the channel asks again.
+    case failed
+}
+
+/// The `channels.getFullChannel` errors that mean the account cannot read the channel. Everything else (5xx, flood
+/// waits, `TL_` parse errors, the Rust engine's `PROTOCOL_ERROR_*`, `ENGINE_SWITCHED`) says nothing about access.
+private let fullChannelErrorsDenyingAccess: Set<String> = [
+    "CHANNEL_PRIVATE",
+    "CHANNEL_PUBLIC_GROUP_NA",
+    "CHANNEL_INVALID"
+]
+
 func _internal_fetchAndUpdateCachedPeerData(accountPeerId: PeerId, peerId rawPeerId: PeerId, sourceMessageId: EngineMessage.Id? = nil, network: Network, postbox: Postbox) -> Signal<Bool, NoError> {
     return postbox.combinedView(keys: [.basicPeer(rawPeerId)])
     |> mapToSignal { views -> Signal<Bool, NoError> in
@@ -666,12 +683,18 @@ func _internal_fetchAndUpdateCachedPeerData(accountPeerId: PeerId, peerId rawPee
                 }
             } else if let inputChannel = maybePeer.flatMap(apiInputChannel) {
                 let fullChannelSignal = network.request(Api.functions.channels.getFullChannel(channel: inputChannel))
-                |> map(Optional.init)
-                |> `catch` { error -> Signal<Api.messages.ChatFull?, NoError> in
-                    if error.errorDescription == "CHANNEL_PRIVATE" {
-                        return .single(nil)
+                |> map { FullChannelFetchResult.answered($0) }
+                |> `catch` { error -> Signal<FullChannelFetchResult, NoError> in
+                    // Only the server saying the account cannot read the channel marks it not accessible, which
+                    // replaces its stored data and shows "this channel is private" until a later fetch answers. Any
+                    // other failure (a dropped connection, an engine's protocol error, an answer this build cannot
+                    // parse) leaves the stored data as it is: the channel was shown as private after a VPN switch.
+                    let text = error.errorDescription ?? ""
+                    if fullChannelErrorsDenyingAccess.contains(text) {
+                        return .single(.accessDenied)
                     }
-                    return .single(nil)
+                    Logger.shared.log("UpdateCachedPeerData", "getFullChannel \(peerId): \(error.errorCode) \(text); the stored data stays")
+                    return .single(.failed)
                 }
                 
                 
@@ -689,7 +712,16 @@ func _internal_fetchAndUpdateCachedPeerData(accountPeerId: PeerId, peerId rawPee
                 }
                 
                 return combineLatest(fullChannelSignal, participantSignal)
-                |> mapToSignal { result, participantResult -> Signal<Bool, NoError> in
+                |> mapToSignal { fullChannelResult, participantResult -> Signal<Bool, NoError> in
+                    let result: Api.messages.ChatFull?
+                    switch fullChannelResult {
+                    case let .answered(value):
+                        result = value
+                    case .accessDenied:
+                        result = nil
+                    case .failed:
+                        return .single(false)
+                    }
                     return postbox.transaction { transaction -> Bool in
                         if let result = result {
                             switch result {
