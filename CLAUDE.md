@@ -263,7 +263,9 @@ subsystem from elsewhere.
   `import TelegramApi`; elsewhere it would still compile. The news feed, agent, bot profile widget and page block group
   APIs sit behind `#if` conditions there ("Parking an API"): at layer 240 the news feed, the bot profile widget and page
   block groups are on, the agent parked (its schema is back, its code is not); News, an agent bot's provider rows
-  and model chip, and a bot's widget page follow them.
+  and model chip, and a bot's widget page follow them. **The client asks for layer 236; 240 is a switch** (Patchgram ▸
+  Settings ▸ "Experimental Layer 240", `PatchgramApiLayer`, kept in the app's `UserDefaults`): one schema, 240's, reads and writes both
+  ("Layer 236 and the experimental 240" there).
 - **Chat history list, send animation, a non-contact's unaccepted chat**: `submodules/TelegramUI/Sources/CLAUDE.md`;
   the CoreList backend: `submodules/TelegramUI/Components/CoreList/CLAUDE.md`,
   [`docs/chat/corelist-chat-history-backend.md`](docs/chat/corelist-chat-history-backend.md).
@@ -346,7 +348,8 @@ subsystem from elsewhere.
 - **Chat companion** (Utyan in private chats, its behavior, renderer and asset exporter; off since 2026-11-19, its
   resources not shipped): `submodules/TelegramUI/Components/Chat/ChatCompanion/CLAUDE.md`.
 - **Two-camera round videos** (layer 240, WIP: shown, not recorded; the atlas frame, tenths-of-a-pixel rectangles,
-  blank squares and PiP geometry measured off the official 13.5.2 beta): [`docs/dual-round-videos.md`](docs/dual-round-videos.md).
+  blank squares and PiP geometry measured off the official 13.5.2 beta; on layer 236 one asks for an update):
+  [`docs/dual-round-videos.md`](docs/dual-round-videos.md).
 - **Story captions** (word-timed subtitles in stories: asset-time timings, one renderer for preview and export, the
   transcription job, the DEBUG fixture): `submodules/TelegramUI/Components/MediaEditor/CLAUDE.md`.
 - **Smaller ones**: links with a login part (`submodules/UrlWhitelist/`), the code-block highlighter's recursion bound

@@ -7701,6 +7701,7 @@ private final class PatchgramSettingsPageArguments {
     let presentDebugTypePicker: (Bool) -> Void
     var openCrashLogs: () -> Void = {}
     var refreshBadges: () -> Void = {}
+    var updateExperimentalLayer240: (Bool) -> Void = { _ in }
     let openOriginalDebug: () -> Void
 
     init(openProfiles: @escaping () -> Void, updateMenuLanguageAutomatic: @escaping (Bool) -> Void, updateLowercaseInterface: @escaping (Bool) -> Void, presentLanguagePicker: @escaping (PatchgramMenuLanguage) -> Void, presentProxyModePicker: @escaping (PatchgramProxyMode) -> Void, updateWsProxyPreferCloudflare: @escaping (Bool) -> Void, updateDebugClicks: @escaping (Int) -> Void, presentDebugTypePicker: @escaping (Bool) -> Void, openOriginalDebug: @escaping () -> Void) {
@@ -7736,6 +7737,7 @@ private enum PatchgramSettingsPageSection: Int32 {
     case debugClicks
     case debugType
     case badges
+    case apiLayer
 }
 
 private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
@@ -7750,6 +7752,8 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
     case proxyMode(PatchgramProxyMode)
     case wsProxyPreferCloudflare(Bool)
     case wsProxyFooter
+    case experimentalLayer240(Bool)
+    case experimentalLayer240Footer
     case debugClicksHeader
     case debugClicks(Int)
     case debugClicksFooter
@@ -7766,6 +7770,8 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             return PatchgramSettingsPageSection.language.rawValue
         case .proxyHeader, .proxyMode, .wsProxyPreferCloudflare, .wsProxyFooter:
             return PatchgramSettingsPageSection.proxy.rawValue
+        case .experimentalLayer240, .experimentalLayer240Footer:
+            return PatchgramSettingsPageSection.apiLayer.rawValue
         case .debugClicksHeader, .debugClicks, .debugClicksFooter:
             return PatchgramSettingsPageSection.debugClicks.rawValue
         case .refreshBadges:
@@ -7813,19 +7819,28 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             return 13
         case .showTouches:
             return 17
+        case .experimentalLayer240:
+            return 18
+        case .experimentalLayer240Footer:
+            return 19
         }
     }
 
     private var sortIndex: Int32 {
         switch self {
         case .languageFooter:
-            return 2
+            return 20
         case .lowercaseInterface:
-            return 3
+            return 30
         case .showTouches:
-            return 4
+            return 40
+        case .experimentalLayer240:
+            // After the proxy section (wsProxyFooter is 80), before the debug one (100).
+            return 85
+        case .experimentalLayer240Footer:
+            return 86
         default:
-            return self.stableId >= 4 ? self.stableId + 1 : self.stableId
+            return (self.stableId >= 4 ? self.stableId + 1 : self.stableId) * 10
         }
     }
 
@@ -7882,6 +7897,12 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             })
         case .wsProxyFooter:
             return ItemListTextItem(presentationData: presentationData, text: .plain(patchgramLocalized("Connect through Cloudflare-fronted domains first instead of Telegram's own WebSocket endpoints. Keep this on if your network blocks Telegram — it avoids stalling on the blocked endpoints before falling back.")), sectionId: self.section)
+        case let .experimentalLayer240(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: patchgramLocalized("Experimental Layer 240"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.updateExperimentalLayer240(value)
+            })
+        case .experimentalLayer240Footer:
+            return ItemListTextItem(presentationData: presentationData, text: .plain(patchgramLocalized("API layer 240 instead of 236, for two-camera round videos. Reconnects every account.")), sectionId: self.section)
         case .debugClicksHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: patchgramLocalized("DEBUG"), sectionId: self.section)
         case let .debugClicks(value):
@@ -8020,6 +8041,11 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
         context.resetPatchgramVerificationBadgeCache()
     }
 
+    // Off (layer 236) by default, stored on this device (`PatchgramApiLayer`).
+    arguments.updateExperimentalLayer240 = { value in
+        PatchgramApiLayer.setExperimentalLayerEnabled(value)
+    }
+
     // Search inside this section. Premium-only rows never enter `entries` for an account without
     // them, so an empty query and a matching one are equally unable to surface a paid switch.
     let search = PatchgramSettingsSectionSearch()
@@ -8027,10 +8053,11 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
     let signal = combineLatest(queue: .mainQueue(),
         context.sharedContext.presentationData,
         patchgramSettingsSignal(accountManager: context.sharedContext.accountManager),
-        search.state
+        search.state,
+        PatchgramApiLayer.experimentalLayerEnabledSignal
     )
     |> deliverOnMainQueue
-    |> map { presentationData, sharedData, searchState -> (ItemListControllerState, (ItemListNodeState, Any)) in
+    |> map { presentationData, sharedData, searchState, experimentalLayer240 -> (ItemListControllerState, (ItemListNodeState, Any)) in
         let settings = sharedData
         patchgramSetMenuLanguage(settings.effectiveMenuLanguage(baseLanguageCode: presentationData.strings.baseLanguageCode))
 
@@ -8050,6 +8077,8 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
             entries.append(.wsProxyPreferCloudflare(settings.wsProxyPreferCloudflare))
             entries.append(.wsProxyFooter)
         }
+        entries.append(.experimentalLayer240(experimentalLayer240))
+        entries.append(.experimentalLayer240Footer)
         entries.append(.debugClicksHeader)
         entries.append(.debugClicks(Int(settings.debugActivationClicks)))
         entries.append(.debugClicksFooter)
@@ -8081,6 +8110,7 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
     findProxyModeNode = { [weak controller] in
         return controller?.itemNode(forTag: PatchgramSettingsPageEntryTag.proxyMode) as? ItemListDisclosureItemNode
     }
+
     findDebugTypeNode = { [weak controller] in
         return controller?.itemNode(forTag: PatchgramSettingsPageEntryTag.debugType) as? ItemListDisclosureItemNode
     }
@@ -8527,6 +8557,8 @@ extension PatchgramSettingsPageEntry: PatchgramDeepLinkEntry {
         case .proxyHeader: return "proxyHeader"
         case .proxyMode: return "proxyMode"
         case .wsProxyPreferCloudflare: return "wsProxyPreferCloudflare"
+        case .experimentalLayer240: return "experimentalLayer240"
+        case .experimentalLayer240Footer: return "experimentalLayer240Footer"
         case .wsProxyFooter: return "wsProxyFooter"
         case .debugClicksHeader: return "debugClicksHeader"
         case .debugClicks: return "debugClicks"

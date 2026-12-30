@@ -28,6 +28,11 @@ Measured, none of it in the schema:
   (4411, 1349) lands at (0.819, 0.181), the upper right corner. The last point (4385, 2379) lands at
   (0.814, 0.396) and shares its timestamp with the command to return to the corner.
 
+**On layer 236 (the default; 240 is Patchgram's experimental switch) the metadata never arrives**, so a video the
+server sends then plays as a plain round video of the atlas, unless the server answers with unsupported media. A stored
+one that carries metadata and would draw its own shape (`chatRoundVideoDisplaysOwnShape`) shows the "update the app"
+bubble instead while the switch is off (`ChatMessageBubbleItemNode`); chat list stills and link previews still draw it.
+
 ## How it is drawn
 
 The model, the shapes and the still are in `PhotoResources` (`DualRoundVideoTimeline.swift`,

@@ -37,8 +37,97 @@ static bool TLKindIsScalar(TLFieldKind kind) {
     return kind == TLFieldKindInt32 || kind == TLFieldKindInt64 || kind == TLFieldKindInt256 || kind == TLFieldKindDouble;
 }
 
+// MARK: - Layer 236 (the default layer; 240 is Patchgram's experimental switch)
+
+/// Layer 240 changed these constructors only by adding fields behind flag bits that no layer-236 object sets (checked
+/// against the 236 schema, `git show 3791e19ae8^:submodules/TelegramApi/swift_scheme.tl`). So a layer-236 answer reads
+/// with the 240 constructor, and while the client asks for layer 236 (`TLSetWritesLayer236ConstructorIds`) a 240
+/// object whose added bits are clear goes out under its 236 id, byte for byte what a 236 client sends. Constructors
+/// that changed in another way keep their 236 version in the schema under a name of their own
+/// (`feed.feedMessagesLayer236`, `feed.feedMessagesNotModifiedLayer236`, `fragment.collectibleInfoLayer236`).
+typedef struct {
+    uint32_t layer236Id;
+    uint32_t currentId;
+    /// The flags field holding the added fields' bits, and those bits.
+    const char *flagsName;
+    uint32_t addedBits;
+} TLLayer236Alias;
+
+static const TLLayer236Alias TLLayer236Aliases[] = {
+    { 0x7600b9d3, 0xf901a47e, "flags2", 0x0000c000 }, // message
+    { 0x0f4e4e5a, 0x54dec275, "flags", 0x0000000c }, // updateChannelTooLong
+    { 0x0084cd5a, 0xefbae50e, "flags", 0x00000002 }, // updateTranscribedAudio
+    { 0x734c2e7b, 0xc989bb31, "flags", 0x00000002 }, // updateTranscribedAudioFile
+    { 0x43c57c48, 0x34b22519, "flags", 0x00000040 }, // documentAttributeVideo
+    { 0xfff8fdc4, 0x61fe255a, "flags", 0x00000010 }, // inputBotInlineResultDocument
+    { 0x17db940b, 0x92c86cf3, "flags", 0x00000020 }, // botInlineMediaResult
+    { 0xcfb9d957, 0x1f38da69, "flags", 0x00000004 }, // messages.transcribedAudio
+    { 0x87214192, 0xc6f3afb3, "flags", 0x00400000 }, // starGiftUnique
+    { 0x947a12df, 0x4f4956e5, "flags", 0x00000008 }, // payments.resaleStarGifts
+    { 0xdd27bee9, 0xfb9b5858, "flags", 0x00004000 }, // ephemeralMessage
+    { 0x8ed043b1, 0x20876ce1, "flags", 0x0000000c }, // wallet.card
+    { 0x77f36bf3, 0xd90a0d4a, "flags", 0x0000001c }, // walletStakingInfo
+    // Functions: only ever written.
+    { 0x2e2e8734, 0x74cf44fe, "flags", 0x00000002 }, // contacts.block
+    // 236's allow_paid_floodskip (bit 19) is gone from 240, so a 240 object never sets it.
+    { 0x0330e77f, 0x57af76ca, "flags", 0x06000000 }, // messages.sendMedia
+    { 0xb106e66c, 0x56a3cbbd, "flags", 0x03000000 }, // messages.editMessage
+    { 0xa423bb51, 0x33908b3e, "flags", 0x02000000 }, // messages.editInlineBotMessage
+    { 0xa5eec345, 0xf635d2ef, "flags", 0x00000008 }, // messages.translateText
+    { 0x1a542004, 0x0fa72139, "flags", 0x00000008 }, // messages.translateRichMessage
+    { 0x10cf3123, 0xb8dc973e, "flags", 0x00000030 }, // bots.setBotInfo
+    { 0xba8d5f35, 0xf3d2c453, "flags", 0x00001000 }, // ephemeral.sendMessage
+    { 0xcf9c725b, 0x22bae135, "flags", 0x00000200 }, // ephemeral.editMessage
+    { 0x7e76d7d3, 0x9be28f71, "flags", 0x00000010 }, // feed.getFeed
+};
+
+static const size_t TLLayer236AliasCount = sizeof(TLLayer236Aliases) / sizeof(TLLayer236Aliases[0]);
+
+static volatile bool TLWritesLayer236Ids = false;
+
+void TLSetWritesLayer236ConstructorIds(bool value) {
+    TLWritesLayer236Ids = value;
+}
+
+bool TLWritesLayer236ConstructorIds(void) {
+    return TLWritesLayer236Ids;
+}
+
 static const TLConstructorInfo *_Nullable TLLookupConstructor(int32_t constructorId) {
-    return TLApiConstructorWithId(constructorId);
+    const TLConstructorInfo *info = TLApiConstructorWithId(constructorId);
+    if (info != NULL) {
+        return info;
+    }
+    for (size_t i = 0; i < TLLayer236AliasCount; i++) {
+        if (TLLayer236Aliases[i].layer236Id == (uint32_t)constructorId) {
+            return TLApiConstructorWithId((int32_t)TLLayer236Aliases[i].currentId);
+        }
+    }
+    return NULL;
+}
+
+/// The id `object` is written under: its 236 id while the client asks for layer 236 and none of the fields 240 added
+/// is set, otherwise its own.
+static uint32_t TLSerializedConstructorId(TLObject *object, const TLConstructorInfo *info) {
+    if (!TLWritesLayer236Ids) {
+        return info->constructorId;
+    }
+    for (size_t i = 0; i < TLLayer236AliasCount; i++) {
+        const TLLayer236Alias *alias = &TLLayer236Aliases[i];
+        if (alias->currentId != info->constructorId) {
+            continue;
+        }
+        const char *base = (const char *)object;
+        for (uint16_t j = 0; j < info->fieldCount; j++) {
+            const TLFieldInfo *field = &info->fields[j];
+            if (field->kind == TLFieldKindInt32 && strcmp(field->name, alias->flagsName) == 0) {
+                uint32_t flags = *(const uint32_t *)(base + field->offset);
+                return (flags & alias->addedBits) == 0 ? alias->layer236Id : info->constructorId;
+            }
+        }
+        return info->constructorId;
+    }
+    return info->constructorId;
 }
 
 // MARK: - Reading (mirrors BufferReader / parseBytes, including where it stops on failure:
@@ -522,7 +611,7 @@ static void TLAbortMissingField(const TLConstructorInfo *info, const TLFieldInfo
 void TLSerialize(TLObject *object, TLWriter *writer, bool boxed) {
     const TLConstructorInfo *info = object->_tl_info;
     if (boxed) {
-        TLWriteInt32(writer, (int32_t)info->constructorId);
+        TLWriteInt32(writer, (int32_t)TLSerializedConstructorId(object, info));
     }
     if (info->fieldCount == 0) {
         return;

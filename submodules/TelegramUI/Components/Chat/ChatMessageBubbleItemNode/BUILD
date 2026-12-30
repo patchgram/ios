@@ -67,6 +67,7 @@ swift_library(
         "//submodules/TelegramUI/Components/Chat/ChatSwipeToReplyRecognizer",
         "//submodules/TelegramUI/Components/Chat/ChatMessageReactionsFooterContentNode",
         "//submodules/TelegramUI/Components/Chat/ChatMessageInstantVideoBubbleContentNode",
+        "//submodules/TelegramUI/Components/Chat/ChatMessageInteractiveInstantVideoNode",
         "//submodules/TelegramUI/Components/Chat/ChatMessageCommentFooterContentNode",
         "//submodules/TelegramUI/Components/Chat/ChatMessageActionBubbleContentNode",
         "//submodules/TelegramUI/Components/Chat/ChatMessageContactBubbleContentNode",

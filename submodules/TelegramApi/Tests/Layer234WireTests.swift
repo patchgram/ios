@@ -168,6 +168,12 @@ final class Layer234WireTests: XCTestCase {
         XCTAssertNil(terminalData.nextOffset)
         XCTAssertTrue(terminalData.items.isEmpty)
 
+        // The fixture's gift is layer 236's `starGiftUnique#87214192`, which a client on layer 236 writes back as it
+        // came (`Layer236CompatibilityTests`).
+        tlWritesLayer236ConstructorIds = true
+        defer {
+            tlWritesLayer236ConstructorIds = false
+        }
         let encoded = Buffer()
         page.serialize(encoded, true)
         XCTAssertEqual(encoded.makeData(), raw.makeData())

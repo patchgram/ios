@@ -37,4 +37,9 @@ void TLWriterFree(TLWriter *writer);
 
 void TLSetUnknownConstructorHandler(void (*_Nullable handler)(int32_t constructorId));
 
+/// While true, a constructor whose layer-240 version only added fields behind flag bits is written under its layer-236
+/// id whenever none of those fields is set ("Layer 236" in `TLEngine.m`). Answers of either layer always read.
+void TLSetWritesLayer236ConstructorIds(bool value);
+bool TLWritesLayer236ConstructorIds(void);
+
 NS_ASSUME_NONNULL_END

@@ -55,6 +55,7 @@ import ChatMessageActionButtonsNode
 import ChatSwipeToReplyRecognizer
 import ChatMessageReactionsFooterContentNode
 import ChatMessageInstantVideoBubbleContentNode
+import ChatMessageInteractiveInstantVideoNode
 import ChatMessageCommentFooterContentNode
 import ChatMessageActionBubbleContentNode
 import ChatMessageContactBubbleContentNode
@@ -229,7 +230,12 @@ private func contentNodeMessagesAndClassesForItem(_ item: ChatMessageItem) -> ([
                 if captionedStickerFile(in: message) == file {
                     result.append((message, ChatMessageCaptionedStickerContentNode.self, itemAttributes, BubbleItemAttributes(isAttachment: false, neighborType: .text, neighborSpacing: .default)))
                 } else if isVideo {
-                    if file.isInstantVideo {
+                    if file.isInstantVideo && chatRoundVideoDisplaysOwnShape(file: file) && !PatchgramApiLayer.isExperimentalLayerEnabled {
+                        // A two-camera or shaped round video is drawn from layer 240's metadata: with the client on
+                        // layer 236 it asks for an update, as a message the layer cannot carry does.
+                        isUnsupportedMedia = true
+                        needReactions = false
+                    } else if file.isInstantVideo {
                         hasSeparateCommentsButton = true
                         result.append((message, ChatMessageInstantVideoBubbleContentNode.self, itemAttributes, BubbleItemAttributes(isAttachment: false, neighborType: .text, neighborSpacing: .default)))
                     } else {

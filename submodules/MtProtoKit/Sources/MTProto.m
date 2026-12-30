@@ -2837,6 +2837,7 @@ static bool isBytesEqualConstTime(uint8_t const *bytes1, uint8_t const *bytes2, 
     [[MTProto managerQueue] dispatchOnQueue:^{
         NSString *previousLangPackCode = _apiEnvironment.langPackCode;
         NSString *previousDeviceModel = _apiEnvironment.deviceModel;
+        NSNumber *previousLayer = _apiEnvironment.layer;
         MTSocksProxySettings *previousSocksProxySettings = _apiEnvironment.socksProxySettings;
         
         _apiEnvironment = apiEnvironment;
@@ -2854,7 +2855,12 @@ static bool isBytesEqualConstTime(uint8_t const *bytes1, uint8_t const *bytes2, 
         if (![_apiEnvironment.deviceModel isEqualToString:previousDeviceModel]) {
             resetConnection = true;
         }
-        
+
+        // Patchgram's experimental layer switch: the session reconnects and asks for the new layer.
+        if ((_apiEnvironment.layer != nil) != (previousLayer != nil) || (previousLayer != nil && ![_apiEnvironment.layer isEqualToNumber:previousLayer])) {
+            resetConnection = true;
+        }
+
         for (id<MTMessageService> service in _messageServices) {
             if ([service respondsToSelector:@selector(mtProtoApiEnvironmentUpdated:apiEnvironment:)]) {
                 [service mtProtoApiEnvironmentUpdated:self apiEnvironment:apiEnvironment];

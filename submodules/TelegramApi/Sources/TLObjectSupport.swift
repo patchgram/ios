@@ -114,6 +114,17 @@ private let tlEngineInstalled: Void = {
     }
 }()
 
+/// Whether objects are written as a layer-236 client writes them (`TLSetWritesLayer236ConstructorIds`). TelegramCore
+/// keeps it in step with the layer it asks the server for (`PatchgramApiLayer`).
+public var tlWritesLayer236ConstructorIds: Bool {
+    get {
+        return TLWritesLayer236ConstructorIds()
+    }
+    set {
+        TLSetWritesLayer236ConstructorIds(newValue)
+    }
+}
+
 /// Runs `body` on a TLReader positioned at `reader`'s offset, then moves `reader` to where
 /// the engine stopped.
 func tlWithReader<R>(_ reader: BufferReader, _ body: (inout TLReader) -> R) -> R {

@@ -271,7 +271,8 @@ public class BoxedMessage: NSObject {
 
 public class Serialization: NSObject, MTSerialization {
     public func currentLayer() -> UInt {
-        return 240
+        // 236, or 240 while Patchgram's experimental switch is on (`PatchgramApiLayer`).
+        return UInt(PatchgramApiLayer.currentLayer)
     }
     
     public func parseMessage(_ data: Data!) -> Any! {

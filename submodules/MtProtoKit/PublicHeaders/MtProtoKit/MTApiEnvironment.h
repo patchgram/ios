@@ -82,6 +82,7 @@
 
 - (MTApiEnvironment * _Nonnull)withUpdatedDeviceModelName:(NSString * _Nullable)deviceModelName;
 - (MTApiEnvironment * _Nonnull)withUpdatedLangPackCode:(NSString * _Nullable)langPackCode;
+- (MTApiEnvironment * _Nonnull)withUpdatedLayer:(NSNumber * _Nullable)layer;
 - (MTApiEnvironment * _Nonnull)withUpdatedSocksProxySettings:(MTSocksProxySettings * _Nullable)socksProxySettings;
 - (MTApiEnvironment * _Nonnull)withUpdatedNetworkSettings:(MTNetworkSettings * _Nullable)networkSettings;
 - (MTApiEnvironment * _Nonnull)withUpdatedSystemCode:(NSData * _Nullable)systemCode;

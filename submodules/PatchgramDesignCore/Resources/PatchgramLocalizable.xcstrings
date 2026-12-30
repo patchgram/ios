@@ -14682,6 +14682,26 @@
           }
         }
       }
+    },
+    "Experimental Layer 240": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспериментальный слой 240"
+          }
+        }
+      }
+    },
+    "API layer 240 instead of 236, for two-camera round videos. Reconnects every account.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слой API 240 вместо 236 — для двухкамерных кружков. Переподключает все аккаунты."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

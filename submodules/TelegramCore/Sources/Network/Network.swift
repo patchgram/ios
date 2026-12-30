@@ -1149,6 +1149,17 @@ public final class Network: NSObject {
         }
     }
 
+    /// Every session of the context reconnects and asks for `layer` in its next `initConnection`
+    /// (`PatchgramApiLayer`; both engines treat a changed layer as they treat a changed language).
+    func updateApiLayer(_ layer: Int32) {
+        self.context.updateApiEnvironment { environment in
+            guard let environment, environment.layer?.int32Value != layer else {
+                return nil
+            }
+            return environment.withUpdatedLayer(NSNumber(value: layer))
+        }
+    }
+
     public func setPatchgramWebSocketProxyEnabled(_ enabled: Bool) {
         #if os(iOS)
         self.queue.async { [weak self] in
@@ -1260,7 +1271,8 @@ public final class Network: NSObject {
         #endif
         
         super.init()
-        
+
+        PatchgramApiLayer.register(self)
         mainSessionDelegate.network = self
         self.requestGate.onDuplicatedKey = { [weak self] service in
             guard let self, service === self.requestService else {

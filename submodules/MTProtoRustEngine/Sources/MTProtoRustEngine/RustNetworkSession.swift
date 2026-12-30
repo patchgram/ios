@@ -1585,7 +1585,8 @@ final class RustNetworkSession: NetworkEngineSession, RustEngineEventHandler {
                 self.applyPaused()
             }
             self.reportConnectionState()
-        } else if previous.langPackCode != apiEnvironment.langPackCode || previous.deviceModel != apiEnvironment.deviceModel {
+        } else if previous.langPackCode != apiEnvironment.langPackCode || previous.deviceModel != apiEnvironment.deviceModel || previous.layer != apiEnvironment.layer {
+            // A changed layer (Patchgram's experimental switch) reconnects as a changed language does.
             self.resetConnection()
         }
     }

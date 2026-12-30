@@ -1908,6 +1908,16 @@ public extension TelegramEngine {
                         cryptoCurrencyAmount: cryptoAmount,
                         url: url
                     )
+                case let .collectibleInfoLayer236(collectibleInfoData):
+                    return TelegramCollectibleItemInfo(
+                        subject: .username(username),
+                        purchaseDate: collectibleInfoData.purchaseDate,
+                        currency: collectibleInfoData.currency,
+                        currencyAmount: collectibleInfoData.amount,
+                        cryptoCurrency: collectibleInfoData.cryptoCurrency,
+                        cryptoCurrencyAmount: collectibleInfoData.cryptoAmount,
+                        url: collectibleInfoData.url
+                    )
                 }
             }
         }
@@ -1933,6 +1943,16 @@ public extension TelegramEngine {
                         cryptoCurrency: cryptoCurrency,
                         cryptoCurrencyAmount: cryptoAmount,
                         url: url
+                    )
+                case let .collectibleInfoLayer236(collectibleInfoData):
+                    return TelegramCollectibleItemInfo(
+                        subject: .phoneNumber(phoneNumber),
+                        purchaseDate: collectibleInfoData.purchaseDate,
+                        currency: collectibleInfoData.currency,
+                        currencyAmount: collectibleInfoData.amount,
+                        cryptoCurrency: collectibleInfoData.cryptoCurrency,
+                        cryptoCurrencyAmount: collectibleInfoData.cryptoAmount,
+                        url: collectibleInfoData.url
                     )
                 }
             }

@@ -170,5 +170,31 @@ To park one:
 
 Bringing one back is the reverse: its entries as the server has them, and its condition in all four places.
 
+## Layer 236 and the experimental 240
+
+The schema is layer 240's (2026-12-21), but **the client asks for layer 236** (2026-12-28: 240 was read off a beta and
+was the suspect for reports of broken channels). Patchgram ▸ Settings ▸ "Experimental Layer 240" switches every
+network of the process to 240. The choice outlives a restart: it is kept in the app's own `UserDefaults`, not in
+`PatchgramSettings`, so no settings profile carries it, and extensions (defaults of their own) always start on 236
+(`TelegramCore/Sources/PatchgramApiLayer.swift`: `Serialization.currentLayer()` reads it, and a switch updates
+every network's `MTApiEnvironment` layer, which both engines answer with a reconnect and a new `initConnection`).
+
+One schema serves both layers, because 240 changed 26 constructors and 23 of them only gained fields behind flag bits
+that 236 never sets (`messages.sendMedia` also lost `allow_paid_floodskip`, a bit 240 never sets):
+
+- **The engine reads their 236 ids** with the 240 constructor (`TLLayer236Aliases` in `ObjC/Sources/TLEngine.m`: the
+  236 id, the 240 id, the flags field and the added bits). A 236 object parses as the 240 one with those fields absent.
+- **While on 236 it writes their 236 ids** (`tlWritesLayer236ConstructorIds`, which `PatchgramApiLayer` keeps in step):
+  a 240 object whose added bits are clear goes out under its 236 id, byte for byte what a 236 client sends; one with an
+  added field set keeps its 240 id. Functions are in the table for this alone.
+- **The other three keep their 236 version under a name of their own** (`fragment.collectibleInfoLayer236`,
+  `feed.feedMessagesLayer236`, `feed.feedMessagesNotModifiedLayer236`): 240 added fields without a flag. TelegramCore
+  converts both.
+- `Tests/Layer236CompatibilityTests.swift` pins the read, the write and the `flags2` lookup by name.
+
+When the schema moves to another layer, check every changed constructor against the old schema (field order equal once
+the new fields are removed, the new fields behind bits the old one never sets) before giving it a row; anything else
+needs a named old constructor, or the old layer cannot read it.
+
 Generic `query:!X` wrappers are generated from the schema into Api0.swift; each appends the inner request and returns
 its response parser unchanged. They do not allocate schema-table objects.

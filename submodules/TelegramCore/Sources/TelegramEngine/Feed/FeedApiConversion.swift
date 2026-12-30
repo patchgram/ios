@@ -48,9 +48,19 @@ enum ParsedFeedMessages {
 #if TELEGRAM_NEWS_FEED_API
 func parseFeedMessages(_ result: Api.feed.FeedMessages) -> ParsedFeedMessages {
     switch result {
-    case .feedMessagesNotModified:
+    case .feedMessagesNotModified, .feedMessagesNotModifiedLayer236:
         return .notModified
     case let .feedMessages(data):
+        return .page(ParsedFeedPage(
+            messages: data.messages,
+            chats: data.chats,
+            users: data.users,
+            maxPosition: data.maxPosition.flatMap(EngineFeedPosition.init(apiPosition:)),
+            minPosition: data.minPosition.flatMap(EngineFeedPosition.init(apiPosition:)),
+            readMaxPosition: data.readMaxPosition.flatMap(EngineFeedPosition.init(apiPosition:))
+        ))
+    case let .feedMessagesLayer236(data):
+        // Layer 236's answer, without the feed settings 240 added (nothing reads them yet).
         return .page(ParsedFeedPage(
             messages: data.messages,
             chats: data.chats,

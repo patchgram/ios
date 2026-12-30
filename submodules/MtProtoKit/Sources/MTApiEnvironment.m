@@ -859,6 +859,13 @@ NSString *suffix = @"";
     return result;
 }
 
+- (MTApiEnvironment *)withUpdatedLayer:(NSNumber *)layer {
+    MTApiEnvironment *result = [self copy];
+    // The setter updates the initialization hash, so every session sends initConnection again.
+    result.layer = layer;
+    return result;
+}
+
 - (MTApiEnvironment *)withUpdatedLangPackCode:(NSString *)langPackCode {
     MTApiEnvironment *result = [[MTApiEnvironment alloc] initWithDeviceModelName:_deviceModelName];
     

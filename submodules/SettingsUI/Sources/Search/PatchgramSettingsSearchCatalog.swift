@@ -287,6 +287,7 @@ let patchgramSettingsSearchEntries: [PatchgramSettingsSearchEntry] = [
     PatchgramSettingsSearchEntry(path: "settings/crash-logs", title: "Crash Logs", parents: ["Settings"], icon: "PatchgramMenuSettings"),
     PatchgramSettingsSearchEntry(path: "settings/debug-type", title: "Debug Type", parents: ["Settings"], icon: "PatchgramMenuSettings"),
     PatchgramSettingsSearchEntry(path: "settings/device-name", title: "Change Device Name", parents: ["Settings"], icon: "PatchgramMenuSettings"),
+    PatchgramSettingsSearchEntry(path: "settings/experimental-layer-240", title: "Experimental Layer 240", parents: ["Settings"], icon: "PatchgramMenuSettings"),
     PatchgramSettingsSearchEntry(path: "settings/language", title: "Language", parents: ["Settings"], icon: "PatchgramMenuSettings"),
     PatchgramSettingsSearchEntry(path: "settings/lowercase-mode", title: "Lowercase mode", parents: ["Settings"], icon: "PatchgramMenuSettings"),
     PatchgramSettingsSearchEntry(path: "settings/match-app-language", title: "Match app language", parents: ["Settings"], icon: "PatchgramMenuSettings"),
