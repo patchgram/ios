@@ -2728,7 +2728,7 @@ final class ShareWithPeersScreenComponent: Component {
                     if let searchStateContext = self.searchStateContext, searchStateContext.subject == searchSubject {
                     } else {
                         self.searchStateDisposable?.dispose()
-                        let searchStateContext = ShareWithPeersScreen.StateContext(context: component.context, subject: searchSubject)
+                        let searchStateContext = ShareWithPeersScreen.StateContext(context: component.context, subject: searchSubject, memberChats: component.stateContext.memberChats)
                         var applyState = false
                         self.searchStateDisposable = (searchStateContext.ready |> filter { $0 } |> take(1) |> deliverOnMainQueue).start(next: { [weak self] _ in
                             guard let self else {

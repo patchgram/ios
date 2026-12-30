@@ -58,6 +58,9 @@ public extension ShareWithPeersScreen {
         public let editing: Bool
         public private(set) var initialPeerIds: Set<EnginePeer.Id> = Set()
         let blockedPeersContext: BlockedPeersContext?
+        /// `.channels` only: every group and channel, with the server's part asked for once per screen. The contexts of
+        /// its searches are given this one, or each typed letter would ask the server again.
+        let memberChats: Promise<[PatchgramMemberChat]>?
         
         private var stateDisposable: Disposable?
         private let stateSubject = Promise<State>()
@@ -80,9 +83,24 @@ public extension ShareWithPeersScreen {
             initialPeerIds: Set<EnginePeer.Id> = Set(),
             closeFriends: Signal<[EnginePeer], NoError> = .single([]),
             adminedChannels: Signal<[EnginePeer], NoError> = .single([]),
-            blockedPeersContext: BlockedPeersContext? = nil
+            blockedPeersContext: BlockedPeersContext? = nil,
+            memberChats: Promise<[PatchgramMemberChat]>? = nil
         ) {
             self.subject = subject
+            let channelsMemberChats: Promise<[PatchgramMemberChat]>
+            if let memberChats {
+                channelsMemberChats = memberChats
+            } else {
+                channelsMemberChats = Promise<[PatchgramMemberChat]>()
+                if case .channels = subject {
+                    channelsMemberChats.set(context.engine.peers.patchgramMemberChats())
+                }
+            }
+            if case .channels = subject {
+                self.memberChats = channelsMemberChats
+            } else {
+                self.memberChats = nil
+            }
             self.liveStream = liveStream
             self.editing = editing
             self.initialPeerIds = initialPeerIds
@@ -596,7 +614,7 @@ public extension ShareWithPeersScreen {
             case let .channels(_, excludePeerIds, searchQuery):
                 self.stateDisposable = (combineLatest(
                     // Every group and channel, not the top of the chat list: a quiet, archived or unlisted one is offered too.
-                    context.engine.peers.patchgramMemberChats(),
+                    channelsMemberChats.get(),
                     searchQuery.flatMap { context.engine.contacts.searchLocalPeers(query: $0) } ?? .single([]),
                     context.engine.data.get(EngineDataMap(Array(self.initialPeerIds).map(TelegramEngine.EngineData.Item.Peer.Peer.init)))
                 )
