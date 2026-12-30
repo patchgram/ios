@@ -170,7 +170,7 @@ final class ChatSendMessageContextScreenComponent: Component {
         }
     }
     
-    final class View: UIView {
+    final class View: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         private let backgroundView: BlurredBackgroundView
         
         private var sendButton: SendButton?
@@ -179,7 +179,18 @@ final class ChatSendMessageContextScreenComponent: Component {
         private var actionsStackNode: ContextControllerActionsStackNode?
         private var reactionContextNode: ReactionContextNode?
         
+        // Lies under the message, the menu and the send button and holds no content: it only takes the drags and the
+        // dismiss taps (the message view is not interactive). The message moves by the bounds of its clipping view.
         private let scrollView: UIScrollView
+        private let messageClippingView: UIView
+        private var ignoreScrolling: Bool = false
+        // How much of the message does not fit above its resting position, and how far down it is scrolled from there
+        // (0 shows the end of the message beside the menu).
+        private var messageScrollOverflow: CGFloat = 0.0
+        private var messageScrollOffset: CGFloat = 0.0
+        private var messageTopInset: CGFloat = 0.0
+        // When the message last moved under a drag or a fling: a touch that lands while it moves stops it.
+        private var lastScrollTimestamp: Double = 0.0
         
         private var component: ChatSendMessageContextScreenComponent?
         private var environment: EnvironmentType?
@@ -212,21 +223,36 @@ final class ChatSendMessageContextScreenComponent: Component {
             self.backgroundView = BlurredBackgroundView(color: .clear, enableBlur: true)
             
             self.scrollView = UIScrollView()
-            self.scrollView.showsVerticalScrollIndicator = true
+            self.scrollView.showsVerticalScrollIndicator = false
             self.scrollView.showsHorizontalScrollIndicator = false
             self.scrollView.scrollsToTop = false
             self.scrollView.delaysContentTouches = false
             self.scrollView.canCancelContentTouches = true
             self.scrollView.contentInsetAdjustmentBehavior = .never
             self.scrollView.alwaysBounceVertical = true
+            self.scrollView.isScrollEnabled = false
+            // Invisible contents: a layer that renders nothing may get no real touches, which shows once the overlay
+            // moves into the keyboard's window (docs/ios27-windows-and-touches.md).
+            self.scrollView.layer.contents = generateImage(CGSize(width: 1.0, height: 1.0), rotatedContext: { size, context in
+                context.clear(CGRect(origin: CGPoint(), size: size))
+            })?.cgImage
+            
+            self.messageClippingView = UIView()
+            self.messageClippingView.layer.anchorPoint = CGPoint()
+            self.messageClippingView.isUserInteractionEnabled = false
             
             super.init(frame: frame)
             
             self.addSubview(self.backgroundView)
             
+            // A drag down to the start of the message must not pull the keyboard down with it.
+            self.scrollView.disablesInteractiveKeyboardGestureRecognizer = true
+            self.scrollView.delegate = self
             self.addSubview(self.scrollView)
             
-            self.backgroundView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.onBackgroundTap(_:))))
+            let dismissRecognizer = UITapGestureRecognizer(target: self, action: #selector(self.onBackgroundTap(_:)))
+            dismissRecognizer.delegate = self
+            self.scrollView.addGestureRecognizer(dismissRecognizer)
         }
         
         required init?(coder: NSCoder) {
@@ -243,6 +269,25 @@ final class ChatSendMessageContextScreenComponent: Component {
             if case .ended = recognizer.state {
                 self.environment?.controller()?.dismiss()
             }
+        }
+        
+        // The dismiss tap's only delegate method: a tap that stops a fling does not close the screen.
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            return CACurrentMediaTime() - self.lastScrollTimestamp > 0.1
+        }
+        
+        func scrollViewDidScroll(_ scrollView: UIScrollView) {
+            if self.ignoreScrolling || self.messageScrollOverflow <= 0.0 {
+                return
+            }
+            guard case .animatedIn = self.presentationAnimationState else {
+                return
+            }
+            self.lastScrollTimestamp = CACurrentMediaTime()
+            self.messageScrollOffset = self.messageScrollOverflow - scrollView.contentOffset.y
+            var bounds = self.messageClippingView.bounds
+            bounds.origin.y = -self.messageScrollOffset
+            ComponentTransition.immediate.setBounds(view: self.messageClippingView, bounds: bounds)
         }
         
         @objc private func onSendButtonPressed() {
@@ -773,7 +818,8 @@ final class ChatSendMessageContextScreenComponent: Component {
             } else {
                 messageItemView = MessageItemView(frame: CGRect())
                 self.messageItemView = messageItemView
-                self.addSubview(messageItemView)
+                self.addSubview(self.messageClippingView)
+                self.messageClippingView.addSubview(messageItemView)
             }
             
             let wallpaperBackgroundNode: WallpaperBackgroundNode
@@ -995,6 +1041,7 @@ final class ChatSendMessageContextScreenComponent: Component {
                                     return
                                 } else {
                                     self.selectedMessageEffect = messageEffect
+                                    self.messageScrollOffset = 0.0
                                     reactionContextNode.selectedItems = Set([AnyHashable(updateReaction.reaction)])
                                     if !self.isUpdating {
                                         self.state?.updated(transition: .easeInOut(duration: 0.2))
@@ -1011,6 +1058,7 @@ final class ChatSendMessageContextScreenComponent: Component {
                                 }
                             } else {
                                 self.selectedMessageEffect = messageEffect
+                                self.messageScrollOffset = 0.0
                                 reactionContextNode.selectedItems = Set([AnyHashable(updateReaction.reaction)])
                                 if !self.isUpdating {
                                     self.state?.updated(transition: .easeInOut(duration: 0.2))
@@ -1303,6 +1351,56 @@ final class ChatSendMessageContextScreenComponent: Component {
                 sendButtonFrame = readySendButtonFrame
             }
             
+            // A message taller than the room above the menu rests with its end beside the menu and scrolls down until its
+            // start is clear of the effects panel. The expanded panel covers the message and does not change the range.
+            if let reactionContextNode = self.reactionContextNode {
+                if !reactionContextNode.isExpanded {
+                    let hasUnequalSideInsets = environment.safeInsets.left != environment.safeInsets.right
+                    self.messageTopInset = environment.fullStatusBarHeight + reactionContextNode.minAnchorY(insets: UIEdgeInsets(top: 0.0, left: hasUnequalSideInsets ? environment.safeInsets.left : 0.0, bottom: 0.0, right: hasUnequalSideInsets ? environment.safeInsets.right : 0.0))
+                }
+            } else {
+                self.messageTopInset = environment.fullStatusBarHeight + 8.0
+            }
+            var isMessageScrollable = isMessageVisible
+            if let mediaPreview, case .videoMessage = mediaPreview.layoutType {
+                isMessageScrollable = false
+            }
+            self.messageScrollOverflow = isMessageScrollable ? max(0.0, ceil(self.messageTopInset - readyMessageItemFrame.minY)) : 0.0
+            if !self.scrollView.isDragging && !self.scrollView.isDecelerating {
+                self.messageScrollOffset = max(0.0, min(self.messageScrollOverflow, self.messageScrollOffset))
+            }
+            
+            self.ignoreScrolling = true
+            self.scrollView.frame = CGRect(origin: CGPoint(), size: availableSize)
+            self.scrollView.contentSize = CGSize(width: availableSize.width, height: availableSize.height + self.messageScrollOverflow)
+            self.scrollView.isScrollEnabled = self.messageScrollOverflow > 0.0 && self.presentationAnimationState.key == .animatedIn
+            let scrollContentOffset = CGPoint(x: 0.0, y: self.messageScrollOverflow - self.messageScrollOffset)
+            if abs(self.scrollView.contentOffset.y - scrollContentOffset.y) > 0.1 {
+                self.scrollView.setContentOffset(scrollContentOffset, animated: false)
+            }
+            self.ignoreScrolling = false
+            
+            // While the message can be scrolled it is cut where it ends at rest, so that it never runs over the menu, the
+            // send button or the keyboard. Flying from and to the input field it is not cut and not scrolled.
+            let isMessageAtRest: Bool
+            switch self.presentationAnimationState {
+            case .initial:
+                isMessageAtRest = false
+            case .animatedIn:
+                isMessageAtRest = true
+            case .animatedOut:
+                isMessageAtRest = self.animateOutToEmpty
+            }
+            var messageClippingBounds = CGRect(origin: CGPoint(), size: availableSize)
+            if self.messageScrollOverflow > 0.0 {
+                self.messageClippingView.clipsToBounds = true
+                if isMessageAtRest {
+                    messageClippingBounds = CGRect(origin: CGPoint(x: 0.0, y: -self.messageScrollOffset), size: CGSize(width: availableSize.width, height: readyMessageItemFrame.maxY + 2.0))
+                }
+            }
+            // Before the message's own frame and animations: the media preview converts its source rects through this view.
+            transition.setBounds(view: self.messageClippingView, bounds: messageClippingBounds)
+            
             transition.setFrame(view: messageItemView, frame: messageItemFrame)
             transition.setAlpha(view: messageItemView, alpha: isMessageVisible ? 1.0 : 0.0)
             messageItemView.updateClippingRect(
@@ -1310,6 +1408,7 @@ final class ChatSendMessageContextScreenComponent: Component {
                 isAnimatedIn: self.presentationAnimationState.key == .animatedIn,
                 localFrame: messageItemFrame,
                 containerSize: availableSize,
+                topOverflow: self.messageScrollOverflow,
                 transition: transition
             )
             

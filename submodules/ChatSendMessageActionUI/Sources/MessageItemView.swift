@@ -898,6 +898,7 @@ final class MessageItemView: UIView {
         isAnimatedIn: Bool,
         localFrame: CGRect,
         containerSize: CGSize,
+        topOverflow: CGFloat,
         transition: ComponentTransition
     ) {
         if let mediaPreviewClippingView = self.mediaPreviewClippingView, let sourceMediaPreview {
@@ -905,7 +906,8 @@ final class MessageItemView: UIView {
             if !isAnimatedIn, let globalClippingRect = sourceMediaPreview.globalClippingRect {
                 clippingFrame = self.convert(globalClippingRect, from: nil)
             } else {
-                clippingFrame = CGRect(origin: CGPoint(x: -localFrame.minX, y: -localFrame.minY), size: containerSize)
+                // `topOverflow` is the part above the screen that scrolling brings in.
+                clippingFrame = CGRect(x: -localFrame.minX, y: -localFrame.minY - topOverflow, width: containerSize.width, height: containerSize.height + topOverflow)
             }
             
             transition.setPosition(view: mediaPreviewClippingView, position: clippingFrame.origin)

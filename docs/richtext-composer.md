@@ -429,6 +429,12 @@ the `ChatSendMessageContextScreenRichTextPreview` protocol (mirroring the existi
   bubble's `image.defaultCornerRadius`) within the tail-excluded content rect `[1, width − 7]` (same as the text
   path), so images/tables round to the bubble and stay clear of the outgoing tail.
 
+- **A long preview scrolls** (text, rich and media with caption). The screen's `scrollView` holds no content: it lies
+  under the message, the menu and the send button, takes the drags and the dismiss taps (a tap that stops a fling does
+  not dismiss), and moves the message through `messageClippingView`'s bounds. The message's own frame, and so the morph
+  from and to the field, never includes the scroll offset. At rest the end of the message is beside the menu; the menu,
+  the send button and the effects panel stay.
+
 ### Expanded-editor send-options (`RichTextAttachmentScreen`, no preview)
 
 The **expanded** rich-text editor's own **Send** button (`RichTextAttachmentScreen`, the full-screen article
