@@ -595,23 +595,24 @@ public extension ShareWithPeersScreen {
                 self.listControl = disposableAndLoadMoreControl.1
             case let .channels(_, excludePeerIds, searchQuery):
                 self.stateDisposable = (combineLatest(
-                    context.engine.messages.chatList(group: .root, count: 500) |> take(1),
+                    // Every group and channel, not the top of the chat list: a quiet, archived or unlisted one is offered too.
+                    context.engine.peers.patchgramMemberChats(),
                     searchQuery.flatMap { context.engine.contacts.searchLocalPeers(query: $0) } ?? .single([]),
                     context.engine.data.get(EngineDataMap(Array(self.initialPeerIds).map(TelegramEngine.EngineData.Item.Peer.Peer.init)))
                 )
-                |> mapToSignal { chatList, searchResults, initialPeers -> Signal<(EngineChatList, [EngineRenderedPeer], [EnginePeer.Id: Optional<EnginePeer>], [EnginePeer.Id: Optional<Int>]), NoError> in
+                |> mapToSignal { memberChats, searchResults, initialPeers -> Signal<([PatchgramMemberChat], [EngineRenderedPeer], [EnginePeer.Id: Optional<EnginePeer>], [EnginePeer.Id: Optional<Int>]), NoError> in
                     var peerIds: [EnginePeer.Id] = []
-                    peerIds.append(contentsOf: chatList.items.map(\.renderedPeer.peerId))
+                    peerIds.append(contentsOf: memberChats.map(\.peer.id))
                     peerIds.append(contentsOf: searchResults.map(\.peerId))
                     peerIds.append(contentsOf: initialPeers.compactMap(\.value?.id))
                     return context.engine.data.subscribe(
-                        EngineDataMap(chatList.items.map(\.renderedPeer.peerId).map(TelegramEngine.EngineData.Item.Peer.ParticipantCount.init))
+                        EngineDataMap(memberChats.map(\.peer.id).map(TelegramEngine.EngineData.Item.Peer.ParticipantCount.init))
                     )
-                    |> map { participantCountMap -> (EngineChatList, [EngineRenderedPeer], [EnginePeer.Id: Optional<EnginePeer>], [EnginePeer.Id: Optional<Int>]) in
-                        return (chatList, searchResults, initialPeers, participantCountMap)
+                    |> map { participantCountMap -> ([PatchgramMemberChat], [EngineRenderedPeer], [EnginePeer.Id: Optional<EnginePeer>], [EnginePeer.Id: Optional<Int>]) in
+                        return (memberChats, searchResults, initialPeers, participantCountMap)
                     }
                 }
-                |> deliverOnMainQueue).start(next: { [weak self] chatList, searchResults, initialPeers, participantCounts in
+                |> deliverOnMainQueue).start(next: { [weak self] memberChats, searchResults, initialPeers, participantCounts in
                     guard let self else {
                         return
                     }
@@ -626,12 +627,10 @@ public extension ShareWithPeersScreen {
                     var existingIds = Set<EnginePeer.Id>()
                     var selectedPeers: [EnginePeer] = []
                                                          
-                    for item in chatList.items.reversed() {
-                        if let peer = item.renderedPeer.peer {
-                            if self.initialPeerIds.contains(peer.id) {
-                                selectedPeers.append(peer)
-                                existingIds.insert(peer.id)
-                            }
+                    for chat in memberChats {
+                        if self.initialPeerIds.contains(chat.peer.id) {
+                            selectedPeers.append(chat.peer)
+                            existingIds.insert(chat.peer.id)
                         }
                     }
                     
@@ -658,31 +657,27 @@ public extension ShareWithPeersScreen {
                     }
                     
                     var peers: [EnginePeer] = []
-                    peers = chatList.items.filter { peer in
-                        if let peer = peer.renderedPeer.peer {
-                            if existingIds.contains(peer.id) {
-                                return false
-                            }
-                            if excludePeerIds.contains(peer.id) {
-                                return false
-                            }
-                            if peer.isFake || peer.isScam {
-                                return false
-                            }
-                            if let _ = searchQuery, !peerMatchesTokens(peer: peer, tokens: queryTokens) {
-                                return false
-                            }
-                            if self.initialPeerIds.contains(peer.id) {
-                                return false
-                            }
-                            if case .channel = peer {
-                                return true
-                            }
-                            return false
-                        } else {
+                    peers = memberChats.map(\.peer).filter { peer in
+                        if existingIds.contains(peer.id) {
                             return false
                         }
-                    }.reversed().compactMap { $0.renderedPeer.peer }
+                        if excludePeerIds.contains(peer.id) {
+                            return false
+                        }
+                        if peer.isFake || peer.isScam {
+                            return false
+                        }
+                        if let _ = searchQuery, !peerMatchesTokens(peer: peer, tokens: queryTokens) {
+                            return false
+                        }
+                        if self.initialPeerIds.contains(peer.id) {
+                            return false
+                        }
+                        if case .channel = peer {
+                            return true
+                        }
+                        return false
+                    }
                     for peer in peers {
                         existingIds.insert(peer.id)
                     }

@@ -51,6 +51,52 @@ private func chatListViewHasHole(_ view: ChatListView) -> Bool {
     })
 }
 
+/// A picker's list with the groups and channels it does not hold: those past its window or its highest hole, archived
+/// ones, and those the server left out of the chat list. The picker's filter then decides which of them show.
+func chatListNodeViewUpdateAddingMemberChats(_ update: ChatListNodeViewUpdate, chats: [PatchgramMemberChat], type: ViewUpdateType, scrollPosition: ChatListNodeViewScrollPosition?) -> ChatListNodeViewUpdate {
+    let listedPeerIds = Set(update.list.items.map(\.renderedPeer.peerId))
+    let addedItems = chats.filter { chat in
+        return !listedPeerIds.contains(chat.peer.id)
+    }.map { chat -> EngineChatList.Item in
+        return EngineChatList.Item(
+            id: .chatList(chat.peer.id),
+            index: .chatList(chat.index),
+            messages: [],
+            readCounters: nil,
+            isMuted: false,
+            draft: nil,
+            threadData: nil,
+            renderedPeer: EngineRenderedPeer(peer: chat.peer),
+            presence: nil,
+            hasUnseenMentions: false,
+            hasUnseenReactions: false,
+            hasUnseenPollVotes: false,
+            forumTopicData: nil,
+            topForumTopicItems: [],
+            hasFailed: false,
+            isContact: false,
+            autoremoveTimeout: nil,
+            storyStats: nil,
+            displayAsTopicList: false,
+            isPremiumRequiredToMessage: false,
+            mediaDraftContentType: nil
+        )
+    }
+    if addedItems.isEmpty {
+        return ChatListNodeViewUpdate(list: update.list, type: type, scrollPosition: scrollPosition, hasHole: update.hasHole)
+    }
+    let list = EngineChatList(
+        items: (update.list.items + addedItems).sorted(by: { $0.index < $1.index }),
+        groupItems: update.list.groupItems,
+        additionalItems: update.list.additionalItems,
+        hasEarlier: update.list.hasEarlier,
+        hasLater: update.list.hasLater,
+        // A list still loading holds a hole, and `hasHole` keeps the picker loading while none of these chats matches.
+        isLoading: false
+    )
+    return ChatListNodeViewUpdate(list: list, type: type, scrollPosition: scrollPosition, hasHole: update.hasHole)
+}
+
 private func communityPeerId(item: EngineChatList.Item) -> EnginePeer.Id? {
     guard case let .chatList(peerId) = item.id else {
         return nil

@@ -742,10 +742,19 @@ non-loading empty state the picker shows its empty screen under the search bar, 
 A bot's request (`.peerType`) reads the archive with the main list (`chatListViewForLocation`'s `includeArchive`), since
 with most chats archived the main list alone may hold no match; its pinned chats then lie by date, as in a folder.
 `.peers` reads the main list alone and keeps them on top.
+A picker that asks for groups or channels (`chatListNodeModeReadsMemberChats`: a bot's request, or a `.peers` filter with
+`onlyGroups`, `onlyChannels`, `onlyGroupsAndChannels` or `onlyManageable`) does not depend on the list alone: its window
+ends at the highest hole, an account reset takes out every chat the server's pages do not name again, and a page without
+chats ends the list. `patchgramMemberChats` (TelegramCore) gives every group and channel the account is a member of, from
+the chat list's index (which keeps unlisted and archived ones) and from two requests that do not go through the dialogs
+(`channels.getAdminedPublicChannels`, `stories.getChatsToSend`), and `chatListNodeViewUpdateAddingMemberChats` puts those
+the window lacks among its rows by date. The mode's filter then checks the rights as for any row. A private chat that is
+neither stored nor in those answers is still found only once the list loads it. The giveaway's channel picker
+(`ShareWithPeersScreen`, `.channels`) reads the same source.
 "No match" goes by the rows shown (`chatListSelectionHasMatch`), not by the filter's `isEmpty`: a chat of a requested
 kind that fails the request's conditions (a bot, when people are asked for) clears that flag. Its window grows from
 the top instead of navigating (`growSelectionWindowIfNeeded`: 200 chats more, up to 2000) whenever its last rows show or
-nothing matches, so a match far down (a channel the account administers but has not opened for months) still loads.
+nothing matches (checked after each applied view too: a larger window without a new match changes no rows), so a match far down (a channel the account administers but has not opened for months) still loads.
 `ChatListItem` is also built by search, the shimmers, the community view, the profile's personal
 channel (Profile v1 and v2), quick replies, business messages, in-chat search results and the theme and text-size
 previews. `ChatListShimmerNode` is used by the profile pane.

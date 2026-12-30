@@ -81,6 +81,26 @@ private func chatListSelectionWindowCanGrow(_ location: ChatListNodeLocation) ->
     }
 }
 
+/// A picker that asks for groups or channels. It takes them from the store and the server as well
+/// (`patchgramMemberChats`), since the chat list's window may not hold them.
+private func chatListNodeModeReadsMemberChats(_ mode: ChatListNodeMode) -> Bool {
+    switch mode {
+    case .chatList:
+        return false
+    case let .peers(filter, _, _, _, _, _, _):
+        return filter.contains(.onlyGroups) || filter.contains(.onlyChannels) || filter.contains(.onlyGroupsAndChannels) || filter.contains(.onlyManageable)
+    case let .peerType(types, _, _, _):
+        return types.contains(where: { type in
+            switch type {
+            case .group, .channel:
+                return true
+            case .user, .createBot:
+                return false
+            }
+        })
+    }
+}
+
 /// Whether a picker's rows, already filtered, hold a chat. Its own rows (the header, "Create a New Group") are not one.
 private func chatListSelectionHasMatch(_ entries: [ChatListNodeEntry]) -> Bool {
     return entries.contains(where: { entry in
@@ -2280,11 +2300,31 @@ public final class ChatListNode: ListViewImpl {
             includeArchive = false
         }
         
+        // One subscription for the picker's life: a grown window does not ask the server again.
+        let memberChats: Promise<[PatchgramMemberChat]>?
+        if chatListNodeModeReadsMemberChats(mode), case .chatList(groupId: .root) = location {
+            let promise = Promise<[PatchgramMemberChat]>()
+            promise.set(context.engine.peers.patchgramMemberChats())
+            memberChats = promise
+        } else {
+            memberChats = nil
+        }
+        
         let chatListViewUpdate = self.chatListLocation.get()
         |> distinctUntilChanged
         |> mapToSignal { request -> Signal<(ChatListNodeViewUpdate, ChatListNodeLocation), NoError> in
             let listLocation = request.location
-            return chatListViewForLocation(chatListLocation: location, location: listLocation, account: context.account, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer, unreadOnly: request.unreadOnly, includeArchive: includeArchive)
+            var listUpdate = chatListViewForLocation(chatListLocation: location, location: listLocation, account: context.account, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer, unreadOnly: request.unreadOnly, includeArchive: includeArchive)
+            if let memberChats, listLocation.filter == nil, !request.unreadOnly {
+                let previousList = Atomic<EngineChatList?>(value: nil)
+                listUpdate = combineLatest(listUpdate, memberChats.get())
+                |> map { update, chats -> ChatListNodeViewUpdate in
+                    // The same list again: only the added chats changed, so the picker keeps its place.
+                    let isRepeated = previousList.swap(update.list) === update.list
+                    return chatListNodeViewUpdateAddingMemberChats(update, chats: chats, type: isRepeated ? .Generic : update.type, scrollPosition: isRepeated ? nil : update.scrollPosition)
+                }
+            }
+            return listUpdate
             |> map { update in
                 return (update, listLocation)
             }
@@ -3964,9 +4004,18 @@ public final class ChatListNode: ListViewImpl {
                         strongSelf.currentIsEmptyState = isEmptyState
                         strongSelf.isEmptyUpdated?(isEmptyState, transition.chatListView.filter != nil, isEmptyUpdate)
                     }
-                    if case .empty = isEmptyState, chatListNodeModeFiltersSelection(strongSelf.mode) {
-                        // No rows, so no range change will ask for more.
-                        strongSelf.growSelectionWindowIfNeeded(chatListView: transition.chatListView)
+                    if chatListNodeModeFiltersSelection(strongSelf.mode) {
+                        // A window that grew, or whose hole was filled, without a new match leaves the rows as they
+                        // were, and with no rows there is no range at all: no range change will ask for more.
+                        var needsMore = false
+                        if case .empty = isEmptyState {
+                            needsMore = true
+                        } else if let loadedRange = strongSelf.displayedItemRange.loadedRange, loadedRange.lastIndex >= transition.chatListView.filteredEntries.count - 5 {
+                            needsMore = true
+                        }
+                        if needsMore {
+                            strongSelf.growSelectionWindowIfNeeded(chatListView: transition.chatListView)
+                        }
                     }
                     
                     if !strongSelf.hasUpdatedAppliedChatListFilterValueOnce || transition.chatListView.filter != strongSelf.currentAppliedChatListFilterValue {

@@ -174,6 +174,12 @@ public extension TelegramEngine {
             return _internal_adminedPublicChannels(account: self.account, scope: scope)
         }
         
+        /// The groups and channels the account is a member of, whether the chat list names them or not
+        /// (`_internal_patchgramMemberChats`).
+        public func patchgramMemberChats() -> Signal<[PatchgramMemberChat], NoError> {
+            return _internal_patchgramMemberChats(account: self.account)
+        }
+
         public func channelsForStories() -> Signal<[EnginePeer], NoError> {
             return _internal_channelsForStories(account: self.account)
             |> map { peers -> [EnginePeer] in
