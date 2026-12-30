@@ -20,8 +20,7 @@ one file per process launch (a new one past 8 MB), the newest 96 MB kept. Every 
 - **`net`**, from `NetworkRequestGate` (every request of every account's network, workers and downloads too):
   `send` (`id`, `method`, `bytes`, `req`), then `done` (`ms` in the client, `netMs` on the wire, `bytes`, `res`
   constructor, `desc`), `fail` (`code`, `error`) or `cancel`. `acc` is the account's directory. `req` and `desc` are
-  Telegram's redacted descriptions (message texts, phones, passwords), cut at 1500 characters, made on the diagnostics
-  queue, never the engine's; `upload.*` gets none (file bytes). `connection` records each network's state (no proxy
+  Telegram's redacted descriptions (below), cut at 1500 characters, made on the diagnostics queue, never the engine's; `upload.*` gets none (file bytes). `connection` records each network's state (no proxy
   address).
 - **Operations** the user waits for, `begin` then steps with `ms` since it, under one `key`:
   - `chat.open` (key: peer id, `/thread` for topics and threads): `begin` at `navigateToChatController` (or the chat
@@ -33,13 +32,25 @@ one file per process launch (a new one past 8 MB), the newest 96 MB kept. Every 
     `contactMultiselection` (`list`, `limits`, `peers`, `ready`), `share` (both sheets, `design`: `peers` or
     `list.loading`/`list.loaded` with the count), `shareWithPeers` (`ready`); each also `appeared`. Their searches
     are `search` operations: the chat picker's is the chat list's, the user pickers' have `in: contacts`.
-  - `search` (key: an FNV-1a hash of the query; `len` only, never the text): `begin` when the text changes,
+  - `search` (key: an FNV-1a hash of the query, seeded anew each launch; `len` only, never the text): `begin` when the text changes,
     `peers.request.<scope>`/`peers.answer.<scope>` (the remote peer search; its results then wait a fixed 0.4 s),
     `messages.request.<tab>`/`messages.answer.<tab>`, `shown.partial.<tab>`/`shown.final.<tab>`; `loadMore` events.
   - `chatlist` (key `folder:<id>`, 0 is All): `begin` when a page is made, `content` when it first has rows;
     `folder.switch` events.
 - **`app`**: `logging.on`/`logging.off`, `main.stall` (`ms` the main queue took to answer, checked every 100 ms,
   logged from 250 ms).
+
+## What is redacted
+
+The logs are made to be shared, so a description shows only the strings `shownTextFields` lists
+(`State/Serialization.swift`): names of a kind of thing, such as a language, a currency or a MIME type. Every other
+string prints as `[[redacted]]`, and bytes (login tokens, password proofs) as their size, so a new method or
+constructor is redacted without anyone listing it. The tables beside it add the values that are not strings (a
+location, a birthday). Ids stay. MTProto's file log uses the same descriptions, and while Diagnostic Logs is on they are
+redacted whatever the debug menu's "Redact Sensitive Data" says. **Add a field to `shownTextFields` only when no value
+of it can come from a person.** `ApiDescriptionTests` runs every constructor and function of the schema through a copy
+of the logger (`TelegramApi/Tests/LoggerDescription.swift`: re-copy it). Lines the app writes to Telegram's log
+itself are not covered: a few name a channel, a bot's username or a file.
 
 ## The archive
 

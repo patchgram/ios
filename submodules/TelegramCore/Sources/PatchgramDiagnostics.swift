@@ -130,9 +130,13 @@ public enum PatchgramDiagnostics {
         return key
     }
 
-    /// The key of a search query: a hash of its text (FNV-1a), so the text itself stays out of the log.
+    /// The start of `searchKey`'s hash, new with every launch: a query's key says nothing outside its own process, so a
+    /// short query cannot be found by hashing likely ones.
+    private static let searchKeySeed = UInt64.random(in: UInt64.min ... UInt64.max)
+
+    /// The key of a search query: a seeded hash of its text (FNV-1a), so the text itself stays out of the log.
     public static func searchKey(_ query: String) -> String {
-        var hash: UInt64 = 0xcbf29ce484222325
+        var hash = self.searchKeySeed
         for byte in query.utf8 {
             hash ^= UInt64(byte)
             hash = hash &* 0x100000001b3

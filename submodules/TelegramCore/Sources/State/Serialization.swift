@@ -14,6 +14,12 @@ private let apiPrefix: String = {
 
 private let apiPrefixLength = apiPrefix.count
 
+/// Patchgram's diagnostic log is made to be shared, so while it runs nothing is described in clear, whatever the debug
+/// menu's switch says.
+private var redactsSensitiveData: Bool {
+    return Logger.shared.redactSensitiveData || PatchgramDiagnostics.isEnabled
+}
+
 private let redactChildrenOfType: [String: Set<String>] = [
     "Message.message": Set(["message"]),
     "MessageMedia.messageMediaWidget": Set(["payload", "publicData", "chatData"]),
@@ -25,7 +31,18 @@ private let redactChildrenOfType: [String: Set<String>] = [
     "InputSingleMedia.inputSingleMedia": Set(["message"]),
     "InputContact.inputPhoneContact": Set(["phone"]),
     "User.user": Set(["phone"]),
-    "Update.updateUserPhone": Set(["phone"])
+    "Update.updateUserPhone": Set(["phone"]),
+    "GeoPoint.geoPoint": Set(["lat", "long"]),
+    "InputGeoPoint.inputGeoPoint": Set(["lat", "long"]),
+    "Birthday.birthday": Set(["*"])
+]
+
+/// The only strings a redacted description shows, by field name: they name a kind of thing, never what a person wrote,
+/// typed, opened or is called. Every other string prints as `[[redacted]]`, so a new method or constructor is redacted
+/// until its field is listed here; the tables above add the values that are not strings.
+private let shownTextFields: Set<String> = [
+    "type", "platform", "mimeType", "format", "thumbSize", "videoCodec", "surface",
+    "langCode", "langPack", "iso2", "currency", "ipAddress"
 ]
 
 private let redactFunctionParameters: [String: Set<String>] = [
@@ -60,10 +77,10 @@ func apiFunctionDescription(of desc: FunctionDescription) -> String {
                 redactParam = redactParams.contains(param.0)
             }
             
-            if alwaysRedactFunctionParameters[desc.name]?.contains(param.0) == true || (redactParam && Logger.shared.redactSensitiveData) {
+            if alwaysRedactFunctionParameters[desc.name]?.contains(param.0) == true || (redactParam && redactsSensitiveData) {
                 result.append("[[redacted]]")
             } else {
-                result.append(recursiveDescription(redact: Logger.shared.redactSensitiveData, of: param.1))
+                result.append(recursiveDescription(redact: redactsSensitiveData, field: param.0, of: param.1))
             }
         }
         result.append(")")
@@ -75,7 +92,16 @@ func apiShortFunctionDescription(of desc: FunctionDescription) -> String {
     return desc.name
 }
 
-private func recursiveDescription(redact: Bool, of value: Any) -> String {
+private func recursiveDescription(redact: Bool, field: String? = nil, of value: Any) -> String {
+    if redact {
+        if let text = value as? String {
+            return field.map(shownTextFields.contains) == true ? text : "[[redacted]]"
+        }
+        if let buffer = value as? Buffer {
+            // Login tokens, password proofs, file references: the size says enough.
+            return "[[\(buffer.size) bytes]]"
+        }
+    }
     let mirror = Mirror(reflecting: value)
     var result = ""
     if let displayStyle = mirror.displayStyle {
@@ -121,7 +147,7 @@ private func recursiveDescription(redact: Bool, of value: Any) -> String {
                             if redactValue {
                                 result.append("[[redacted]]")
                             } else {
-                                result.append(recursiveDescription(redact: redact, of: fieldValue))
+                                result.append(recursiveDescription(redact: redact, field: fieldName, of: fieldValue))
                             }
                         }
                         result.append(")")
@@ -165,7 +191,7 @@ private func recursiveDescription(redact: Bool, of value: Any) -> String {
                                     if redactValue {
                                         result.append("[[redacted]]")
                                     } else {
-                                        result.append(recursiveDescription(redact: redact, of: child.value))
+                                        result.append(recursiveDescription(redact: redact, field: child.label, of: child.value))
                                     }
                                 }
                                 if hadChildren {
@@ -176,7 +202,7 @@ private func recursiveDescription(redact: Bool, of value: Any) -> String {
                             }
                         } else {
                             result.append("(")
-                            result.append(String(describing: child.value))
+                            result.append(recursiveDescription(redact: redact, of: child.value))
                             result.append(")")
                         }
                         break
@@ -191,13 +217,13 @@ private func recursiveDescription(redact: Bool, of value: Any) -> String {
                     } else {
                         result.append(", ")
                     }
-                    result.append(recursiveDescription(redact: redact, of: child.value))
+                    result.append(recursiveDescription(redact: redact, field: field, of: child.value))
                 }
                 result.append("]")
             case .class:
                 if let value = value as? ConstructorParameterDescription {
                     if let v = value.value {
-                        result.append(recursiveDescription(redact: redact, of: v))
+                        result.append(recursiveDescription(redact: redact, field: field, of: v))
                     } else {
                         result.append("nil")
                     }
@@ -236,7 +262,7 @@ private func recursiveDescription(redact: Bool, of value: Any) -> String {
                             if redactValue {
                                 result.append("[[redacted]]")
                             } else {
-                                result.append(recursiveDescription(redact: redact, of: fieldValue))
+                                result.append(recursiveDescription(redact: redact, field: fieldName, of: fieldValue))
                             }
                         }
                         result.append(")")
@@ -264,7 +290,7 @@ public class BoxedMessage: NSObject {
             if self.body is Api.account.TmpPassword {
                 return "account.tmpPassword([[redacted]])"
             }
-            return recursiveDescription(redact: Logger.shared.redactSensitiveData, of: self.body)
+            return recursiveDescription(redact: redactsSensitiveData, of: self.body)
         }
     }
 }

@@ -202,7 +202,10 @@ enum PatchgramDiagnosticArchive {
           key (the peer id; the screen for pickers: peerSelection, contactSelection, contactMultiselection, share,
           shareWithPeers; a hash of the query for search, whose text is never logged).
 
-    Message texts, phone numbers and passwords are redacted.
+    In requests and answers (req, desc and Telegram's own MTProto log) every string is redacted but a few that name a
+    kind of thing (language, currency, MIME type), and so are bytes, locations and birthdays: no message texts, names,
+    phone numbers, codes, passwords, tokens, links or searches. Ids of users, chats and messages are kept. Lines the app
+    itself writes to Telegram's own logs can name a channel, a bot's username or a file.
     """
 }
 

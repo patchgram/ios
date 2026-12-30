@@ -15,6 +15,7 @@ private func serialized(_ value: Any) -> Data {
 final class GoldenTests: XCTestCase {
     // Set TLAPI_GOLDENS_OUT=/path/Goldens.swift to (re)record. Only ever record on
     // the unmodified generator output (Task 1); afterwards the goldens are the contract.
+    // `goldenRedactedDescriptions` was recorded again when redaction began to show listed strings only.
     func testRecordGoldensIfRequested() throws {
         guard let path = ProcessInfo.processInfo.environment["TLAPI_GOLDENS_OUT"] else { return }
         var out = "// Recorded by GoldenTests on the unmodified SwiftTL output. Do not edit by hand.\n"

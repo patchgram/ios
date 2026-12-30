@@ -1,5 +1,5 @@
-// VERBATIM COPY of TelegramCore/Sources/State/Serialization.swift lines 5–27 and 70–246
-// (apiPrefix, redactChildrenOfType, recursiveDescription), renamed to loggerDescription.
+// VERBATIM COPY of TelegramCore/Sources/State/Serialization.swift (apiPrefix,
+// redactChildrenOfType, shownTextFields, recursiveDescription), renamed to loggerDescription.
 // The golden tests pin the logger's output, including redaction, against generated
 // TelegramApi values. If Serialization.swift changes, re-copy it here.
 import Foundation
@@ -19,6 +19,8 @@ private let apiPrefixLength = apiPrefix.count
 
 private let redactChildrenOfType: [String: Set<String>] = [
     "Message.message": Set(["message"]),
+    "MessageMedia.messageMediaWidget": Set(["payload", "publicData", "chatData"]),
+    "InputMedia.inputMediaWidget": Set(["html"]),
     "Updates.updateShortMessage": Set(["message"]),
     "Updates.updateShortChatMessage": Set(["message"]),
     "BotInlineMessage.botInlineMessageText": Set(["message"]),
@@ -26,10 +28,30 @@ private let redactChildrenOfType: [String: Set<String>] = [
     "InputSingleMedia.inputSingleMedia": Set(["message"]),
     "InputContact.inputPhoneContact": Set(["phone"]),
     "User.user": Set(["phone"]),
-    "Update.updateUserPhone": Set(["phone"])
+    "Update.updateUserPhone": Set(["phone"]),
+    "GeoPoint.geoPoint": Set(["lat", "long"]),
+    "InputGeoPoint.inputGeoPoint": Set(["lat", "long"]),
+    "Birthday.birthday": Set(["*"])
 ]
 
-func loggerDescription(redact: Bool, of value: Any) -> String {
+/// The only strings a redacted description shows, by field name: they name a kind of thing, never what a person wrote,
+/// typed, opened or is called. Every other string prints as `[[redacted]]`, so a new method or constructor is redacted
+/// until its field is listed here; the tables above add the values that are not strings.
+private let shownTextFields: Set<String> = [
+    "type", "platform", "mimeType", "format", "thumbSize", "videoCodec", "surface",
+    "langCode", "langPack", "iso2", "currency", "ipAddress"
+]
+
+func loggerDescription(redact: Bool, field: String? = nil, of value: Any) -> String {
+    if redact {
+        if let text = value as? String {
+            return field.map(shownTextFields.contains) == true ? text : "[[redacted]]"
+        }
+        if let buffer = value as? Buffer {
+            // Login tokens, password proofs, file references: the size says enough.
+            return "[[\(buffer.size) bytes]]"
+        }
+    }
     let mirror = Mirror(reflecting: value)
     var result = ""
     if let displayStyle = mirror.displayStyle {
@@ -75,7 +97,7 @@ func loggerDescription(redact: Bool, of value: Any) -> String {
                             if redactValue {
                                 result.append("[[redacted]]")
                             } else {
-                                result.append(loggerDescription(redact: redact, of: fieldValue))
+                                result.append(loggerDescription(redact: redact, field: fieldName, of: fieldValue))
                             }
                         }
                         result.append(")")
@@ -119,7 +141,7 @@ func loggerDescription(redact: Bool, of value: Any) -> String {
                                     if redactValue {
                                         result.append("[[redacted]]")
                                     } else {
-                                        result.append(loggerDescription(redact: redact, of: child.value))
+                                        result.append(loggerDescription(redact: redact, field: child.label, of: child.value))
                                     }
                                 }
                                 if hadChildren {
@@ -130,7 +152,7 @@ func loggerDescription(redact: Bool, of value: Any) -> String {
                             }
                         } else {
                             result.append("(")
-                            result.append(String(describing: child.value))
+                            result.append(loggerDescription(redact: redact, of: child.value))
                             result.append(")")
                         }
                         break
@@ -145,13 +167,13 @@ func loggerDescription(redact: Bool, of value: Any) -> String {
                     } else {
                         result.append(", ")
                     }
-                    result.append(loggerDescription(redact: redact, of: child.value))
+                    result.append(loggerDescription(redact: redact, field: field, of: child.value))
                 }
                 result.append("]")
             case .class:
                 if let value = value as? ConstructorParameterDescription {
                     if let v = value.value {
-                        result.append(loggerDescription(redact: redact, of: v))
+                        result.append(loggerDescription(redact: redact, field: field, of: v))
                     } else {
                         result.append("nil")
                     }
@@ -190,7 +212,7 @@ func loggerDescription(redact: Bool, of value: Any) -> String {
                             if redactValue {
                                 result.append("[[redacted]]")
                             } else {
-                                result.append(loggerDescription(redact: redact, of: fieldValue))
+                                result.append(loggerDescription(redact: redact, field: fieldName, of: fieldValue))
                             }
                         }
                         result.append(")")
@@ -238,7 +260,7 @@ func loggerFunctionDescription(redact: Bool, of desc: FunctionDescription) -> St
             if redactParam, redact {
                 result.append("[[redacted]]")
             } else {
-                result.append(loggerDescription(redact: redact, of: param.1))
+                result.append(loggerDescription(redact: redact, field: param.0, of: param.1))
             }
         }
         result.append(")")
