@@ -7943,7 +7943,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
 
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        PatchgramDiagnostics.operationStep("chat.open", key: PatchgramDiagnostics.chatKey(peerId: self.chatLocation.peerId, threadId: self.chatLocation.threadId), step: "appeared")
+        PatchgramDiagnostics.operationStep("chat.open", key: PatchgramDiagnostics.chatKey(peerId: self.chatLocation.peerId, threadId: self.chatLocation.threadId), step: "appeared", endAfter: "spinner.hidden")
         self.forwardSideListAppearance(.didAppear, animated: animated)
         self.prewarmSideListPanel()
         // The chat's unread counters are on screen again: asked again if it was away.

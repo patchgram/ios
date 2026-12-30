@@ -164,16 +164,17 @@ public enum PatchgramDiagnostics {
         }
     }
 
-    /// A step of an operation started with `beginOperation`, logged once per step unless `repeats`. `end` closes it.
+    /// A step of an operation started with `beginOperation`, logged once per step unless `repeats`. `end` closes it;
+    /// `endAfter` closes it if that other step was logged, for two last steps that come in either order.
     /// A step of an operation that was not started is dropped.
-    public static func operationStep(_ kind: String, key: String, step: String, end: Bool = false, repeats: Bool = false, _ fields: @autoclosure () -> [String: Any] = [:]) {
+    public static func operationStep(_ kind: String, key: String, step: String, end: Bool = false, endAfter lastOther: String? = nil, repeats: Bool = false, _ fields: @autoclosure () -> [String: Any] = [:]) {
         guard self.isEnabled else {
             return
         }
         let time = CFAbsoluteTimeGetCurrent()
         let fields = fields()
         self.queue.async {
-            guard let elapsed = self.operations.step(kind: kind, key: key, step: step, time: time, end: end, repeats: repeats) else {
+            guard let elapsed = self.operations.step(kind: kind, key: key, step: step, time: time, end: end, endAfter: lastOther, repeats: repeats) else {
                 return
             }
             var fields = fields
@@ -341,7 +342,7 @@ public enum PatchgramDiagnostics {
             return time - operation.start < 10.0
         }
 
-        func step(kind: String, key: String, step: String, time: CFAbsoluteTime, end: Bool, repeats: Bool) -> Double? {
+        func step(kind: String, key: String, step: String, time: CFAbsoluteTime, end: Bool, endAfter lastOther: String?, repeats: Bool) -> Double? {
             let id = kind + "|" + key
             guard var operation = self.operations[id] else {
                 return nil
@@ -350,7 +351,7 @@ public enum PatchgramDiagnostics {
                 return nil
             }
             operation.steps.insert(step)
-            if end {
+            if end || lastOther.map(operation.steps.contains) == true {
                 self.operations.removeValue(forKey: id)
             } else {
                 self.operations[id] = operation

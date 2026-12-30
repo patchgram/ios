@@ -6870,7 +6870,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             |> take(1)
             |> afterNext { _ in
                 if let diagnosticsKey {
-                    PatchgramDiagnostics.operationStep("profile.open", key: diagnosticsKey, step: "ready", end: true)
+                    PatchgramDiagnostics.operationStep("profile.open", key: diagnosticsKey, step: "ready", endAfter: "appeared")
                 }
             })
         }
@@ -8424,7 +8424,7 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         if !self.isSettings {
-            PatchgramDiagnostics.operationStep("profile.open", key: "\(self.peerId.toInt64())", step: "appeared")
+            PatchgramDiagnostics.operationStep("profile.open", key: "\(self.peerId.toInt64())", step: "appeared", endAfter: "ready")
         }
 
         if !self.isSettings && !self.isMyProfile && self.peerId.namespace == Namespaces.Peer.CloudUser && self.peerId != self.context.account.peerId {

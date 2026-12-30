@@ -26,7 +26,7 @@ one file per process launch (a new one past 8 MB), the newest 96 MB kept. Every 
   - `chat.open` (key: peer id, `/thread` for topics and threads): `begin` at `navigateToChatController` (or the chat
     controller's init when pushed another way), `route` (the postbox reads it waits on), `controller`, `appeared`,
     `history.initial`, `load.messages`/`load.empty`, `spinner.hidden`.
-  - `profile.open` (peer id): `begin` (screen init), `data`, `appeared`, `ready`.
+  - `profile.open` (peer id): `begin` (screen init), `data`, `ready`, `appeared`.
   - `picker.open`, the screens that pick chats, channels or users (key: the screen): `peerSelection` (forward and
     "choose a chat": `ready` with `visibleRows`), `contactSelection` (`ready` with `visibleRows`),
     `contactMultiselection` (`list`, `limits`, `peers`, `ready`), `share` (both sheets, `design`: `peers` or

@@ -633,7 +633,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
             self.isLoadingValue = isLoading
             if updatedIsLoading {
                 // The last step of opening a chat: the placeholder (or spinner) goes away.
-                PatchgramDiagnostics.operationStep("chat.open", key: PatchgramDiagnostics.chatKey(peerId: self.chatLocation.peerId, threadId: self.chatLocation.threadId), step: isLoading ? "spinner.shown" : "spinner.hidden", end: !isLoading)
+                PatchgramDiagnostics.operationStep("chat.open", key: PatchgramDiagnostics.chatKey(peerId: self.chatLocation.peerId, threadId: self.chatLocation.threadId), step: isLoading ? "spinner.shown" : "spinner.hidden", endAfter: isLoading ? nil : "appeared")
             }
             
             let updatedIsEarlier = self.isLoadingEarlier != earlier && !updatedIsLoading
