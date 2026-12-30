@@ -1048,6 +1048,18 @@ final class NetworkTelemetryTests: XCTestCase {
         XCTAssertEqual(reloaded.makeReport(maxFailures: 0).current.requests, 2)
     }
 
+    func testALayerSwitchedAtRunTimeEndsThePeriod() {
+        let h = Harness(directory: nil, variant: "a")
+        h.succeed(method: "help.getConfig", after: 0.1)
+        h.telemetry.setLayer(240)
+        h.succeed(method: "help.getConfig", after: 0.1)
+        h.succeed(method: "help.getConfig", after: 0.1)
+        h.telemetry.setLayer(240)
+        let report = h.telemetry.makeReport(maxFailures: 0)
+        XCTAssertEqual(report.summaries.map(\.layer), [214, 240])
+        XCTAssertEqual(report.summaries.map(\.requests), [1, 2])
+    }
+
     func testLabelChangesEndThePeriod() {
         let directory = self.makeDirectory()
         let h = Harness(directory: directory, variant: "a")

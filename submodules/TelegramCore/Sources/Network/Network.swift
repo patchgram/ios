@@ -1153,6 +1153,7 @@ public final class Network: NSObject {
     /// Every session of the context reconnects and asks for `layer` in its next `initConnection`
     /// (`PatchgramApiLayer`; both engines treat a changed layer as they treat a changed language).
     func updateApiLayer(_ layer: Int32) {
+        self.telemetry?.setLayer(layer)
         self.context.updateApiEnvironment { environment in
             guard let environment, environment.layer?.int32Value != layer else {
                 return nil

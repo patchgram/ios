@@ -750,7 +750,8 @@ public final class NetworkTelemetry {
     private let store: NetworkTelemetryStore?
     private let flushQueue = Queue(name: "org.telegram.NetworkTelemetry", qos: .utility)
     private let startedAt: Double
-    private let layer: Int32
+    /// Under `lock`: Patchgram's experimental layer switch changes it while the app runs (`setLayer`).
+    private var layer: Int32
     private let app: String
     private let system: String
 
@@ -870,6 +871,19 @@ public final class NetworkTelemetry {
                 return
             }
             self.variant = variant
+            self.endPeriod(now: now)
+        }
+        self.writeSummary()
+    }
+
+    /// Ends the current period when the layer changes, as `setVariant` does for the arm.
+    func setLayer(_ layer: Int32) {
+        let now = self.clock()
+        self.lock.locked {
+            if self.layer == layer {
+                return
+            }
+            self.layer = layer
             self.endPeriod(now: now)
         }
         self.writeSummary()
