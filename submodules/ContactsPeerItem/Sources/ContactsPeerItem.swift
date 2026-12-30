@@ -1419,6 +1419,11 @@ public class ContactsPeerItemNode: ItemListRevealOptionsItemNode {
             if let rightLabelText = item.rightLabelText, rightLabelText.hasBackground {
                 badgeColor = rightLabelText.color.withMultipliedAlpha(0.1)
             }
+            // The pill can change colour with the theme unchanged: an owner who becomes an admin keeps the row.
+            var badgeColorUpdated = false
+            if let badgeColor, let previousLabelText = currentItem?.rightLabelText, previousLabelText.hasBackground {
+                badgeColorUpdated = badgeColor != previousLabelText.color.withMultipliedAlpha(0.1)
+            }
             
             var updatedLabelBadgeImage: UIImage?
             let badgeDiameter: CGFloat = 20.0
@@ -1426,7 +1431,7 @@ public class ContactsPeerItemNode: ItemListRevealOptionsItemNode {
                 if let badgeColor = badgeColor {
                     updatedLabelBadgeImage = generateStretchableFilledCircleImage(diameter: badgeDiameter, color: badgeColor)
                 }
-            } else if let badgeColor = badgeColor, !currentHasBadge {
+            } else if let badgeColor = badgeColor, !currentHasBadge || badgeColorUpdated {
                 updatedLabelBadgeImage = generateStretchableFilledCircleImage(diameter: badgeDiameter, color: badgeColor)
             }
             

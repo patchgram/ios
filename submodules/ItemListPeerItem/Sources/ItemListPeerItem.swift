@@ -749,6 +749,17 @@ public final class ItemListPeerItem: ListViewItem, ItemListItem, ItemListRevealO
 
 private let badgeFont = Font.regular(15.0)
 
+private func peerItemLabelBadgeColor(_ item: ItemListPeerItem) -> UIColor? {
+    switch item.label {
+    case .badge:
+        return item.presentationData.theme.list.itemAccentColor
+    case let .text(_, _, color, hasBackground):
+        return hasBackground ? color?.withMultipliedAlpha(0.1) : nil
+    default:
+        return nil
+    }
+}
+
 private func peerItemReorderingCardPath(params: ListViewItemLayoutParams, height: CGFloat, isGlass: Bool) -> CGPath {
     // Keep every editing row a separate card. Its shape must not change with its section index.
     let rect = CGRect(x: params.leftInset, y: 3.0, width: params.width - params.leftInset - params.rightInset, height: max(0.0, height - 6.0))
@@ -1091,12 +1102,9 @@ public class ItemListPeerItemNode: ItemListRevealOptionsItemNode, ItemListItemNo
                 titleIconsWidth += patchgramRightLayout.size.width + 4.0
             }
             
-            var badgeColor: UIColor?
-            if case .badge = item.label {
-                badgeColor = item.presentationData.theme.list.itemAccentColor
-            } else if case let .text(_, _, color, hasBackground) = item.label, let color, hasBackground {
-                badgeColor = color.withMultipliedAlpha(0.1)
-            }
+            let badgeColor = peerItemLabelBadgeColor(item)
+            // The pill can change colour with the theme unchanged: an owner who becomes an admin keeps the row.
+            let badgeColorUpdated = badgeColor != currentItem.flatMap(peerItemLabelBadgeColor)
             
             let badgeDiameter: CGFloat = 20.0
             if currentItem?.presentationData.theme !== item.presentationData.theme {
@@ -1104,7 +1112,7 @@ public class ItemListPeerItemNode: ItemListRevealOptionsItemNode, ItemListItemNo
                 if let badgeColor = badgeColor {
                     updatedLabelBadgeImage = generateStretchableFilledCircleImage(diameter: badgeDiameter, color: badgeColor)
                 }
-            } else if let badgeColor = badgeColor, !currentHasBadge {
+            } else if let badgeColor = badgeColor, !currentHasBadge || badgeColorUpdated {
                 updatedLabelBadgeImage = generateStretchableFilledCircleImage(diameter: badgeDiameter, color: badgeColor)
             }
             
