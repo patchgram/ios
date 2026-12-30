@@ -513,12 +513,15 @@ private final class AlertScreenComponent: Component {
                 // (`TextAlertController.swift:112-127`). The glass action does the opposite — a
                 // filled pill with contrasting text — so the two sets share no colour.
                 let legacyHighlight = environment.theme.actionSheet.itemHighlightedBackgroundColor
+                // 12.0's disabled colour is an opaque grey for a clear cell. A disabled glass action keeps its pill at 20%,
+                // where that grey vanishes, so its title is the alert's own text colour, dimmed.
+                let disabledActionColor = isLegacyAlert ? environment.theme.actionSheet.disabledActionTextColor : environment.theme.actionSheet.primaryTextColor.withMultipliedAlpha(0.5)
                 let genericActionTheme = AlertActionComponent.Theme(
                     background: isLegacyAlert ? .clear : environment.theme.actionSheet.primaryTextColor.withMultipliedAlpha(0.1),
                     highlight: legacyHighlight,
                     foreground: isLegacyAlert ? environment.theme.actionSheet.controlAccentColor : environment.theme.actionSheet.primaryTextColor,
                     secondary: environment.theme.actionSheet.secondaryTextColor,
-                    disabled: environment.theme.actionSheet.disabledActionTextColor,
+                    disabled: disabledActionColor,
                     font: .regular
                 )
                 let defaultActionTheme = AlertActionComponent.Theme(
@@ -526,7 +529,7 @@ private final class AlertScreenComponent: Component {
                     highlight: legacyHighlight,
                     foreground: isLegacyAlert ? environment.theme.actionSheet.controlAccentColor : environment.theme.list.itemCheckColors.foregroundColor,
                     secondary: isLegacyAlert ? environment.theme.actionSheet.secondaryTextColor : environment.theme.list.itemCheckColors.foregroundColor.withMultipliedAlpha(0.85),
-                    disabled: environment.theme.actionSheet.disabledActionTextColor,
+                    disabled: disabledActionColor,
                     font: .bold
                 )
                 let destructiveActionTheme = AlertActionComponent.Theme(
@@ -535,7 +538,7 @@ private final class AlertScreenComponent: Component {
                     // `AlertControllerTheme.destructiveColor` is the action sheet's, not the list's.
                     foreground: isLegacyAlert ? environment.theme.actionSheet.destructiveActionTextColor : environment.theme.list.itemDestructiveColor,
                     secondary: environment.theme.list.itemDestructiveColor.withMultipliedAlpha(0.6),
-                    disabled: environment.theme.actionSheet.disabledActionTextColor,
+                    disabled: disabledActionColor,
                     font: .regular
                 )
                 let defaultDestructiveActionTheme = AlertActionComponent.Theme(
@@ -543,7 +546,7 @@ private final class AlertScreenComponent: Component {
                     highlight: legacyHighlight,
                     foreground: isLegacyAlert ? environment.theme.actionSheet.destructiveActionTextColor : .white,
                     secondary: isLegacyAlert ? environment.theme.list.itemDestructiveColor.withMultipliedAlpha(0.6) : .white.withMultipliedAlpha(0.6),
-                    disabled: environment.theme.actionSheet.disabledActionTextColor,
+                    disabled: disabledActionColor,
                     font: .bold
                 )
                 
