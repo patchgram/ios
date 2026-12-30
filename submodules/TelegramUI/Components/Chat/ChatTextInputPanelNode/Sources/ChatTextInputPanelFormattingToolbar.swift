@@ -470,10 +470,33 @@ func chatFormattingToolbarActiveActions(text: NSAttributedString, selection: NSR
         return result
     }
 
+    // As in `chatTextInputAddFormattingAttribute`: the "\n" between paragraphs never carries an inline format.
+    let string = text.string as NSString
+    let nonSeparators = CharacterSet(charactersIn: "\n").inverted
+    let skipsSeparators = string.rangeOfCharacter(from: nonSeparators, options: [], range: range).location != NSNotFound
+    func coversText(_ attribute: NSAttributedString.Key) -> Bool {
+        var result = true
+        text.enumerateAttribute(attribute, in: range, options: .longestEffectiveRangeNotRequired) { value, runRange, stop in
+            if value == nil {
+                if skipsSeparators && string.rangeOfCharacter(from: nonSeparators, options: [], range: runRange).location == NSNotFound {
+                    return
+                }
+                result = false
+                stop.pointee = true
+            }
+        }
+        return result
+    }
+
     var result: Set<ChatFormattingToolbarAction> = []
-    let attributes = formattingToolbarInlineAttributes + [(ChatTextInputAttributes.textUrl, .link), (ChatTextInputAttributes.date, .date)]
-    for (attribute, action) in attributes where covers(attribute) {
+    for (attribute, action) in formattingToolbarInlineAttributes where coversText(attribute) {
         result.insert(action)
+    }
+    if covers(ChatTextInputAttributes.textUrl) {
+        result.insert(.link)
+    }
+    if covers(ChatTextInputAttributes.date) {
+        result.insert(.date)
     }
     if covers(ChatTextInputAttributes.block, where: { ($0 as? ChatTextInputTextQuoteAttribute)?.kind == .quote }) {
         result.insert(.quote)

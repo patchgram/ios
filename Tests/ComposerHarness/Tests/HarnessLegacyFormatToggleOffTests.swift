@@ -82,6 +82,28 @@ final class HarnessLegacyFormatToggleOffTests: XCTestCase {
                        "Spoiler over a fully spoilered, partly bold selection did not toggle off: \(content.blocks)")
     }
 
+    /// The "\n" between paragraphs never carries an inline format (the input state rebuilds it without attributes), so
+    /// a selection of several paragraphs is judged by its text.
+    func testBoldTogglesOffOverSeveralParagraphs() throws {
+        var arranged: HarnessLegacy.Arranged?
+        defer { HarnessLegacy.restore(arranged) }
+        let value = try HarnessLegacy.arrange(HarnessContent.plainText("one\ntwo"))
+        arranged = value
+
+        HarnessLegacy.select(value, NSRange(location: 0, length: 7))
+        value.host.panel.formatAttributesBold(self)
+        HarnessEngine.settle(value.root)
+        XCTAssertNotEqual(HarnessLegacy.text(in: HarnessLegacy.content(value), where: { $0.bold }), "",
+                          "precondition: bold was not applied")
+
+        HarnessLegacy.select(value, NSRange(location: 0, length: 7))
+        value.host.panel.formatAttributesBold(self)
+        HarnessEngine.settle(value.root)
+
+        XCTAssertEqual(HarnessLegacy.text(in: HarnessLegacy.content(value), where: { $0.bold }), "",
+                       "Bold over two fully bold paragraphs did not toggle off")
+    }
+
     /// Control: a selection carrying nothing but the one format toggles off.
     func testBoldTogglesOffOverAUniformSelection() throws {
         var arranged: HarnessLegacy.Arranged?

@@ -10,9 +10,19 @@ public func chatTextInputAddFormattingAttribute(_ state: ChatTextInputState, att
         // Ask about this one attribute's own runs: `enumerateAttributes` splits runs wherever any
         // attribute changes, so a selection that is bold throughout but partly italic enumerates as
         // several runs and never "equals" the selection.
+        // The "\n" between two paragraphs never carries an inline attribute (`ChatTextInputState` stores paragraphs and
+        // rebuilds the separators), so inline attributes are judged by the other characters only; otherwise a
+        // selection of several paragraphs could never toggle off. Blocks do mark their inner separators.
+        let inputText = state.inputText
+        let string = inputText.string as NSString
+        let nonSeparators = CharacterSet(charactersIn: "\n").inverted
+        let skipsSeparators = attribute != ChatTextInputAttributes.block && string.rangeOfCharacter(from: nonSeparators, options: [], range: nsRange).location != NSNotFound
         var coversSelection = true
-        state.inputText.enumerateAttribute(attribute, in: nsRange, options: .longestEffectiveRangeNotRequired) { value, _, stop in
+        inputText.enumerateAttribute(attribute, in: nsRange, options: .longestEffectiveRangeNotRequired) { value, range, stop in
             if value == nil {
+                if skipsSeparators && string.rangeOfCharacter(from: nonSeparators, options: [], range: range).location == NSNotFound {
+                    return
+                }
                 coversSelection = false
                 stop.pointee = true
             }
