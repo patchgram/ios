@@ -104,6 +104,7 @@ public final class PeerSelectionControllerImpl: ViewController, PeerSelectionCon
     private var navigationBarEdgeEffectColor: UIColor?
     
     public init(_ params: PeerSelectionControllerParams) {
+        PatchgramDiagnostics.beginOperation("picker.open", key: "peerSelection", ["filters": params.hasFilters, "contacts": params.hasContactSelector])
         self.context = params.context
         self.filter = params.filter
         self.forumPeerId = params.forumPeerId
@@ -482,6 +483,13 @@ public final class PeerSelectionControllerImpl: ViewController, PeerSelectionCon
         if !self.hasFilters {
             self._ready.set(self.peerSelectionNode.ready)
         }
+        PatchgramDiagnostics.operationStep("picker.open", key: "peerSelection", step: "ready", when: self._ready.get(), { [weak self] in
+            var rows = 0
+            self?.peerSelectionNode.chatListNode?.forEachItemNode { _ in
+                rows += 1
+            }
+            return ["visibleRows": rows]
+        })
     }
     
     public override func viewDidDisappear(_ animated: Bool) {
@@ -492,6 +500,7 @@ public final class PeerSelectionControllerImpl: ViewController, PeerSelectionCon
     
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        PatchgramDiagnostics.operationStep("picker.open", key: "peerSelection", step: "appeared")
         
         self.peerSelectionNode.mainContainerNode?.updateEnableAdjacentFilterLoading(true)
     }

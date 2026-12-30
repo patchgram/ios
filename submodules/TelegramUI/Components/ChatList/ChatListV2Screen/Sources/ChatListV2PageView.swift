@@ -72,6 +72,7 @@ final class ChatListV2PageView: UIView {
     init(data: ChatListV2PageData, preloadMargin: CGFloat) {
         self.listView = ChatListV2ListView(preloadMargin: preloadMargin)
         self.data = data
+        PatchgramDiagnostics.beginOperation("chatlist", key: "folder:\(data.filter?.id ?? 0)")
         self.selectionRecognizer = ListViewItemCoreListSelectionRecognizer(list: self.listView.coreList)
 
         super.init(frame: CGRect())
@@ -350,6 +351,7 @@ final class ChatListV2PageView: UIView {
         }
         if !self.hasContent && !update.items.isEmpty {
             self.hasContent = true
+            PatchgramDiagnostics.operationStep("chatlist", key: "folder:\(self.data.filter?.id ?? 0)", step: "content", end: true, ["rows": update.items.count])
             self.onFirstContent?()
         }
         self.contentsReady.set(true)

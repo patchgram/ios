@@ -736,6 +736,10 @@ public final class ChatListSearchContainerNode: SearchDisplayControllerContentNo
     
     override public func searchTextUpdated(text: String) {
         let searchQuery: String? = !text.isEmpty ? text : nil
+        if let searchQuery {
+            // The query's length and hash only: its text stays out of the log.
+            PatchgramDiagnostics.beginOperation("search", key: PatchgramDiagnostics.searchKey(searchQuery), ["len": searchQuery.count])
+        }
 
         if !text.hasPrefix("#") && self.paneContainerNode.currentPaneKey == .publicPosts {
             self.paneContainerNode.requestSelectPane(.chats)

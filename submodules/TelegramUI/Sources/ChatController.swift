@@ -801,6 +801,12 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         self.chatLocation = chatLocation
         self.chatLocationContextHolder = chatLocationContextHolder
         self.subject = subject
+        if case .standard(.default) = mode {
+            // A chat pushed without `navigateToChatController` starts its open here.
+            let diagnosticsKey = PatchgramDiagnostics.chatKey(peerId: chatLocation.peerId, threadId: chatLocation.threadId)
+            PatchgramDiagnostics.beginOperation("chat.open", key: diagnosticsKey, ifNotRunning: true)
+            PatchgramDiagnostics.operationStep("chat.open", key: diagnosticsKey, step: "controller")
+        }
         self.initialTextInputState = initialTextInputState
         self.botStart = botStart
         self.attachBotStart = attachBotStart
@@ -7937,6 +7943,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
 
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        PatchgramDiagnostics.operationStep("chat.open", key: PatchgramDiagnostics.chatKey(peerId: self.chatLocation.peerId, threadId: self.chatLocation.threadId), step: "appeared")
         self.forwardSideListAppearance(.didAppear, animated: animated)
         self.prewarmSideListPanel()
         // The chat's unread counters are on screen again: asked again if it was away.

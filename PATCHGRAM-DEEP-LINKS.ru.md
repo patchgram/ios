@@ -381,8 +381,10 @@
 | `pg://settings/crash-logs` | Журналы сбоев | — |
 | `pg://settings/debug-type` | Меню отладки | — |
 | `pg://settings/device-name` | Изменить имя устройства | — |
+| `pg://settings/diagnostic-logs` | Диагностические логи | — |
 | `pg://settings/experimental-layer-240` | Экспериментальный слой 240 | — |
 | `pg://settings/language` | Язык | — |
+| `pg://settings/logs` | Журналы | — |
 | `pg://settings/lowercase-mode` | Строчные буквы | — |
 | `pg://settings/match-app-language` | Как в приложении | — |
 | `pg://settings/open-original-debug-menu` | Открыть оригинальное меню отладки | — |

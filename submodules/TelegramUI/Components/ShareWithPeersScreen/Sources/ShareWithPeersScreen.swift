@@ -3594,6 +3594,8 @@ public class ShareWithPeersScreen: ViewControllerComponentContainer {
         peerCompletion: @escaping (EnginePeer.Id) -> Void = { _ in }
     ) {
         self.context = context
+        PatchgramDiagnostics.beginOperation("picker.open", key: "shareWithPeers")
+        PatchgramDiagnostics.operationStep("picker.open", key: "shareWithPeers", step: "ready", when: stateContext.ready)
         
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         
@@ -3802,6 +3804,7 @@ public class ShareWithPeersScreen: ViewControllerComponentContainer {
     
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        PatchgramDiagnostics.operationStep("picker.open", key: "shareWithPeers", step: "appeared")
         
         if self.isCustomModal {
             self.view.disablesInteractiveModalDismiss = true

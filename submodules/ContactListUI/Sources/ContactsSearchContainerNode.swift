@@ -675,6 +675,8 @@ public final class ContactsSearchContainerNode: SearchDisplayControllerContentNo
         if text.isEmpty {
             self.searchQuery.set(.single(nil))
         } else {
+            // The query's length and hash only, as in the chat list's search.
+            PatchgramDiagnostics.beginOperation("search", key: PatchgramDiagnostics.searchKey(text), ["len": text.count, "in": "contacts"])
             self.searchQuery.set(.single(text))
         }
     }
@@ -809,6 +811,9 @@ public final class ContactsSearchContainerNode: SearchDisplayControllerContentNo
             self.listNode.transaction(deleteIndices: transition.deletions, insertIndicesAndItems: transition.insertions, updateIndicesAndItems: transition.updates, options: options, updateSizeAndInsets: nil, updateOpaqueState: nil, completion: { [weak self] _ in
                 guard let strongSelf = self else {
                     return
+                }
+                if !query.isEmpty {
+                    PatchgramDiagnostics.operationStep("search", key: PatchgramDiagnostics.searchKey(query), step: isSearching ? "shown.partial.contacts" : "shown.final.contacts", ["empty": emptyResults])
                 }
                 
                 strongSelf.emptyResultsTextNode.attributedText = NSAttributedString(string: strongSelf.presentationData.strings.Contacts_Search_NoResultsQueryDescription(query).string, font: Font.regular(15.0), textColor: strongSelf.presentationData.theme.list.freeTextColor)

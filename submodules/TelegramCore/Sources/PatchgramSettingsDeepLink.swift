@@ -254,6 +254,8 @@ public struct PatchgramSettingsDeepLink: Equatable {
         "settings/proxy": .init(page: "settings", entry: "proxyMode", requiresPremium: false),
         "settings/prefer-cloudflare-domains": .init(page: "settings", entry: "wsProxyPreferCloudflare", requiresPremium: false),
         "settings/experimental-layer-240": .init(page: "settings", entry: "experimentalLayer240", requiresPremium: false),
+        "settings/diagnostic-logs": .init(page: "settings", entry: "diagnosticLogs", requiresPremium: false),
+        "settings/logs": .init(page: "settings", entry: "diagnosticLogsPage", requiresPremium: false),
         "settings/debug-type": .init(page: "settings", entry: "debugType", requiresPremium: false),
         "settings/reset-badge-cache-and-refresh": .init(page: "settings", entry: "refreshBadges", requiresPremium: false),
         "settings/crash-logs": .init(page: "settings", entry: "crashLogs", requiresPremium: false),

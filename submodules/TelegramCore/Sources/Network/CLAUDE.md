@@ -23,6 +23,13 @@ The Rust MTProto engine (engine selection, `RustEngineActions`, and the gates a 
   stayed in memory with its payload, so an upload over 1 GB had the app killed for memory. The entry hands the
   disposable over when it is claimed (`Entry.claim`). Tests: `NetworkRequestGateReleaseTests`.
 
+## Patchgram's diagnostic log (`PatchgramNetworkRequestDiagnostics`)
+
+While Patchgram ▸ Settings ▸ Diagnostic Logs is on, the gate records each request it hands to an engine (`send`, then `done`/`fail`/
+`cancel`, with times, sizes and redacted descriptions) in Patchgram's diagnostic log
+([`docs/patchgram-diagnostic-logs.md`](../../../../docs/patchgram-diagnostic-logs.md)). Off, `add` pays one flag read;
+on, describing a request or an answer runs on the diagnostics queue, never on the engine's.
+
 ## Network telemetry (`NetworkTelemetry`)
 
 TelegramCore records every request of an account's network above the engine (`RecordingNetworkEngine.swift`), so

@@ -582,6 +582,7 @@ public final class PatchgramLegacyShareController: ViewController, ShareCollecti
     }
     
     override public func loadDisplayNode() {
+        PatchgramDiagnostics.beginOperation("picker.open", key: "share", ["design": "old"])
         var fromPublicChannel = false
         var messageCount: Int = 1
         if case let .messages(messages) = self.subject, let message = messages.first, let peer = message.peers[message.id.peerId] as? TelegramChannel, case .broadcast = peer.info {
@@ -1187,10 +1188,12 @@ public final class PatchgramLegacyShareController: ViewController, ShareCollecti
         self.peersDisposable.set((self.peers.get()
         |> deliverOnMainQueue).start(next: { [weak self] next in
             if let strongSelf = self {
+                PatchgramDiagnostics.operationStep("picker.open", key: "share", step: "peers", ["peers": next.0.count])
                 strongSelf.controllerNode.updatePeers(context: strongSelf.currentContext, switchableAccounts: strongSelf.switchableAccounts, peers: next.0, accountPeer: next.1, defaultAction: strongSelf.defaultAction)
             }
         }))
         self._ready.set(self.controllerNode.ready.get())
+        PatchgramDiagnostics.operationStep("picker.open", key: "share", step: "ready", when: self._ready.get())
     }
     
     override public func loadView() {
@@ -2344,6 +2347,7 @@ public final class PatchgramLegacyShareController: ViewController, ShareCollecti
     let didAppearPromise = ValuePromise<Bool>(false, ignoreRepeated: true)
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        PatchgramDiagnostics.operationStep("picker.open", key: "share", step: "appeared")
         
         if !self.animatedIn {
             self.animatedIn = true

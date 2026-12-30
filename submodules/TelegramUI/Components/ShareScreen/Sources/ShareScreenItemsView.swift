@@ -68,6 +68,8 @@ final class ShareScreenItemsView: UIView, UIScrollViewDelegate {
         self.environment = environment
         self.visibleBounds = visibleBounds
         if peers.map(\.id) != self.pagePeers.map(\.id) || isLoading != self.pageLoading {
+            // Once per open: the first list shown while loading and the first loaded one.
+            PatchgramDiagnostics.operationStep("picker.open", key: "share", step: isLoading ? "list.loading" : "list.loaded", ["peers": peers.count, "searching": component.model.isSearching])
             ShareScreenDiagnostics.shared.log("items[\(ObjectIdentifier(self).hashValue)] list peers=\(self.pagePeers.count)->\(peers.count) loading=\(isLoading) filter=\(filterId) searching=\(component.model.isSearching)")
         }
         // New results (another query's, or the remote ones arriving late): rows that stay keep their views

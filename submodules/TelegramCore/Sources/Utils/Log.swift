@@ -85,8 +85,8 @@ public final class Logger {
     
     public var logToFile: Bool = true {
         didSet {
-            let oldEnabled = self.logToConsole || oldValue
-            let newEnabled = self.logToConsole || self.logToFile
+            let oldEnabled = self.logToConsole || self.patchgramForcesFileLog || oldValue
+            let newEnabled = self.logToConsole || self.patchgramForcesFileLog || self.logToFile
             if oldEnabled != newEnabled {
                 NetworkSetLoggingEnabled(newEnabled)
             }
@@ -94,17 +94,35 @@ public final class Logger {
     }
     public var logToConsole: Bool = true {
         didSet {
-            let oldEnabled = self.logToFile || oldValue
-            let newEnabled = self.logToFile || self.logToConsole
+            let oldEnabled = self.writesToFile || oldValue
+            let newEnabled = self.writesToFile || self.logToConsole
             if oldEnabled != newEnabled {
                 NetworkSetLoggingEnabled(newEnabled)
             }
         }
     }
+    /// Patchgram's diagnostic log keeps the file log (MTProto's included) on while it runs, whatever `logToFile`, the
+    /// stored setting, says (`PatchgramDiagnostics`).
+    var patchgramForcesFileLog: Bool = false {
+        didSet {
+            let oldEnabled = self.logToConsole || self.logToFile || oldValue
+            let newEnabled = self.logToConsole || self.logToFile || self.patchgramForcesFileLog
+            if oldEnabled != newEnabled {
+                NetworkSetLoggingEnabled(newEnabled)
+            }
+        }
+    }
+    private var writesToFile: Bool {
+        return self.logToFile || self.patchgramForcesFileLog
+    }
+    static var sharedIfSet: Logger? {
+        return sharedLogger
+    }
     public var redactSensitiveData: Bool = true
     
     public static func setSharedLogger(_ logger: Logger) {
         sharedLogger = logger
+        PatchgramDiagnostics.configure(logsRootPath: logger.rootPath.isEmpty ? "" : logger.rootPath + "/logs")
         setPostboxLogger({ s in
             Logger.shared.log("Postbox", s)
             Logger.shared.shortLog("Postbox", s)
@@ -282,7 +300,7 @@ public final class Logger {
     }
     
     public func log(_ tag: String, _ what: @autoclosure () -> String) {
-        if !self.logToFile && !self.logToConsole {
+        if !self.writesToFile && !self.logToConsole {
             return
         }
         
@@ -304,7 +322,7 @@ public final class Logger {
             print(content)
         }
         
-        if self.logToFile {
+        if self.writesToFile {
             self.queue.async {
                 let content: String
                 if let consoleContent = consoleContent {

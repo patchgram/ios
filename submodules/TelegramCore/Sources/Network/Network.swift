@@ -1078,6 +1078,7 @@ public final class Network: NSObject {
     let requestService: NetworkEngineRequestService
     /// Every request this network sends passes through it; closed once the account is gone (`closeForRemovedAccount`).
     let requestGate = NetworkRequestGate()
+    private let diagnosticsConnectionDisposable = MetaDisposable()
     private let accountRecordRemovalDisposable = MetaDisposable()
     let basePath: String
     private let mainSessionDelegate: NetworkMainSessionDelegate
@@ -1273,6 +1274,25 @@ public final class Network: NSObject {
         super.init()
 
         PatchgramApiLayer.register(self)
+        let diagnosticsAccount = URL(fileURLWithPath: basePath).lastPathComponent
+        self.requestGate.diagnosticsAccount = diagnosticsAccount
+        self.diagnosticsConnectionDisposable.set(self.connectionStatus.start(next: { status in
+            // The state only: a proxy's address stays out of the diagnostic log.
+            let state: String
+            var proxyHasConnectionIssues = false
+            switch status {
+            case .waitingForNetwork:
+                state = "waitingForNetwork"
+            case let .connecting(_, hasIssues):
+                state = "connecting"
+                proxyHasConnectionIssues = hasIssues
+            case .updating:
+                state = "updating"
+            case .online:
+                state = "online"
+            }
+            PatchgramDiagnostics.log("net", "connection", proxyHasConnectionIssues ? ["acc": diagnosticsAccount, "state": state, "proxyIssues": true] : ["acc": diagnosticsAccount, "state": state])
+        }))
         mainSessionDelegate.network = self
         self.requestGate.onDuplicatedKey = { [weak self] service in
             guard let self, service === self.requestService else {
@@ -1489,6 +1509,7 @@ public final class Network: NSObject {
     
     deinit {
         self.livenessMonitor?.stop()
+        self.diagnosticsConnectionDisposable.dispose()
         self.accountRecordRemovalDisposable.dispose()
         self.shouldKeepConnectionDisposable.dispose()
         self.isUserOnlineDisposable.dispose()

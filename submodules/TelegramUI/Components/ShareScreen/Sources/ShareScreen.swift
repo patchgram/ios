@@ -381,6 +381,7 @@ public final class ShareScreen: ViewControllerComponentContainer, ShareCollectib
             contentReady.set(.single(true))
         }
         self.caption = NSAttributedString(string: presetText ?? "")
+        PatchgramDiagnostics.beginOperation("picker.open", key: "share", ["design": "new"])
         ShareScreenDiagnostics.shared.log("sheet open build=\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?") externalShare=\(externalShare) story=\(shareStory != nil)")
         super.init(context: context, component: ShareScreenComponent(model: self.model, sender: self.sender, externalShare: externalShare, initialCaption: self.caption, hasStory: shareStory != nil, animateOut: self.animateOut), navigationBarAppearance: .none, statusBarStyle: .ignore, theme: forceTheme.map { .custom($0) } ?? .default, updatedPresentationData: updatedPresentationData)
         self.navigationPresentation = .flatModal

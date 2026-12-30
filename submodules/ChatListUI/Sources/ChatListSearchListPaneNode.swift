@@ -1682,10 +1682,16 @@ final class GlobalPeerSearchContext {
             } else {
                 queryContext = QueryContext()
                 self.queryContexts[searchKey] = queryContext
+                let diagnosticsKey = PatchgramDiagnostics.searchKey(query)
+                let diagnosticsScope = "\(scope)"
+                PatchgramDiagnostics.operationStep("search", key: diagnosticsKey, step: "peers.request.\(diagnosticsScope)")
                 queryContext.disposable.set((engine.contacts.searchRemotePeers(
                     query: query,
                     scope: scope
                 )
+                |> afterNext { _ in
+                    PatchgramDiagnostics.operationStep("search", key: diagnosticsKey, step: "peers.answer.\(diagnosticsScope)")
+                }
                 |> delay(0.4, queue: Queue.mainQueue())
                 |> deliverOn(self.queue)).start(next: { [weak queryContext] value in
                     guard let queryContext else {
@@ -2959,13 +2965,21 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     context.engine.accountData.addAppLogEvent(type: "search_global_query")
                 }
 
-                let searchSignals: [Signal<(SearchMessagesResult, SearchMessagesState), NoError>]
+                var searchSignals: [Signal<(SearchMessagesResult, SearchMessagesState), NoError>]
 
                 if key == .globalPosts {
                     searchSignals = [context.engine.messages.searchMessages(location: .general(scope: .globalPosts(allowPaidStars: approvedGlobalPostQueryState?.price), groupId: nil, tags: nil, minDate: nil, maxDate: nil, folderId: nil, communityId: nil), query: finalQuery, state: nil, limit: 50)]
                 } else {
                     searchSignals = searchLocations.map { searchLocation in
                         return context.engine.messages.searchMessages(location: searchLocation, query: finalQuery, state: nil, limit: 50)
+                    }
+                }
+                let diagnosticsKey = PatchgramDiagnostics.searchKey(finalQuery)
+                let diagnosticsPane = "\(key)"
+                PatchgramDiagnostics.operationStep("search", key: diagnosticsKey, step: "messages.request.\(diagnosticsPane)")
+                searchSignals = searchSignals.map { signal in
+                    return signal |> afterNext { _ in
+                        PatchgramDiagnostics.operationStep("search", key: diagnosticsKey, step: "messages.answer.\(diagnosticsPane)")
                     }
                 }
 
@@ -3621,6 +3635,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                         }
                         updatedMap[i] = ChatListSearchMessagesContext(result: previous.result, loadMoreIndex: last.index)
                         isSearching = true
+                        PatchgramDiagnostics.log("search", "loadMore", ["loaded": previous.result.messages.count])
 
                         if previous.result.hasMore {
                             break
@@ -5744,6 +5759,10 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
 
             self.listNode?.transaction(deleteIndices: transition.deletions, insertIndicesAndItems: transition.insertions, updateIndicesAndItems: transition.updates, options: options, updateSizeAndInsets: nil, updateOpaqueState: nil, completion: { [weak self] _ in
                 if let strongSelf = self {
+                    if let query = transition.query, !query.isEmpty, transition.displayingResults {
+                        // What the user sees of this query in this tab: the first results, then the final ones.
+                        PatchgramDiagnostics.operationStep("search", key: PatchgramDiagnostics.searchKey(query), step: "\(transition.isLoading ? "shown.partial" : "shown.final").\(strongSelf.key)", ["empty": transition.isEmpty])
+                    }
                     let searchOptions = strongSelf.searchOptionsValue
                     strongSelf.listNode?.isHidden = strongSelf.tagMask == .photoOrVideo && (strongSelf.searchQueryValue ?? "").isEmpty
                     strongSelf.mediaNode?.isHidden = !(strongSelf.listNode?.isHidden ?? true)

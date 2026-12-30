@@ -205,6 +205,7 @@ written here hold everywhere. `C/` is `submodules/TelegramUI/Components/`.
 | Link downloader, file rename | `submodules/PatchgramChatFeatures/CLAUDE.md` |
 | Storage Usage's other data | `C/StorageUsageScreen/CLAUDE.md` |
 | Usage examples | `C/PatchgramUsageExampleScreen/CLAUDE.md` |
+| Diagnostic logs (request and screen timings, the archive) | [`docs/patchgram-diagnostic-logs.md`](docs/patchgram-diagnostic-logs.md) |
 | Gift manager | `C/PeerInfo/PeerInfoVisualMediaPaneNode/CLAUDE.md` |
 | Read actions, multipanel, edit text when forwarding | `submodules/TelegramUI/Sources/Chat/CLAUDE.md` |
 | Show touches, unlimited pinned chats, restriction reasons, hide my story view, device name | `submodules/PatchgramPreferences/CLAUDE.md` |

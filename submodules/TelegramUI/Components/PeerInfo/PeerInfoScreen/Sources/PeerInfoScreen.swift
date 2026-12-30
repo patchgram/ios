@@ -3350,6 +3350,9 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
 
     private func updateData(_ data: PeerInfoScreenData) {
         let previousData = self.data
+        if previousData == nil && !self.isSettings {
+            PatchgramDiagnostics.operationStep("profile.open", key: "\(self.peerId.toInt64())", step: "data")
+        }
         if !self.didPreloadShareTheme, let peer = data.peer, peer.id != self.context.account.peerId, let addressName = peer.addressName, !addressName.isEmpty {
             self.didPreloadShareTheme = true
             self.shareThemePreloadDisposable.set(QrStudioScreen.preloadTheme(context: self.context, peerId: peer.id))
@@ -6861,9 +6864,15 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             |> map { a, b, c in
                 return a && b && c
             }
+            let diagnosticsKey = self.isSettings ? nil : "\(self.peerId.toInt64())"
             self._ready.set(combinedSignal
             |> filter { $0 }
-            |> take(1))
+            |> take(1)
+            |> afterNext { _ in
+                if let diagnosticsKey {
+                    PatchgramDiagnostics.operationStep("profile.open", key: diagnosticsKey, step: "ready", end: true)
+                }
+            })
         }
     }
     
@@ -7644,6 +7653,9 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
         self.hidesSavedMessagesChats = hidesSavedMessagesChats
         self.updatedPresentationData = updatedPresentationData
         self.peerId = peerId
+        if !isSettings {
+            PatchgramDiagnostics.beginOperation("profile.open", key: "\(peerId.toInt64())")
+        }
         self.avatarInitiallyExpanded = avatarInitiallyExpanded
         self.isOpenedFromChat = isOpenedFromChat
         self.reactionSourceMessageId = reactionSourceMessageId
@@ -8411,6 +8423,9 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
     
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        if !self.isSettings {
+            PatchgramDiagnostics.operationStep("profile.open", key: "\(self.peerId.toInt64())", step: "appeared")
+        }
 
         if !self.isSettings && !self.isMyProfile && self.peerId.namespace == Namespaces.Peer.CloudUser && self.peerId != self.context.account.peerId {
             let _ = self.context.engine.messages.patchgramNoteChatOpened(peerId: self.peerId, threadId: nil).startStandalone()

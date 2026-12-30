@@ -61,6 +61,9 @@ final class NetworkRequestGate {
         }
     }
 
+    /// The account's directory name, which names the account of each request in the diagnostic log.
+    var diagnosticsAccount: String = ""
+
     private let lock = NSLock()
     private var isClosed = false
     private var nextId = 0
@@ -91,11 +94,13 @@ final class NetworkRequestGate {
         self.pending[id] = entry
         self.lock.unlock()
 
+        // Patchgram's diagnostic log (`PatchgramDiagnostics`); off, this is the only cost.
+        let diagnostics = PatchgramDiagnostics.isEnabled ? PatchgramNetworkRequestDiagnostics(request: request, account: self.diagnosticsAccount) : nil
         let forwarded = NetworkEngineRequest(
             payload: request.payload,
             metadata: request.metadata,
             shortMetadata: request.shortMetadata,
-            parse: request.parse,
+            parse: diagnostics.map { $0.wrapParse(request.parse) } ?? request.parse,
             options: request.options,
             shouldContinueAfterError: { context in
                 return request.shouldContinueAfterError(context)
@@ -110,6 +115,7 @@ final class NetworkRequestGate {
                        failure.error.errorDescription == "AUTH_KEY_DUPLICATED", let service {
                         self?.onDuplicatedKey?(service)
                     }
+                    diagnostics?.completed(result)
                     request.completed(result)
                 }
             }
@@ -124,6 +130,7 @@ final class NetworkRequestGate {
             if claimed {
                 self?.remove(id)
                 cancel?.dispose()
+                diagnostics?.cancelled()
             }
         }
     }

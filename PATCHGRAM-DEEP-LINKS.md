@@ -381,8 +381,10 @@
 | `pg://settings/crash-logs` | Crash Logs | — |
 | `pg://settings/debug-type` | Debug Type | — |
 | `pg://settings/device-name` | Change Device Name | — |
+| `pg://settings/diagnostic-logs` | Diagnostic Logs | — |
 | `pg://settings/experimental-layer-240` | Experimental Layer 240 | — |
 | `pg://settings/language` | Language | — |
+| `pg://settings/logs` | Logs | — |
 | `pg://settings/lowercase-mode` | Lowercase mode | — |
 | `pg://settings/match-app-language` | Match app language | — |
 | `pg://settings/open-original-debug-menu` | Open original debug menu | — |

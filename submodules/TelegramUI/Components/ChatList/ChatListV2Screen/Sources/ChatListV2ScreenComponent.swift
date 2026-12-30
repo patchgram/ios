@@ -735,6 +735,7 @@ final class ChatListV2ScreenComponent: Component {
         /// nothing to switch to; a pending switch that this one replaces has its completion run first, when this one's
         /// does (the tab of the selected folder replaces nothing).
         func switchToFolder(_ id: ChatListV2FolderId, completion ownCompletion: (() -> Void)? = nil) {
+            PatchgramDiagnostics.log("chatlist", "folder.switch", ["folder": "\(id)"])
             guard let component = self.component else {
                 ownCompletion?()
                 return

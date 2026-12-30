@@ -107,6 +107,7 @@ class ContactSelectionControllerImpl: ViewController, ContactSelectionController
     var getCurrentSendMessageContextMediaPreview: (() -> ChatSendMessageContextScreenMediaPreview?)?
     
     init(_ params: ContactSelectionControllerParams) {
+        PatchgramDiagnostics.beginOperation("picker.open", key: "contactSelection")
         self.context = params.context
         self.style = params.style
         self.mode = params.mode
@@ -358,6 +359,13 @@ class ContactSelectionControllerImpl: ViewController, ContactSelectionController
             isPeerEnabled: self.isPeerEnabled
         )
         self._ready.set(self.contactsNode.contactListNode.ready)
+        PatchgramDiagnostics.operationStep("picker.open", key: "contactSelection", step: "ready", when: self._ready.get(), { [weak self] in
+            var rows = 0
+            self?.contactsNode.contactListNode.listNode.forEachItemNode { _ in
+                rows += 1
+            }
+            return ["visibleRows": rows]
+        })
         
         self.contactsNode.navigationBar = self.navigationBar
         
@@ -441,6 +449,7 @@ class ContactSelectionControllerImpl: ViewController, ContactSelectionController
     
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        PatchgramDiagnostics.operationStep("picker.open", key: "contactSelection", step: "appeared")
         
         self.viewDidAppear(completion: {})
     }

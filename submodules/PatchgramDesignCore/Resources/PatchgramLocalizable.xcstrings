@@ -14702,6 +14702,86 @@
           }
         }
       }
+    },
+    "Diagnostic Logs": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Диагностические логи"
+          }
+        }
+      }
+    },
+    "Couldn't create the archive.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать архив."
+          }
+        }
+      }
+    },
+    "Logs every request with its time and answer, and how long chats, search and pickers take to open. Turn on, repeat the problem, send the file from Logs.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пишет каждый запрос с временем и ответом и сколько открываются чаты, поиск и окна выбора. Включите, повторите проблему, отправьте файл из «Логов»."
+          }
+        }
+      }
+    },
+    "DIAGNOSTIC LOGS": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ДИАГНОСТИЧЕСКИЕ ЛОГИ"
+          }
+        }
+      }
+    },
+    "No logs yet. Turn on Diagnostic Logs and repeat the problem.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Логов пока нет. Включите «Диагностические логи» и повторите проблему."
+          }
+        }
+      }
+    },
+    "One file per launch with Diagnostic Logs on. It is shared as a zip with a summary, the timings and Telegram's MTProto log of that time.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Один файл на каждый запуск с включёнными логами. Отправляется zip-архивом: сводка, замеры и лог MTProto за это время."
+          }
+        }
+      }
+    },
+    "Share All": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить все"
+          }
+        }
+      }
+    },
+    "Delete all diagnostic logs?": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить все диагностические логи?"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

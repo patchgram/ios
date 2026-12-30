@@ -22,6 +22,8 @@ import ChatMessageNotificationItem
 import FaceScanScreen
 
 public func navigateToChatControllerImpl(_ params: NavigateToChatControllerParams) {
+    let diagnosticsKey = PatchgramDiagnostics.chatKey(peerId: params.chatLocation.peerId, threadId: params.chatLocation.threadId)
+    PatchgramDiagnostics.beginOperation("chat.open", key: diagnosticsKey)
     if case let .peer(peer) = params.chatLocation {
         let _ = params.context.engine.peers.ensurePeerIsLocallyAvailable(peer: peer).startStandalone()
     }
@@ -81,6 +83,7 @@ public func navigateToChatControllerImpl(_ params: NavigateToChatControllerParam
     // as a topic list once) beats every search tap hanging.
     |> timeout(1.0, queue: Queue.mainQueue(), alternate: .single((false, false)))
     ).start(next: { viewForumAsMessages, requiresAgeVerification in
+        PatchgramDiagnostics.operationStep("chat.open", key: diagnosticsKey, step: "route")
         // The reads above run on the postbox queue and can resolve seconds after the tap when that
         // queue is busy. The caller knows whether anyone still wants this navigation.
         if let shouldProceed = params.shouldProceed, !shouldProceed() {

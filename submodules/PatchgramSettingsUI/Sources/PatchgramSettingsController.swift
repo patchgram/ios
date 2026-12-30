@@ -7702,6 +7702,8 @@ private final class PatchgramSettingsPageArguments {
     var openCrashLogs: () -> Void = {}
     var refreshBadges: () -> Void = {}
     var updateExperimentalLayer240: (Bool) -> Void = { _ in }
+    var updateDiagnosticLogs: (Bool) -> Void = { _ in }
+    var openDiagnosticLogs: () -> Void = {}
     let openOriginalDebug: () -> Void
 
     init(openProfiles: @escaping () -> Void, updateMenuLanguageAutomatic: @escaping (Bool) -> Void, updateLowercaseInterface: @escaping (Bool) -> Void, presentLanguagePicker: @escaping (PatchgramMenuLanguage) -> Void, presentProxyModePicker: @escaping (PatchgramProxyMode) -> Void, updateWsProxyPreferCloudflare: @escaping (Bool) -> Void, updateDebugClicks: @escaping (Int) -> Void, presentDebugTypePicker: @escaping (Bool) -> Void, openOriginalDebug: @escaping () -> Void) {
@@ -7738,6 +7740,7 @@ private enum PatchgramSettingsPageSection: Int32 {
     case debugType
     case badges
     case apiLayer
+    case diagnostics
 }
 
 private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
@@ -7754,6 +7757,9 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
     case wsProxyFooter
     case experimentalLayer240(Bool)
     case experimentalLayer240Footer
+    case diagnosticLogs(Bool)
+    case diagnosticLogsPage
+    case diagnosticLogsFooter
     case debugClicksHeader
     case debugClicks(Int)
     case debugClicksFooter
@@ -7772,6 +7778,8 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             return PatchgramSettingsPageSection.proxy.rawValue
         case .experimentalLayer240, .experimentalLayer240Footer:
             return PatchgramSettingsPageSection.apiLayer.rawValue
+        case .diagnosticLogs, .diagnosticLogsPage, .diagnosticLogsFooter:
+            return PatchgramSettingsPageSection.diagnostics.rawValue
         case .debugClicksHeader, .debugClicks, .debugClicksFooter:
             return PatchgramSettingsPageSection.debugClicks.rawValue
         case .refreshBadges:
@@ -7823,6 +7831,12 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             return 18
         case .experimentalLayer240Footer:
             return 19
+        case .diagnosticLogs:
+            return 20
+        case .diagnosticLogsPage:
+            return 21
+        case .diagnosticLogsFooter:
+            return 22
         }
     }
 
@@ -7839,6 +7853,12 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             return 85
         case .experimentalLayer240Footer:
             return 86
+        case .diagnosticLogs:
+            return 87
+        case .diagnosticLogsPage:
+            return 88
+        case .diagnosticLogsFooter:
+            return 89
         default:
             return (self.stableId >= 4 ? self.stableId + 1 : self.stableId) * 10
         }
@@ -7903,6 +7923,14 @@ private enum PatchgramSettingsPageEntry: ItemListNodeEntry {
             })
         case .experimentalLayer240Footer:
             return ItemListTextItem(presentationData: presentationData, text: .plain(patchgramLocalized("API layer 240 instead of 236, for two-camera round videos. Reconnects every account.")), sectionId: self.section)
+        case let .diagnosticLogs(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: patchgramLocalized("Diagnostic Logs"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.updateDiagnosticLogs(value)
+            })
+        case .diagnosticLogsPage:
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: patchgramLocalized("Logs"), label: "", sectionId: self.section, style: .blocks, action: arguments.openDiagnosticLogs)
+        case .diagnosticLogsFooter:
+            return ItemListTextItem(presentationData: presentationData, text: .plain(patchgramLocalized("Logs every request with its time and answer, and how long chats, search and pickers take to open. Turn on, repeat the problem, send the file from Logs.")), sectionId: self.section)
         case .debugClicksHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: patchgramLocalized("DEBUG"), sectionId: self.section)
         case let .debugClicks(value):
@@ -8046,6 +8074,14 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
         PatchgramApiLayer.setExperimentalLayerEnabled(value)
     }
 
+    // Off by default, stored on this device; it keeps Telegram's file log on while it runs (`PatchgramDiagnostics`).
+    arguments.updateDiagnosticLogs = { value in
+        PatchgramDiagnostics.setEnabled(value)
+    }
+    arguments.openDiagnosticLogs = {
+        pushControllerImpl?(patchgramDiagnosticLogsController(context: context))
+    }
+
     // Search inside this section. Premium-only rows never enter `entries` for an account without
     // them, so an empty query and a matching one are equally unable to surface a paid switch.
     let search = PatchgramSettingsSectionSearch()
@@ -8054,10 +8090,11 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
         context.sharedContext.presentationData,
         patchgramSettingsSignal(accountManager: context.sharedContext.accountManager),
         search.state,
-        PatchgramApiLayer.experimentalLayerEnabledSignal
+        PatchgramApiLayer.experimentalLayerEnabledSignal,
+        PatchgramDiagnostics.enabledSignal
     )
     |> deliverOnMainQueue
-    |> map { presentationData, sharedData, searchState, experimentalLayer240 -> (ItemListControllerState, (ItemListNodeState, Any)) in
+    |> map { presentationData, sharedData, searchState, experimentalLayer240, diagnosticLogs -> (ItemListControllerState, (ItemListNodeState, Any)) in
         let settings = sharedData
         patchgramSetMenuLanguage(settings.effectiveMenuLanguage(baseLanguageCode: presentationData.strings.baseLanguageCode))
 
@@ -8079,6 +8116,9 @@ private func patchgramSettingsPageController(context: AccountContext, deepLinkEn
         }
         entries.append(.experimentalLayer240(experimentalLayer240))
         entries.append(.experimentalLayer240Footer)
+        entries.append(.diagnosticLogs(diagnosticLogs))
+        entries.append(.diagnosticLogsPage)
+        entries.append(.diagnosticLogsFooter)
         entries.append(.debugClicksHeader)
         entries.append(.debugClicks(Int(settings.debugActivationClicks)))
         entries.append(.debugClicksFooter)
@@ -8559,6 +8599,9 @@ extension PatchgramSettingsPageEntry: PatchgramDeepLinkEntry {
         case .wsProxyPreferCloudflare: return "wsProxyPreferCloudflare"
         case .experimentalLayer240: return "experimentalLayer240"
         case .experimentalLayer240Footer: return "experimentalLayer240Footer"
+        case .diagnosticLogs: return "diagnosticLogs"
+        case .diagnosticLogsPage: return "diagnosticLogsPage"
+        case .diagnosticLogsFooter: return "diagnosticLogsFooter"
         case .wsProxyFooter: return "wsProxyFooter"
         case .debugClicksHeader: return "debugClicksHeader"
         case .debugClicks: return "debugClicks"

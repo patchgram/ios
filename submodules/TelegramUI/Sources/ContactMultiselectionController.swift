@@ -95,6 +95,7 @@ class ContactMultiselectionControllerImpl: ViewController, ContactMultiselection
     }
     
     init(_ params: ContactMultiselectionControllerParams) {
+        PatchgramDiagnostics.beginOperation("picker.open", key: "contactMultiselection")
         self.params = params
         self.context = params.context
         self.mode = params.mode
@@ -214,6 +215,10 @@ class ContactMultiselectionControllerImpl: ViewController, ContactMultiselection
         }
         
         self._ready.set(combineLatest(self._listReady.get(), self._limitsReady.get(), self._peersReady.get()) |> map { $0 && $1 && $2 })
+        PatchgramDiagnostics.operationStep("picker.open", key: "contactMultiselection", step: "list", when: self._listReady.get())
+        PatchgramDiagnostics.operationStep("picker.open", key: "contactMultiselection", step: "limits", when: self._limitsReady.get())
+        PatchgramDiagnostics.operationStep("picker.open", key: "contactMultiselection", step: "peers", when: self._peersReady.get())
+        PatchgramDiagnostics.operationStep("picker.open", key: "contactMultiselection", step: "ready", when: self._ready.get())
     }
     
     required init(coder aDecoder: NSCoder) {
@@ -787,6 +792,7 @@ class ContactMultiselectionControllerImpl: ViewController, ContactMultiselection
     
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        PatchgramDiagnostics.operationStep("picker.open", key: "contactMultiselection", step: "appeared")
         
         if let presentationArguments = self.presentationArguments as? ViewControllerPresentationArguments, !self.didPlayPresentationAnimation {
             self.didPlayPresentationAnimation = true

@@ -4899,6 +4899,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
                 // Where the chat opened and what holds it there (#249: a chat opened with empty space under its newest
                 // messages). The list logs a gap a strict hold opens later on as "ChatScrollHold: gap".
                 if case .Initial = transition.reason {
+                    PatchgramDiagnostics.operationStep("chat.open", key: PatchgramDiagnostics.chatKey(peerId: strongSelf.chatLocation.peerId, threadId: strongSelf.chatLocation.threadId), step: "history.initial", ["items": transition.insertItems.count])
                     let target = transition.scrollToItem.flatMap { "\($0.index) \($0.position) hold=\($0.hold)" } ?? "none"
                     Logger.shared.log("ChatScrollHold", "open peer=\(strongSelf.chatLocation.peerId.flatMap { "\($0.toInt64())" } ?? "nil") thread=\(strongSelf.chatLocation.threadId.flatMap { "\($0)" } ?? "nil") scroll=\(transition.scrollKind?.rawValue ?? "none") target=\(target) | \(strongSelf.listView.scrollHoldLogDescription)")
                 }
@@ -5064,6 +5065,16 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
                         }
                     }
                     strongSelf.loadState = loadState
+                    let diagnosticsStep: String
+                    switch loadState {
+                    case .loading:
+                        diagnosticsStep = "load.loading"
+                    case .messages:
+                        diagnosticsStep = "load.messages"
+                    case .empty:
+                        diagnosticsStep = "load.empty"
+                    }
+                    PatchgramDiagnostics.operationStep("chat.open", key: PatchgramDiagnostics.chatKey(peerId: strongSelf.chatLocation.peerId, threadId: strongSelf.chatLocation.threadId), step: diagnosticsStep)
                     let isAnimated = animated || transition.animateIn || animateIn
                     strongSelf.loadStateUpdated?(loadState, isAnimated)
                     for f in strongSelf.additionalLoadStateUpdated {
