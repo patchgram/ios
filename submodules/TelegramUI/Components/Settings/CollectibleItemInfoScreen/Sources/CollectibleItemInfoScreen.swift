@@ -667,6 +667,8 @@ private final class CollectibleItemInfoScreenComponent: Component {
                     )),
                     style: .glass,
                     backgroundColor: .color(environment.theme.list.modalPlainBackgroundColor),
+                    // The purchase-date price arrives after the first layout and can add a line to the text.
+                    followContentSizeChanges: true,
                     animateOut: self.sheetAnimateOut
                 )),
                 environment: {
