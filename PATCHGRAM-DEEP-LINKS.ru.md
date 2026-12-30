@@ -174,9 +174,11 @@
 | `pg://appearance/all-chats-title` | Название «Все чаты» | — |
 | `pg://appearance/bad-trip-mode` | Bad Trip Mode | — |
 | `pg://appearance/black-hole` | Чёрная дыра | — |
+| `pg://appearance/calls-tab` | Вкладка звонков | — |
 | `pg://appearance/camera-in-gallery` | Камера в галерее | — |
 | `pg://appearance/camera-preview-in-gallery` | Превью камеры в галерее | — |
 | `pg://appearance/chats-at-bottom` | Чаты снизу | — |
+| `pg://appearance/contacts-tab` | Вкладка контактов | — |
 | `pg://appearance/customize-money` | Оформление Money | — |
 | `pg://appearance/disable-ads` | Отключить рекламу | Yes |
 | `pg://appearance/disable-badge-effect` | Отключить эффект значка | — |
@@ -192,6 +194,7 @@
 | `pg://appearance/hide-suggested` | Скрыть предлагаемые | — |
 | `pg://appearance/include-archive` | Учитывать архив | — |
 | `pg://appearance/my-badges` | Мои значки | — |
+| `pg://appearance/news-tab` | Вкладка новостей | — |
 | `pg://appearance/notifications-badge` | Бейдж уведомлений | — |
 | `pg://appearance/old-design` | Старый дизайн | — |
 | `pg://appearance/open-last-folder` | Открывать последнюю папку | — |
@@ -202,12 +205,9 @@
 | `pg://appearance/recent-chats-mode` | Режим недавних чатов | — |
 | `pg://appearance/recent-chats-types` | Типы чатов | — |
 | `pg://appearance/settings-menu` | Меню настроек | — |
-| `pg://appearance/show-calls-tab` | Показывать вкладку звонков | — |
-| `pg://appearance/show-contacts-tab` | Показывать вкладку контактов | — |
-| `pg://appearance/show-news-tab` | Показывать вкладку новостей | — |
-| `pg://appearance/show-tab-names` | Показывать названия вкладок | — |
 | `pg://appearance/smaller-spacing` | Уменьшенные отступы | — |
 | `pg://appearance/suggested-reactions` | Suggested Reactions | — |
+| `pg://appearance/tab-names` | Названия вкладок | — |
 | `pg://appearance/telegram-suggestions` | Подсказки Telegram | — |
 | `pg://appearance/triple-tap-reaction` | Реакция по тройному нажатию | — |
 | `pg://appearance/wide-tab-bar` | Широкая панель вкладок | — |

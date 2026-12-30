@@ -174,9 +174,11 @@
 | `pg://appearance/all-chats-title` | All chats title | — |
 | `pg://appearance/bad-trip-mode` | Bad Trip Mode | — |
 | `pg://appearance/black-hole` | Black Hole | — |
+| `pg://appearance/calls-tab` | Calls Tab | — |
 | `pg://appearance/camera-in-gallery` | Camera in Gallery | — |
 | `pg://appearance/camera-preview-in-gallery` | Camera Preview in Gallery | — |
 | `pg://appearance/chats-at-bottom` | Chats at Bottom | — |
+| `pg://appearance/contacts-tab` | Contacts Tab | — |
 | `pg://appearance/customize-money` | Customize Money | — |
 | `pg://appearance/disable-ads` | Disable ads | Yes |
 | `pg://appearance/disable-badge-effect` | Disable Badge Effect | — |
@@ -192,6 +194,7 @@
 | `pg://appearance/hide-suggested` | Hide Suggested | — |
 | `pg://appearance/include-archive` | Include Archive | — |
 | `pg://appearance/my-badges` | My Badges | — |
+| `pg://appearance/news-tab` | News Tab | — |
 | `pg://appearance/notifications-badge` | Notifications Badge | — |
 | `pg://appearance/old-design` | Old Design | — |
 | `pg://appearance/open-last-folder` | Open Last Folder | — |
@@ -202,12 +205,9 @@
 | `pg://appearance/recent-chats-mode` | Recent Chats mode | — |
 | `pg://appearance/recent-chats-types` | Recent chats types | — |
 | `pg://appearance/settings-menu` | Settings menu | — |
-| `pg://appearance/show-calls-tab` | Show Calls Tab | — |
-| `pg://appearance/show-contacts-tab` | Show Contacts Tab | — |
-| `pg://appearance/show-news-tab` | Show News Tab | — |
-| `pg://appearance/show-tab-names` | Show Tab Names | — |
 | `pg://appearance/smaller-spacing` | Smaller spacing | — |
 | `pg://appearance/suggested-reactions` | Suggested Reactions | — |
+| `pg://appearance/tab-names` | Tab Names | — |
 | `pg://appearance/telegram-suggestions` | Telegram's suggestions | — |
 | `pg://appearance/triple-tap-reaction` | Triple-Tap Reaction | — |
 | `pg://appearance/wide-tab-bar` | Wide Tab bar | — |

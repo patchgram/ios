@@ -18,7 +18,6 @@ UNLISTED = {
     'accounts/manage-list-accounts/hide-accounts',
     'appearance/chat-list-beside-chats',
     'appearance/new-design/profile-design',
-    'appearance/show-feed-tab',
     'appearance/snowfall',
     'messages/send-photos-in-hd',
     'misc/download-tik-tok-from-link',
@@ -90,7 +89,7 @@ for path in paths {
     require(link.isAvailable)
     PatchgramRuntime.premiumActive = false
 }
-require(PatchgramSettingsDeepLink.parse("pg://appearance/show-contacts-tab")!.entry == "showContactsTab")
+require(PatchgramSettingsDeepLink.parse("pg://appearance/contacts-tab")!.entry == "showContactsTab")
 require(PatchgramSettingsDeepLink.parse("pg://appearance/chats-channels/disable-custom-background")!.page == "appearance/chats-channels")
 let besideChats = PatchgramSettingsDeepLink.parse("pg://appearance/chats-channels/chat-list-beside-chats")!
 require(besideChats.page == "appearance/chats-channels")
@@ -115,7 +114,7 @@ for (path, entry) in giftTwoStepEntries {
 }
 require(PatchgramSettingsDeepLink.parse("pg://messages/shot")!.entry == "shot")
 require(!PatchgramSettingsDeepLink.parse("pg://appearance/disable-ads")!.isAvailable)
-for bad in ["pg://unknown/setting", "https://appearance/show-contacts-tab", "pg://user@appearance/show-contacts-tab", "pg://appearance:80/show-contacts-tab", "pg://appearance/show-contacts-tab?value=1", "pg://appearance/show-contacts-tab#x", "pg://messages/shot/theme", "pg://appearance/chats-channels/../disable-ads"] {
+for bad in ["pg://unknown/setting", "https://appearance/contacts-tab", "pg://user@appearance/contacts-tab", "pg://appearance:80/contacts-tab", "pg://appearance/contacts-tab?value=1", "pg://appearance/contacts-tab#x", "pg://messages/shot/theme", "pg://appearance/chats-channels/../disable-ads"] {
     require(PatchgramSettingsDeepLink.parse(bad) == nil)
 }
 print("PASS: \\(paths.count) routes, aliases, premium gate and invalid input")

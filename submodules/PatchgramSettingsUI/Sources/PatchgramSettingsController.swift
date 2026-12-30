@@ -4754,21 +4754,21 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
         case let .tabsPreview(state):
             return PatchgramTabsPreviewItem(context: arguments.context, presentationData: presentationData, state: state, sectionId: self.section)
         case let .showContactsTab(value):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramAccounts", theme: presentationData.theme), title: patchgramLocalized("Show Contacts Tab"), value: value, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramAccounts", theme: presentationData.theme), title: patchgramLocalized("Contacts Tab"), value: value, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateShowContactsTab(value)
             })
         case let .showCallsTab(value):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramPhone", theme: presentationData.theme), title: patchgramLocalized("Show Calls Tab"), value: value, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramPhone", theme: presentationData.theme), title: patchgramLocalized("Calls Tab"), value: value, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateShowCallsTab(value)
             })
         case let .showNewsTab(value):
             // An outline of the News tab's own icon (the tab itself keeps the filled one).
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramNewsOutline", theme: presentationData.theme), title: patchgramLocalized("Show News Tab"), value: value, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramNewsOutline", theme: presentationData.theme), title: patchgramLocalized("News Tab"), value: value, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
                 PatchgramTabBar.showNewsTab = value
                 let _ = updatePatchgramSettingsInteractively(accountManager: arguments.context.sharedContext.accountManager, { $0.withUpdatedShowNewsTab(value) }).start()
             })
         case let .showTabNames(value):
-            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramText", theme: presentationData.theme), title: patchgramLocalized("Show Tab Names"), value: value, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramText", theme: presentationData.theme), title: patchgramLocalized("Tab Names"), value: value, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateShowTabNames(value)
             })
         case let .wideTabBar(value):

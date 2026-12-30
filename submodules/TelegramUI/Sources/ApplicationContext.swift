@@ -191,7 +191,7 @@ final class AuthorizedApplicationContext {
         self.showCallsTab = showCallsTab
         // `context.isPremium` is the stored account peer's from the context's creation (`AccountInitialData.premium`), so
         // under `news_feed = premium` a Premium account's tab bar is built with News, not given it once the peer is read.
-        // Patchgram: Appearance ▸ Tabs ▸ Show News Tab decides it alone, whatever `news_feed` and Premium say (the user's
+        // Patchgram: Appearance ▸ Tabs ▸ News Tab decides it alone, whatever `news_feed` and Premium say (the user's
         // call); only a build with the feed API parked has no tab.
         self.showNewsTab = PatchgramTabBar.showNewsTab && newsFeedApiIsAvailable
         // Before the root controller: its chat list comes from the factory, which follows this decision.
@@ -924,7 +924,7 @@ final class AuthorizedApplicationContext {
             }
         })
 
-        // Patchgram: the News tab follows Show News Tab alone, not `news_feed` and the account's Premium status.
+        // Patchgram: the News tab follows News Tab alone, not `news_feed` and the account's Premium status.
         self.showNewsTabDisposable = (patchgramSettingsSignal(accountManager: context.sharedContext.accountManager)
         |> map { settings -> Bool in
             return settings.showNewsTab && newsFeedApiIsAvailable

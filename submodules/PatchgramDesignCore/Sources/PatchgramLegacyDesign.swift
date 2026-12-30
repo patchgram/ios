@@ -141,7 +141,7 @@ public final class PatchgramTabBar {
         }
     }
 
-    /// "Show News Tab", read synchronously when the root tabs are first built. The tab is shown whether or not the
+    /// "News Tab", read synchronously when the root tabs are first built. The tab is shown whether or not the
     /// server offers the feed to the account (the user's call): without it the feed shows its error row.
     public static var showNewsTab: Bool = {
         if let value = UserDefaults.standard.object(forKey: "patchgram.appearance.showNewsTab") as? NSNumber {

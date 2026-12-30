@@ -257,7 +257,7 @@ final class NewsFeedSupportTests: XCTestCase {
         XCTAssertEqual(isNewsFeedEnabled(appConfiguration: self.configuration(.string("enabled"), dev: nil), isPremium: false), newsFeedApiIsAvailable)
     }
 
-    // Patchgram: with Show News Tab off a channel's bar is the stock Join / Mute, whatever the app config says.
+    // Patchgram: with News Tab off a channel's bar is the stock Join / Mute, whatever the app config says.
     func testChannelNewsBarFollowsShowNewsTab() {
         let configuration = self.configuration(.string("enabled"), dev: nil)
         XCTAssertFalse(isChannelNewsBarEnabled(appConfiguration: configuration, isPremium: true, showNewsTab: false, apiIsAvailable: true))

@@ -511,7 +511,7 @@ public final class TabBarComponent: Component {
     public let axis: Axis
     /// Icons without labels, on either axis.
     public let isCompact: Bool
-    /// The compactness the caller asked for, before Patchgram's "Show Tab Names" folds into `isCompact`. A change of
+    /// The compactness the caller asked for, before Patchgram's "Tab Names" folds into `isCompact`. A change of
     /// `isCompact` that only the switch caused is animated (the names fade out and the bar shrinks around the icons);
     /// a caller's change of mode is not.
     private let requestedIsCompact: Bool
@@ -935,7 +935,7 @@ public final class TabBarComponent: Component {
 
             let previousComponent = self.component
             // A new axis or mode is applied without animation, so the capsule does not morph through
-            // intermediate shapes. "Show Tab Names" is the exception: it only moves a horizontal bar between its
+            // intermediate shapes. "Tab Names" is the exception: it only moves a horizontal bar between its
             // regular and compact heights, which the capsule follows smoothly while the names fade.
             var transition = transition
             if let previousComponent, previousComponent.axis != component.axis || previousComponent.requestedIsCompact != component.requestedIsCompact || previousComponent.usesSystemLayout != component.usesSystemLayout {
@@ -1627,7 +1627,7 @@ private final class ItemComponent: Component {
             let titleBottomInset: CGFloat = component.isSystemLayout ? 7.0 : 8.0
             let titleFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - titleSize.width) * 0.5), y: availableSize.height - titleBottomInset - titleSize.height), size: titleSize)
             if let titleView = self.title.view {
-                // The title stays in place while hidden, so "Show Tab Names" can fade it rather than pop it: it
+                // The title stays in place while hidden, so "Tab Names" can fade it rather than pop it: it
                 // shrinks into the bottom edge of the icon-only item as the item shrinks, and rises out of it.
                 let isTitleVisible = PatchgramTabBar.showTabNames && component.showsTitle && !component.isSearchActive
                 var titleTransition = transition

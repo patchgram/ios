@@ -378,7 +378,7 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
     private var centered: Bool = false
 
     /// Whether the bar is icon-only: either the theme paints tab titles clear, which is how upstream asks
-    /// for it, or Patchgram's "Show Tab Names" is off. Both land in the same `centered` layout.
+    /// for it, or Patchgram's "Tab Names" is off. Both land in the same `centered` layout.
     private var tabNamesHidden: Bool {
         return self.theme.rootController.tabBar.textColor == .clear || !PatchgramTabBar.showTabNames
     }
@@ -484,12 +484,12 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
         }
     }
     
-    /// The tab titles are baked into the item images, so flipping "Show Tab Names" has to redraw every one
+    /// The tab titles are baked into the item images, so flipping "Tab Names" has to redraw every one
     /// of them: a layout pass on its own would only move nodes whose pictures still carry the old text, and
     /// selecting a tab would redraw that one alone — which is exactly what it looked like, a bar that
     /// changed one item per tap. Cheap to call on every settings push; it does nothing until the value it
     /// last drew with actually moves.
-    /// Redraws the items for the current "Show Tab Names". With an animated `transition` the old items cross-fade
+    /// Redraws the items for the current "Tab Names". With an animated `transition` the old items cross-fade
     /// into the new ones: the titles are baked into the item images, so they cannot fade on their own. Both
     /// copies of an item travel with its icon, which is the one part they share, so the icon reads as one image
     /// moving between its two places while only the title fades.

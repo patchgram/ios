@@ -8827,22 +8827,22 @@
         }
       }
     },
-    "Show Calls Tab": {
+    "Calls Tab": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показывать вкладку звонков"
+            "value": "Вкладка звонков"
           }
         }
       }
     },
-    "Show News Tab": {
+    "News Tab": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показывать вкладку новостей"
+            "value": "Вкладка новостей"
           }
         }
       }
@@ -8877,12 +8877,12 @@
         }
       }
     },
-    "Show Contacts Tab": {
+    "Contacts Tab": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показывать вкладку контактов"
+            "value": "Вкладка контактов"
           }
         }
       }
@@ -8957,12 +8957,12 @@
         }
       }
     },
-    "Show Tab Names": {
+    "Tab Names": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показывать названия вкладок"
+            "value": "Названия вкладок"
           }
         }
       }

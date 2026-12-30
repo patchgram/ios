@@ -467,7 +467,7 @@ public struct PatchgramSettings: Codable, Equatable {
     public var callConfirmation: Bool = false
     public var showTabNames: Bool = PatchgramSettings.defaultShowTabNames
     public var wideTabBar: Bool = true
-    // "Show News Tab": the News feed's tab, shown whether or not the server offers the feed. On by default.
+    // "News Tab": the News feed's tab, shown whether or not the server offers the feed. On by default.
     public var showNewsTab: Bool = true
     // "Tab Bar Notifications": whether the unread badge on the Chats tab and the warning/accounts
     // badge on the Settings tab are drawn. The two stack; both off means no tab-bar badges at all.

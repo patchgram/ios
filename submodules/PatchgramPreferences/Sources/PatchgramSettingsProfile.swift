@@ -604,8 +604,8 @@ public enum PatchgramSettingsProfile {
         fields.append(patchgramProfileBoolField("hideSessionFileFeatures", .appearance, "Hide Session File Features", requiredPremiumFeature: .accounts, reader: { $0.hideSessionFileFeatures }, writer: { $0.hideSessionFileFeatures = $1 }))
 
         // MARK: Appearance — tabs
-        fields.append(patchgramProfileBoolField("showTabNames", .tabs, "Show Tab Names", reader: { $0.showTabNames }, writer: { $0.showTabNames = $1 }))
-        fields.append(patchgramProfileBoolField("showNewsTab", .tabs, "Show News Tab", reader: { $0.showNewsTab }, writer: { $0.showNewsTab = $1 }))
+        fields.append(patchgramProfileBoolField("showTabNames", .tabs, "Tab Names", reader: { $0.showTabNames }, writer: { $0.showTabNames = $1 }))
+        fields.append(patchgramProfileBoolField("showNewsTab", .tabs, "News Tab", reader: { $0.showNewsTab }, writer: { $0.showNewsTab = $1 }))
         fields.append(patchgramProfileBoolField("wideTabBar", .tabs, "Wide Tab bar", reader: { $0.wideTabBar }, writer: { $0.wideTabBar = $1 }))
         fields.append(patchgramProfileBoolField("tabBarBadgeChats", .tabs, "Chats Tab Notifications", reader: { $0.tabBarBadgeChats }, writer: { $0.tabBarBadgeChats = $1 }))
         fields.append(patchgramProfileBoolField("tabBarBadgeSettings", .tabs, "Settings Tab Notifications", reader: { $0.tabBarBadgeSettings }, writer: { $0.tabBarBadgeSettings = $1 }))
