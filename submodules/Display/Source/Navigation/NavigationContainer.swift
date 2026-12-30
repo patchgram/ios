@@ -557,8 +557,14 @@ public final class NavigationContainer: ASDisplayNode, ASGestureRecognizerDelega
         self.state.canBeClosed = canBeClosed
         if let previousLayout, previousLayout.size != layout.size, let transition = self.state.transition {
             if transition.coordinator.isExpansion {
-                // An expansion was measured for the old size: it jumps to its end (every ending returns everything).
-                transition.coordinator.performCompletion(completion: {})
+                // The keyboard went (or came) with a minimized app's bar below: the container's height changes by the
+                // bar, at the bottom only. The expansion is measured from the top and its screens stay still, so it
+                // goes on. A push dismisses the chat's keyboard itself, so this comes right after it starts.
+                let isKeyboardHeightChange = previousLayout.size.width == layout.size.width && previousLayout.inputHeight != layout.inputHeight
+                if !isKeyboardHeightChange || transition.coordinator.isInteractive {
+                    // An expansion was measured for the old size: it jumps to its end (every ending returns everything).
+                    transition.coordinator.performCompletion(completion: {})
+                }
             } else {
                 // A rotation or a fold mid-transition: its keyframes go on, on their phase, for the new size.
                 transition.coordinator.containerSizeUpdated()

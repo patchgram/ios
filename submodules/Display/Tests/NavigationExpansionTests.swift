@@ -215,8 +215,8 @@ final class ExpansionController: ViewController {
     }
 }
 
-func makeExpansionLayout(width: CGFloat = 390.0, widthClass: ContainerViewLayoutSizeClass = .compact, formSheet: Bool = false) -> ContainerViewLayout {
-    return ContainerViewLayout(size: CGSize(width: width, height: 844.0), metrics: LayoutMetrics(widthClass: widthClass, heightClass: .regular, orientation: nil), deviceMetrics: .iPhone13, intrinsicInsets: UIEdgeInsets(), safeInsets: UIEdgeInsets(), reservedCorners: .none, division: nil, additionalInsets: UIEdgeInsets(), statusBarHeight: nil, inputHeight: nil, inputHeightIsInteractivellyChanging: false, inVoiceOver: false, presentedInFormSheet: formSheet)
+func makeExpansionLayout(width: CGFloat = 390.0, height: CGFloat = 844.0, inputHeight: CGFloat? = nil, widthClass: ContainerViewLayoutSizeClass = .compact, formSheet: Bool = false) -> ContainerViewLayout {
+    return ContainerViewLayout(size: CGSize(width: width, height: height), metrics: LayoutMetrics(widthClass: widthClass, heightClass: .regular, orientation: nil), deviceMetrics: .iPhone13, intrinsicInsets: UIEdgeInsets(), safeInsets: UIEdgeInsets(), reservedCorners: .none, division: nil, additionalInsets: UIEdgeInsets(), statusBarHeight: nil, inputHeight: inputHeight, inputHeightIsInteractivellyChanging: false, inVoiceOver: false, presentedInFormSheet: formSheet)
 }
 
 final class NavigationExpansionTests: XCTestCase {
@@ -370,6 +370,27 @@ final class NavigationExpansionTests: XCTestCase {
         container.update(layout: makeExpansionLayout(width: 420.0), canBeClosed: false, controllers: container.controllers, transition: .immediate)
         XCTAssertNil(container.transitionCoordinatorForTesting)
         XCTAssertEqual(renderer.ends, [true])
+    }
+
+    // The push dismisses the chat's keyboard; with a minimized app its bar then takes the container's bottom. Only the
+    // height changes, with the keyboard: the expansion goes on and lands at the new size.
+    func test_expandPush_keyboardHeightChange_goesOn() {
+        let renderer = FakeExpansionRenderer()
+        defaultNavigationExpansionRenderer = { _, _, _ in renderer }
+        let (top, bottom) = self.pair()
+        let container = self.makeContainer()
+        container.update(layout: makeExpansionLayout(inputHeight: 336.0), canBeClosed: false, controllers: [bottom], transition: .immediate)
+        container.update(layout: makeExpansionLayout(inputHeight: 336.0), canBeClosed: false, controllers: [bottom, top], transition: .animated(duration: 0.5, curve: .spring))
+        let coordinator = container.transitionCoordinatorForTesting
+        XCTAssertNotNil(coordinator)
+        container.frame = CGRect(x: 0.0, y: 0.0, width: 390.0, height: 760.0)
+        container.update(layout: makeExpansionLayout(height: 760.0), canBeClosed: false, controllers: container.controllers, transition: .immediate)
+        XCTAssertTrue(container.transitionCoordinatorForTesting === coordinator)
+        XCTAssertEqual(renderer.ends, [])
+        self.tick(container, seconds: 2.0)
+        XCTAssertNil(container.transitionCoordinatorForTesting)
+        XCTAssertEqual(renderer.ends, [true])
+        XCTAssertEqual(top.displayNode.frame.size, CGSize(width: 390.0, height: 760.0))
     }
 
     // A swipe can catch an expanding push (pushes only), and the screens are where they are drawn.
