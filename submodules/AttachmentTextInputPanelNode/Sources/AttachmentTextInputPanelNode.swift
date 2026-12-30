@@ -2304,7 +2304,20 @@ public class AttachmentTextInputPanelNode: ASDisplayNode, TGCaptionPanelView, AS
         let pasteboard = UIPasteboard.general
 
         var attributedString: NSAttributedString?
-        if let data = pasteboard.data(forPasteboardType: UTType.rtf.identifier) {
+        // Telegram's own copy first, as in the chat composer: with the system's Bold Text on, the RTF beside it names
+        // the regular font ".SFUI-Semibold", which reads back as bold.
+        if let data = pasteboard.data(forPasteboardType: telegramTextPasteboardType), let value = chatInputStateStringFromAppSpecificString(data: data) {
+            // A collapsed quote arrives folded into a one-character placeholder, which the media send path does not
+            // unfold: paste it as an expanded quote, or its text would be lost.
+            let unfolded = expandedInputStateAttributedString(value)
+            let result = NSMutableAttributedString(attributedString: unfolded)
+            unfolded.enumerateAttribute(ChatTextInputAttributes.block, in: NSRange(location: 0, length: unfolded.length), options: []) { value, range, _ in
+                if let value = value as? ChatTextInputTextQuoteAttribute, value.isCollapsed {
+                    result.addAttribute(ChatTextInputAttributes.block, value: ChatTextInputTextQuoteAttribute(kind: value.kind, isCollapsed: false), range: range)
+                }
+            }
+            attributedString = result
+        } else if let data = pasteboard.data(forPasteboardType: UTType.rtf.identifier) {
             attributedString = chatInputStateStringFromRTF(data, type: NSAttributedString.DocumentType.rtf)
         } else if let data = pasteboard.data(forPasteboardType: "com.apple.flat-rtfd") {
             attributedString = chatInputStateStringFromRTF(data, type: NSAttributedString.DocumentType.rtfd)
