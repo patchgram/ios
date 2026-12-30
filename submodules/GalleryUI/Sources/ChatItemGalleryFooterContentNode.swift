@@ -2088,6 +2088,14 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
                             }
                         }
                     
+                        if strongSelf.isLegacyDesign {
+                            strongSelf.presentLegacyActionSheet(actions: [
+                                (singleText, { deleteAction([EngineMessage(currentMessage)]) }),
+                                (multipleText, { deleteAction(messages) })
+                            ], color: .destructive, presentationData: presentationData)
+                            return
+                        }
+                        
                         let items: [ContextMenuItem] = [
                             .action(ContextMenuActionItem(text: singleText, textColor: .destructive, icon: { theme in
                                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.contextMenu.destructiveColor)
@@ -2146,11 +2154,42 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
         controller.presentInGlobalOverlay(contextController)
     }
     
+    /// Old Design has no glass button panel for these menus to open from, so it asks with 12.0's action sheet.
+    private func presentLegacyActionSheet(actions: [(title: String, action: () -> Void)], color: ActionSheetButtonColor, presentationData: PresentationData, keepInteracting: (() -> Bool)? = nil) {
+        guard let controllerInteraction = self.controllerInteraction else {
+            self.interacting?(false)
+            return
+        }
+        let actionSheet = ActionSheetController(presentationData: presentationData)
+        actionSheet.dismissed = { [weak self] _ in
+            if let keepInteracting, keepInteracting() {
+                return
+            }
+            self?.interacting?(false)
+        }
+        let items: [ActionSheetItem] = actions.map { title, action in
+            return ActionSheetButtonItem(title: title, color: color, action: { [weak actionSheet] in
+                actionSheet?.dismissAnimated()
+                action()
+            })
+        }
+        actionSheet.setItemGroups([
+            ActionSheetItemGroup(items: items),
+            ActionSheetItemGroup(items: [
+                ActionSheetButtonItem(title: presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak actionSheet] in
+                    actionSheet?.dismissAnimated()
+                })
+            ])
+        ])
+        controllerInteraction.presentController(actionSheet, nil)
+    }
+    
     private func commitDeleteMessages(_ messages: [EngineMessage], ask: Bool) {
         self.messageContextDisposable.set((self.context.sharedContext.chatAvailableMessageActions(engine: self.context.engine, accountPeerId: self.context.account.peerId, messageIds: Set(messages.map { $0.id }), keepUpdated: false) |> deliverOnMainQueue).start(next: { [weak self] actions in
             if let strongSelf = self, let _ = strongSelf.controllerInteraction, !actions.options.isEmpty {
                 let presentationData = strongSelf.presentationData.withUpdated(theme: defaultDarkColorPresentationTheme)
                 var items: [ContextMenuItem] = []
+                var legacyActions: [(title: String, action: () -> Void)] = []
                 var personalPeerName: String?
                 var isChannel = false
                 let peerId: EnginePeer.Id = messages[0].id.peerId
@@ -2169,14 +2208,18 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
                     } else {
                         globalTitle = strongSelf.strings.Conversation_DeleteMessagesForEveryone
                     }
-                    items.append(.action(ContextMenuActionItem(text: globalTitle, textColor: .destructive, icon: { theme in
-                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.contextMenu.destructiveColor)
-                    }, action: { _, f in
-                        f(.default)
+                    let deleteGlobally: () -> Void = {
                         if let strongSelf = self {
                             let _ = strongSelf.context.engine.messages.deleteMessagesInteractively(messageIds: messages.map { $0.id }, type: .forEveryone).start()
                             strongSelf.controllerInteraction?.dismissController()
                         }
+                    }
+                    legacyActions.append((globalTitle, deleteGlobally))
+                    items.append(.action(ContextMenuActionItem(text: globalTitle, textColor: .destructive, icon: { theme in
+                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.contextMenu.destructiveColor)
+                    }, action: { _, f in
+                        f(.default)
+                        deleteGlobally()
                     })))
                 }
                 if actions.options.contains(.deleteLocally) {
@@ -2186,14 +2229,18 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
                     } else if strongSelf.context.account.peerId == peerId {
                         localOptionText = strongSelf.strings.Conversation_Moderate_Delete
                     }
-                    items.append(.action(ContextMenuActionItem(text: localOptionText, textColor: .destructive, icon: { theme in
-                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.contextMenu.destructiveColor)
-                    }, action: { _, f in
-                        f(.default)
+                    let deleteLocally: () -> Void = {
                         if let strongSelf = self {
                             let _ = strongSelf.context.engine.messages.deleteMessagesInteractively(messageIds: messages.map { $0.id }, type: .forLocalPeer).start()
                             strongSelf.controllerInteraction?.dismissController()
                         }
+                    }
+                    legacyActions.append((localOptionText, deleteLocally))
+                    items.append(.action(ContextMenuActionItem(text: localOptionText, textColor: .destructive, icon: { theme in
+                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.contextMenu.destructiveColor)
+                    }, action: { _, f in
+                        f(.default)
+                        deleteLocally()
                     })))
                 }
                 if !ask && items.count == 1 {
@@ -2201,7 +2248,11 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
                     strongSelf.controllerInteraction?.dismissController()
                 } else if !items.isEmpty {
                     strongSelf.interacting?(true)
-                    strongSelf.presentDeleteContextMenu(items: items, presentationData: presentationData)
+                    if strongSelf.isLegacyDesign {
+                        strongSelf.presentLegacyActionSheet(actions: legacyActions, color: .destructive, presentationData: presentationData)
+                    } else {
+                        strongSelf.presentDeleteContextMenu(items: items, presentationData: presentationData)
+                    }
                 }
             }
         }))
@@ -2533,6 +2584,22 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
                         }
                         
                         let shareSelected = Atomic<Bool>(value: false)
+                        if strongSelf.isLegacyDesign {
+                            strongSelf.presentLegacyActionSheet(actions: [
+                                (singleText, {
+                                    let _ = shareSelected.swap(true)
+                                    shareAction([currentMessage])
+                                }),
+                                (multipleText, {
+                                    let _ = shareSelected.swap(true)
+                                    shareAction(messages.map { $0._asMessage() })
+                                })
+                            ], color: .accent, presentationData: presentationData, keepInteracting: {
+                                return shareSelected.with { $0 }
+                            })
+                            return
+                        }
+                        
                         let items: [ContextMenuItem] = [
                             .action(ContextMenuActionItem(text: singleText, icon: { theme in
                                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Forward"), color: theme.contextMenu.primaryColor)
