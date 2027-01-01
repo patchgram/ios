@@ -135,6 +135,10 @@ Code outside the screens reaches either one through `ChatListController` (Accoun
   `ChatListControllerImpl.escapePressed`) and close through `chatListCloseFromEscape` (the screen's own Back). A screen
   over the list closes, then an open search, then the screen beside the list; then the inline forum closes or a pushed
   list goes back (as the header's Back); only the root list with nothing open opens its search.
+- **One search opens at a time.** Opening awaits (the page's rows, a forum's peer, a notice), seconds when the postbox is
+  busy, and the search controller is stored only after that: taps made meanwhile each opened a search, and closing took
+  down only the last, its siblings left over the list. `openingSearch` marks the one on its way and a later call only
+  changes its filter and query; the old screen has the same guard.
 - **No snap under a finger.** A touch that catches a fling ends the flight at touch delivery, before any drag begins,
   and the pager or the pop recognizer can hold the drag's begin while the finger stays down: `ChatListV2ListView` holds
   `onScrollingEnded` until the lift (`PhysicsScrollEngine.isTouchDown` / `onTouchUp`), or the screen snapped the list to

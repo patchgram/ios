@@ -132,6 +132,10 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
     var v2SearchDisplayController: SearchDisplayController?
     var disappearingSearchController: SearchDisplayController?
     var previousSearchToggleTimestamp: Double?
+    /// The search being opened, from the tap until its controller is on screen. Opening waits (the page's rows, a forum's
+    /// peer, a notice), and `v2SearchDisplayController` is set only after it: a second tap in between would open a second
+    /// search, and closing takes down only the last one. Such a tap only changes what the one being opened shows.
+    var openingSearch: (filter: ChatListSearchFilter, query: String?)?
     public internal(set) var isSearchActive: Bool = false
     let openMessageFromSearchDisposable = MetaDisposable()
     private(set) var currentContainerLayout: ContainerViewLayout?

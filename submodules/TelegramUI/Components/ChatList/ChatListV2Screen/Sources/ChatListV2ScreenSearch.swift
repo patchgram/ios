@@ -52,7 +52,15 @@ extension ChatListV2Screen {
             if case .forum = self.effectiveLocation {
                 filter = .topics
             }
+            if self.openingSearch != nil {
+                self.openingSearch = (filter, query)
+                return
+            }
             if self.v2SearchDisplayController == nil {
+                self.openingSearch = (filter, query)
+                defer {
+                    self.openingSearch = nil
+                }
                 // The list's first rows (the old screen also waited for a root tail view; the rows are read from it).
                 let _ = await (self.shared.currentPageData.dataReady.get() |> SwiftSignalKit.filter { $0 } |> take(1)).get()
                 guard self.v2SearchDisplayController == nil, let layout = self.currentContainerLayout else {
@@ -134,7 +142,8 @@ extension ChatListV2Screen {
                         self.componentView?.insertSearchContent(subnode.view)
                     }
                 }, placeholder: placeholderNode, focus: focusesInput)
-                contentNode.search(filter: filter, query: query)
+                let request = self.openingSearch ?? (filter, query)
+                contentNode.search(filter: request.filter, query: request.query)
                 self.headerContentUpdated(transition: .animated(duration: 0.5, curve: .spring))
 
                 let transition: ContainedViewLayoutTransition = .animated(duration: 0.4, curve: .spring)

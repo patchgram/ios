@@ -5069,6 +5069,10 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     }
         
     private var previousSearchToggleTimestamp: Double?
+    /// The search being opened, from the tap until its node is on screen. Opening waits for the postbox, for seconds when
+    /// that is busy, and the controller's search node is set only after it: a second tap in between would open a second
+    /// search, and closing takes down only the last one. Such a tap only changes what the one being opened shows.
+    private var openingSearch: (filter: ChatListSearchFilter, query: String?)?
     // Bumped every time the search is deactivated. A navigation started from a search result
     // captures the current value and refuses to push once it no longer matches: the postbox reads
     // inside navigation can resolve seconds late while a search hammers that queue, and by then the
@@ -5096,7 +5100,16 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 filter = .topics
             }
             
-            if self.chatListDisplayNode.searchDisplayController == nil {            
+            if self.openingSearch != nil {
+                self.openingSearch = (filter, query)
+                return
+            }
+            
+            if self.chatListDisplayNode.searchDisplayController == nil {
+                self.openingSearch = (filter, query)
+                defer {
+                    self.openingSearch = nil
+                }
                 let (_, _) = await combineLatest(self.chatListDisplayNode.mainContainerNode.currentItemNode.contentsReady |> take(1), self.context.account.postbox.tailChatListView(groupId: .root, count: 16, summaryComponents: ChatListEntrySummaryComponents()) |> take(1)).get()
 
                 do {
@@ -5128,7 +5141,8 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                         activate(focusesInput)
                         
                         if let searchContentNode = self.chatListDisplayNode.searchDisplayController?.contentNode as? ChatListSearchContainerNode {
-                            searchContentNode.search(filter: filter, query: query)
+                            let request = self.openingSearch ?? (filter, query)
+                            searchContentNode.search(filter: request.filter, query: request.query)
                         }
                     }
                     
