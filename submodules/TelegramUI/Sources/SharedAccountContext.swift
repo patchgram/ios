@@ -1753,14 +1753,9 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             // a launch, after the app has settled, and only when a ceiling exists at all.
             //
             // The walk reads the whole message database, which lives in the shared container, and an
-            // app still holding that when the system suspends it is killed for it. So the sweep only
-            // starts while the app is in front, and is told to stop the moment it is not: the run is
-            // abandoned and tried again next launch rather than finished on borrowed time.
-            let extendedCacheSweepIsForeground = Atomic<Bool>(value: true)
-            let extendedCacheForegroundDisposable = (self.applicationBindings.applicationInForeground
-            |> deliverOnMainQueue).start(next: { value in
-                let _ = extendedCacheSweepIsForeground.swap(value)
-            })
+            // app still holding that when the system suspends it is killed for it. So the sweep works
+            // in short batches, each only while the app is in front: it pauses when the user leaves
+            // and goes on when they are back. In between, the database is free for everything else.
             let _ = (combineLatest(
                 self.activeAccountContexts
                 |> map { primary, _, _ -> Account? in
@@ -1779,14 +1774,9 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 guard let account else {
                     return
                 }
-                guard extendedCacheSweepIsForeground.with({ $0 }) else {
-                    extendedCacheForegroundDisposable.dispose()
-                    return
-                }
                 // The sweep deletes kept material, so it runs only under an active lease: a
                 // stored, imported or memory-patched limit is not a reason to delete anything.
                 guard PatchgramRuntime.extendedCachePolicyActive else {
-                    extendedCacheForegroundDisposable.dispose()
                     return
                 }
                 let limitMegabytes = PatchgramRuntime.extendedCacheLimitMegabytes
@@ -1796,24 +1786,30 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     .channels: PatchgramRuntime.extendedCacheAutoRemoveChannelHours
                 ]
                 guard limitMegabytes > 0 || maximumAgeHours.values.contains(where: { $0 > 0 }) || PatchgramRuntime.extendedCachePeerExceptions.values.contains(where: { $0 > 0 }) else {
-                    extendedCacheForegroundDisposable.dispose()
                     return
                 }
-                let excludedKinds = Set(PatchgramRuntime.extendedCacheAutoRemoveExcludedKinds.compactMap(PatchgramExtendedCacheKind.init(rawValue:)))
+                let excludedKindValues = PatchgramRuntime.extendedCacheAutoRemoveExcludedKinds
+                let peerExceptions = PatchgramRuntime.extendedCachePeerExceptions
                 let _ = patchgramEnforceExtendedCacheLimit(
                     account: account,
                     limitBytes: Int64(limitMegabytes) * 1024 * 1024,
                     maximumAgeHours: maximumAgeHours,
-                    excludedKinds: excludedKinds,
-                    peerExceptions: PatchgramRuntime.extendedCachePeerExceptions,
+                    excludedKinds: Set(excludedKindValues.compactMap(PatchgramExtendedCacheKind.init(rawValue:))),
+                    peerExceptions: peerExceptions,
                     referenceTimestamp: Int32(Date().timeIntervalSince1970),
-                    // Read from the walk itself, on the postbox queue, so it sees a backgrounding
-                    // that happens while it is running — which is exactly the case that got the app
-                    // killed. The subscription behind it lives until the sweep is done with it.
-                    isCancelled: { !extendedCacheSweepIsForeground.with({ $0 }) }
-                ).start(completed: {
-                    extendedCacheForegroundDisposable.dispose()
-                })
+                    canRun: self.applicationBindings.applicationInForeground,
+                    // The sweep can take minutes, pauses included: one whose lease ended or whose
+                    // settings changed meanwhile must not delete by the old ones.
+                    isCancelled: {
+                        return !PatchgramRuntime.extendedCachePolicyActive
+                            || PatchgramRuntime.extendedCacheLimitMegabytes != limitMegabytes
+                            || PatchgramRuntime.extendedCacheAutoRemovePrivateHours != maximumAgeHours[.privateChats]
+                            || PatchgramRuntime.extendedCacheAutoRemoveGroupHours != maximumAgeHours[.groups]
+                            || PatchgramRuntime.extendedCacheAutoRemoveChannelHours != maximumAgeHours[.channels]
+                            || PatchgramRuntime.extendedCacheAutoRemoveExcludedKinds != excludedKindValues
+                            || PatchgramRuntime.extendedCachePeerExceptions != peerExceptions
+                    }
+                ).start()
             })
 
             self.widgetDataContext = WidgetDataContext(basePath: self.basePath, inForeground: self.applicationBindings.applicationInForeground, activeAccounts: self.activeAccountContexts

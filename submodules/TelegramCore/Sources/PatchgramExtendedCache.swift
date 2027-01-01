@@ -11,6 +11,10 @@ import SwiftSignalKit
 //
 // The walk is done on demand, on the postbox queue, and reports back what it found by kind. It is
 // the only way to account for what was saved before this screen existed, which is most of it.
+//
+// It reads every message of the account, tens of seconds on a large one, and everything else that
+// needs the database waits for the transaction in front of it. So neither the walk nor the removal is
+// ever one transaction: both go in batches (`patchgramRunInBatches`), with the queue free in between.
 
 public enum PatchgramExtendedCacheKind: Int32, CaseIterable, Hashable {
     case messages
@@ -183,41 +187,140 @@ func patchgramExtendedCachePeerCategory(transaction: Transaction, peerId: PeerId
     }
 }
 
-/// Filters attributes before rendering messages. This includes local service messages and cached
-/// histories outside the chat list; ordinary messages without saved material are never selected.
-@discardableResult
-private func patchgramEnumerateSavedMessages(transaction: Transaction, isCancelled: () -> Bool = { false }, _ f: (PatchgramSavedMessage) -> Void) -> Bool {
-    var didFinish = true
-    transaction.scanMessageAttributes { id, attributes in
-        if isCancelled() {
-            didFinish = false
-            return false
+/// How long one batch may hold the postbox queue, and how many saved messages it may read.
+private let patchgramExtendedCacheBatchDuration: Double = 0.03
+private let patchgramExtendedCacheBatchMatches = 50
+/// Between two batches: a screen waits for the result of the first, nobody for the second.
+private let patchgramExtendedCacheInteractivePause: Double = 0.005
+private let patchgramExtendedCacheBackgroundPause: Double = 0.05
+
+/// Runs `batch` in a transaction of its own again and again, `pause` seconds apart, until it returns
+/// true. Each batch waits for `canRun`, and the run ends early once `isCancelled` (asked on the main
+/// queue) says so. A loop rather than signals nested in each other: a walk takes over a thousand batches.
+private func patchgramRunInBatches(postbox: Postbox, canRun: Signal<Bool, NoError>, isCancelled: @escaping () -> Bool, pause: Double, _ batch: @escaping (Transaction) -> Bool) -> Signal<Never, NoError> {
+    return Signal { subscriber in
+        let isDisposed = Atomic<Bool>(value: false)
+        let disposable = MetaDisposable()
+        func next() {
+            disposable.set((canRun
+            |> filter { $0 }
+            |> take(1)
+            |> deliverOnMainQueue
+            |> mapToSignal { _ -> Signal<Bool, NoError> in
+                if isCancelled() {
+                    return .single(true)
+                }
+                return postbox.transaction { transaction -> Bool in
+                    return batch(transaction)
+                }
+            }
+            |> deliverOnMainQueue).start(next: { isFinished in
+                if isFinished {
+                    subscriber.putCompletion()
+                } else {
+                    Queue.mainQueue().after(pause, {
+                        if !isDisposed.with({ $0 }) {
+                            next()
+                        }
+                    })
+                }
+            }))
         }
-        guard attributes.contains(where: { attribute in
-            attribute is PatchgramDeletedMessageAttribute || attribute is PatchgramEditHistoryAttribute || attribute is PatchgramBurnedMediaAttribute
-        }) else {
-            return true
+        next()
+        return ActionDisposable {
+            let _ = isDisposed.swap(true)
+            disposable.dispose()
         }
-        if let message = transaction.getMessage(id), let saved = patchgramSavedMessage(message) {
-            f(saved)
-        }
-        return true
     }
-    return didFinish
+}
+
+/// Walks the whole history in batches and hands `f` every message with saved material. Attributes are
+/// filtered before messages are rendered. This includes local service messages and cached histories
+/// outside the chat list; ordinary messages without saved material are never selected. A message that
+/// arrives behind the walk is not seen by it.
+private func patchgramEnumerateSavedMessages(postbox: Postbox, canRun: Signal<Bool, NoError> = .single(true), isCancelled: @escaping () -> Bool = { false }, pause: Double, _ f: @escaping (Transaction, PatchgramSavedMessage) -> Void) -> Signal<Never, NoError> {
+    return Signal { subscriber in
+        // Touched only inside the transactions, on the postbox queue.
+        var position: MessageIndex?
+        return patchgramRunInBatches(postbox: postbox, canRun: canRun, isCancelled: isCancelled, pause: pause, { transaction in
+            let deadline = CFAbsoluteTimeGetCurrent() + patchgramExtendedCacheBatchDuration
+            var ids: [MessageId] = []
+            position = transaction.scanMessageAttributes(after: position) { index, attributes in
+                if attributes.contains(where: { attribute in
+                    attribute is PatchgramDeletedMessageAttribute || attribute is PatchgramEditHistoryAttribute || attribute is PatchgramBurnedMediaAttribute
+                }) {
+                    ids.append(index.id)
+                }
+                return ids.count < patchgramExtendedCacheBatchMatches && CFAbsoluteTimeGetCurrent() < deadline
+            }
+            for id in ids {
+                if let message = transaction.getMessage(id), let saved = patchgramSavedMessage(message) {
+                    f(transaction, saved)
+                }
+            }
+            return position == nil
+        }).start(completed: {
+            subscriber.putCompletion()
+        })
+    }
+}
+
+/// Takes the saved material off `ids` in batches, freeing each batch's files as it goes, so a run the
+/// system ends half-way leaves no files behind without a message.
+private func patchgramRemoveSavedMessages(postbox: Postbox, ids: [MessageId], canRun: Signal<Bool, NoError> = .single(true), isCancelled: @escaping () -> Bool = { false }, pause: Double) -> Signal<Never, NoError> {
+    guard !ids.isEmpty else {
+        return .complete()
+    }
+    let mediaBox = postbox.mediaBox
+    return Signal { subscriber in
+        // Touched only inside the transactions, on the postbox queue.
+        var position = 0
+        return patchgramRunInBatches(postbox: postbox, canRun: canRun, isCancelled: isCancelled, pause: pause, { transaction in
+            // Stripping these attributes goes through the same update path a refresh does, and that
+            // path deliberately carries them over so the saved material survives being re-fetched.
+            // Without saying which of the two this is, every attribute taken away here came straight
+            // back and nothing was ever cleared.
+            PatchgramRuntime.extendedCacheIsClearing = true
+            defer { PatchgramRuntime.extendedCacheIsClearing = false }
+
+            let deadline = CFAbsoluteTimeGetCurrent() + patchgramExtendedCacheBatchDuration
+            var removableResourceIds: [MediaResourceId] = []
+            while position < ids.count {
+                // Read again: the message may have changed, or gone, since the walk found it.
+                if let message = transaction.getMessage(ids[position]), let saved = patchgramSavedMessage(message) {
+                    patchgramRemoveSavedMessage(transaction: transaction, saved: saved, removableResourceIds: &removableResourceIds)
+                }
+                position += 1
+                if CFAbsoluteTimeGetCurrent() >= deadline {
+                    break
+                }
+            }
+            if !removableResourceIds.isEmpty {
+                let _ = mediaBox.removeCachedResources(removableResourceIds, force: true).start()
+            }
+            return position >= ids.count
+        }).start(completed: {
+            subscriber.putCompletion()
+        })
+    }
 }
 
 public func patchgramExtendedCacheStats(account: Account) -> Signal<PatchgramExtendedCacheStats, NoError> {
-    let mediaBox = account.postbox.mediaBox
-    return account.postbox.transaction { transaction -> PatchgramExtendedCacheStats in
+    let postbox = account.postbox
+    let mediaBox = postbox.mediaBox
+    return Signal { subscriber in
+        // Filled on the postbox queue, read once the walk has ended.
         var kinds: [PatchgramExtendedCacheKind: PatchgramExtendedCacheKindStats] = [:]
-        patchgramEnumerateSavedMessages(transaction: transaction, { saved in
+        return patchgramEnumerateSavedMessages(postbox: postbox, pause: patchgramExtendedCacheInteractivePause, { _, saved in
             let kind = patchgramSavedMessageKind(saved)
             var stats = kinds[kind] ?? PatchgramExtendedCacheKindStats()
             stats.count += 1
             stats.size += patchgramSavedMessageSize(saved, mediaBox: mediaBox)
             kinds[kind] = stats
+        }).start(completed: {
+            subscriber.putNext(PatchgramExtendedCacheStats(kinds: kinds))
+            subscriber.putCompletion()
         })
-        return PatchgramExtendedCacheStats(kinds: kinds)
     }
 }
 
@@ -252,34 +355,57 @@ public func patchgramClearExtendedCache(account: Account, kinds: Set<PatchgramEx
     guard !kinds.isEmpty else {
         return .complete()
     }
-    let mediaBox = account.postbox.mediaBox
-    return account.postbox.transaction { transaction -> [MediaResourceId] in
-        // Stripping these attributes goes through the same update path a refresh does, and that
-        // path deliberately carries them over so the saved material survives being re-fetched.
-        // Without saying which of the two this is, every attribute taken away here came straight
-        // back and nothing was ever cleared.
-        PatchgramRuntime.extendedCacheIsClearing = true
-        defer { PatchgramRuntime.extendedCacheIsClearing = false }
-
-        var saved: [PatchgramSavedMessage] = []
-        patchgramEnumerateSavedMessages(transaction: transaction, { item in
-            if kinds.contains(patchgramSavedMessageKind(item)) {
-                saved.append(item)
+    let postbox = account.postbox
+    return Signal { subscriber in
+        // Filled on the postbox queue, read once the walk has ended.
+        var ids: [MessageId] = []
+        return (patchgramEnumerateSavedMessages(postbox: postbox, pause: patchgramExtendedCacheInteractivePause, { _, saved in
+            if kinds.contains(patchgramSavedMessageKind(saved)) {
+                ids.append(saved.message.id)
             }
         })
-        var removableResourceIds: [MediaResourceId] = []
-        for item in saved {
-            patchgramRemoveSavedMessage(transaction: transaction, saved: item, removableResourceIds: &removableResourceIds)
-        }
-        return removableResourceIds
+        |> then(deferred { () -> Signal<Never, NoError> in
+            return patchgramRemoveSavedMessages(postbox: postbox, ids: ids, pause: patchgramExtendedCacheInteractivePause)
+        })).start(completed: {
+            subscriber.putCompletion()
+        })
     }
-    |> mapToSignal { resourceIds -> Signal<Never, NoError> in
-        guard !resourceIds.isEmpty else {
-            return .complete()
+}
+
+/// What the automatic cleanups need to know of a saved message, without keeping the message itself.
+struct PatchgramExtendedCacheEntry {
+    let id: MessageId
+    let timestamp: Int32
+    let size: Int64
+    let category: PatchgramExtendedCachePeerCategory
+}
+
+/// What the automatic cleanups remove of `entries`: everything older than its chat's limit, then the
+/// oldest of the rest until what is left fits `limitBytes`.
+func patchgramExtendedCacheExpiredEntries(_ entries: [PatchgramExtendedCacheEntry], limitBytes: Int64, maximumAgeHours: [PatchgramExtendedCachePeerCategory: Int32], peerExceptions: [Int64: Int32], referenceTimestamp: Int32) -> [MessageId] {
+    var total = entries.reduce(Int64(0), { $0 + $1.size })
+    var removed: [MessageId] = []
+    var remaining: [PatchgramExtendedCacheEntry] = []
+    for entry in entries.sorted(by: { $0.timestamp < $1.timestamp }) {
+        // A chat with an answer of its own is answered by it; the rest follow their kind.
+        let hours = peerExceptions[entry.id.peerId.toInt64()] ?? maximumAgeHours[entry.category] ?? 0
+        if hours > 0 && Int64(entry.timestamp) < Int64(referenceTimestamp) - Int64(hours) * 60 * 60 {
+            removed.append(entry.id)
+            total -= entry.size
+        } else {
+            remaining.append(entry)
         }
-        return mediaBox.removeCachedResources(resourceIds, force: true)
-        |> ignoreValues
     }
+    if limitBytes > 0 {
+        for entry in remaining {
+            if total <= limitBytes {
+                break
+            }
+            removed.append(entry.id)
+            total -= entry.size
+        }
+    }
+    return removed
 }
 
 /// The automatic cleanups: drop what has grown older than `maximumAgeHours`, then trim whatever is
@@ -288,83 +414,46 @@ public func patchgramClearExtendedCache(account: Account, kinds: Set<PatchgramEx
 ///
 /// Oldest by the message's own date rather than by when it was saved: nothing records the latter,
 /// and for a deletion the two are close enough that the difference never decides anything.
-/// `isCancelled` is asked for every message as the history is walked. Finding the saved material means
-/// reading the whole message database, and the database lives in the shared container: an app still
-/// holding it when the system suspends it is killed for that (RUNNINGBOARD 0xdead10cc). The caller
-/// says when the app is no longer in front, and this then leaves the run for the next launch rather
-/// than finishing it on borrowed time — an abandoned run also removes nothing, because a total
-/// counted from half the chats would delete against a ceiling nobody set.
-public func patchgramEnforceExtendedCacheLimit(account: Account, limitBytes: Int64, maximumAgeHours: [PatchgramExtendedCachePeerCategory: Int32] = [:], excludedKinds: Set<PatchgramExtendedCacheKind> = [], peerExceptions: [Int64: Int32] = [:], referenceTimestamp: Int32, isCancelled: @escaping () -> Bool = { false }) -> Signal<Never, NoError> {
+///
+/// The database lives in the shared container, and an app still holding it when the system suspends it
+/// is killed for that (RUNNINGBOARD 0xdead10cc). So every batch waits for `canRun`: the caller passes
+/// whether the app is in front, and a run the user left goes on once they are back. `isCancelled`,
+/// asked on the main queue before each batch, ends the run for good, for a setting changed meanwhile.
+/// A walk that did not reach the end removes nothing, because a total counted from half the chats would
+/// delete against a ceiling nobody set.
+public func patchgramEnforceExtendedCacheLimit(account: Account, limitBytes: Int64, maximumAgeHours: [PatchgramExtendedCachePeerCategory: Int32] = [:], excludedKinds: Set<PatchgramExtendedCacheKind> = [], peerExceptions: [Int64: Int32] = [:], referenceTimestamp: Int32, canRun: Signal<Bool, NoError> = .single(true), isCancelled: @escaping () -> Bool = { false }) -> Signal<Never, NoError> {
     let hasAgeLimit = maximumAgeHours.values.contains(where: { $0 > 0 }) || peerExceptions.values.contains(where: { $0 > 0 })
     guard limitBytes > 0 || hasAgeLimit else {
         return .complete()
     }
-    let mediaBox = account.postbox.mediaBox
-    return account.postbox.transaction { transaction -> [MediaResourceId] in
-        PatchgramRuntime.extendedCacheIsClearing = true
-        defer { PatchgramRuntime.extendedCacheIsClearing = false }
-
-        var saved: [(item: PatchgramSavedMessage, size: Int64)] = []
-        var total: Int64 = 0
-        let didFinish = patchgramEnumerateSavedMessages(transaction: transaction, isCancelled: isCancelled, { item in
-            if excludedKinds.contains(patchgramSavedMessageKind(item)) || peerExceptions[item.message.id.peerId.toInt64()] == 0 {
+    let postbox = account.postbox
+    let mediaBox = postbox.mediaBox
+    return Signal { subscriber in
+        // Filled on the postbox queue, read once the walk has ended.
+        var entries: [PatchgramExtendedCacheEntry] = []
+        return (patchgramEnumerateSavedMessages(postbox: postbox, canRun: canRun, isCancelled: isCancelled, pause: patchgramExtendedCacheBackgroundPause, { transaction, saved in
+            let id = saved.message.id
+            if excludedKinds.contains(patchgramSavedMessageKind(saved)) || peerExceptions[id.peerId.toInt64()] == 0 {
                 // Protected bytes cannot be reclaimed and must not force eligible chats over
                 // the ceiling, just as excluded kinds do not contribute to that ceiling.
                 return
             }
-            let size = patchgramSavedMessageSize(item, mediaBox: mediaBox)
-            total += size
-            saved.append((item, size))
+            entries.append(PatchgramExtendedCacheEntry(
+                id: id,
+                timestamp: saved.message.timestamp,
+                size: patchgramSavedMessageSize(saved, mediaBox: mediaBox),
+                category: patchgramExtendedCachePeerCategory(transaction: transaction, peerId: id.peerId)
+            ))
         })
-        guard didFinish else {
-            return []
-        }
-        saved.sort(by: { $0.item.message.timestamp < $1.item.message.timestamp })
-
-        var removableResourceIds: [MediaResourceId] = []
-        var remaining: [(item: PatchgramSavedMessage, size: Int64)] = []
-
-        if hasAgeLimit {
-            for entry in saved {
-                // A chat with an answer of its own is answered by it; the rest follow their kind.
-                let peerId = entry.item.message.id.peerId.toInt64()
-                let hours: Int32
-                if let peerHours = peerExceptions[peerId] {
-                    hours = peerHours
-                } else {
-                    hours = maximumAgeHours[patchgramExtendedCachePeerCategory(transaction: transaction, peerId: entry.item.message.id.peerId)] ?? 0
-                }
-                if hours > 0 && Int64(entry.item.message.timestamp) < Int64(referenceTimestamp) - Int64(hours) * 60 * 60 {
-                    patchgramRemoveSavedMessage(transaction: transaction, saved: entry.item, removableResourceIds: &removableResourceIds)
-                    total -= entry.size
-                } else {
-                    remaining.append(entry)
-                }
+        |> then(deferred { () -> Signal<Never, NoError> in
+            // On the main queue, where the walk's end is reported: a cancelled walk ends here too.
+            if isCancelled() {
+                return .complete()
             }
-        } else {
-            remaining = saved
-        }
-
-        if limitBytes > 0 {
-            for entry in remaining {
-                if peerExceptions[entry.item.message.id.peerId.toInt64()] == 0 {
-                    // Never, and the ceiling is an automatic cleanup too.
-                    continue
-                }
-                if total <= limitBytes {
-                    break
-                }
-                patchgramRemoveSavedMessage(transaction: transaction, saved: entry.item, removableResourceIds: &removableResourceIds)
-                total -= entry.size
-            }
-        }
-        return removableResourceIds
-    }
-    |> mapToSignal { resourceIds -> Signal<Never, NoError> in
-        guard !resourceIds.isEmpty else {
-            return .complete()
-        }
-        return mediaBox.removeCachedResources(resourceIds, force: true)
-        |> ignoreValues
+            let ids = patchgramExtendedCacheExpiredEntries(entries, limitBytes: limitBytes, maximumAgeHours: maximumAgeHours, peerExceptions: peerExceptions, referenceTimestamp: referenceTimestamp)
+            return patchgramRemoveSavedMessages(postbox: postbox, ids: ids, canRun: canRun, isCancelled: isCancelled, pause: patchgramExtendedCacheBackgroundPause)
+        })).start(completed: {
+            subscriber.putCompletion()
+        })
     }
 }

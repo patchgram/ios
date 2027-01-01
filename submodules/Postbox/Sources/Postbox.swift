@@ -232,6 +232,14 @@ public final class Transaction {
         assert(!self.disposed)
         self.postbox?.messageHistoryTable.scanMessageAttributes(peerId: peerId, f)
     }
+
+    /// The same scan of every message in parts, so that a long one does not hold the postbox queue: visits the messages
+    /// after `index` (nil: from the first) until `f` returns false, and returns where it stopped, nil at the end.
+    /// Do not read messages from `f`: collect the indices and read them once this has returned.
+    public func scanMessageAttributes(after index: MessageIndex?, _ f: (MessageIndex, [MessageAttribute]) -> Bool) -> MessageIndex? {
+        assert(!self.disposed)
+        return self.postbox?.messageHistoryTable.scanMessageAttributes(after: index, f)
+    }
     
     public func clearHistory(_ peerId: PeerId, threadId: Int64?, minTimestamp: Int32?, maxTimestamp: Int32?, namespaces: MessageIdNamespaces, forEachMedia: ((Media) -> Void)?) {
         assert(!self.disposed)

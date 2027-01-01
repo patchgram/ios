@@ -3410,6 +3410,35 @@ final class MessageHistoryTable: Table {
         }
     }
     
+    /// The whole-table scan in parts: visits the messages after `index` in key order (from the first one for nil) until
+    /// `f` returns false. Returns the last message visited, to go on from, or nil once the table has ended.
+    func scanMessageAttributes(after index: MessageIndex?, _ f: (MessageIndex, [MessageAttribute]) -> Bool) -> MessageIndex? {
+        let start: ValueBoxKey
+        if let index {
+            start = self.key(index)
+        } else {
+            // Shorter than any message's key, so below all of them.
+            start = ValueBoxKey(length: 1)
+            start.setUInt8(0, value: 0)
+        }
+        // Longer than any message's key, so above all of them.
+        let end = ValueBoxKey(length: 8 + 4 + 4 + 4 + 1)
+        for i in 0 ..< end.length {
+            end.setUInt8(i, value: UInt8.max)
+        }
+        var stoppedAt: MessageIndex?
+        self.valueBox.range(self.table, start: start, end: end, values: { key, value in
+            let index = extractKey(key)
+            let message = self.readIntermediateEntry(key, value: value).message
+            if f(index, MessageHistoryTable.renderMessageAttributes(message)) {
+                return true
+            }
+            stoppedAt = index
+            return false
+        }, limit: 0)
+        return stoppedAt
+    }
+    
     func allIndicesWithAuthor(peerId: PeerId, authorId: PeerId, namespace: MessageId.Namespace) -> [MessageIndex] {
         var indices: [MessageIndex] = []
         self.valueBox.range(self.table, start: self.lowerBound(peerId: peerId, namespace: namespace), end: self.upperBound(peerId: peerId, namespace: namespace), values: { key, value in
