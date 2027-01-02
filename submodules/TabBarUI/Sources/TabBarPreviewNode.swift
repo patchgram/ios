@@ -32,6 +32,8 @@ public final class TabBarPreviewNode: ASDisplayNode {
 
     private let tabBarNode: TabBarNode
     private var currentItems: [Item]?
+    /// By title. A tab keeps its bar item, and so its node, while the set or its icon changes, as on the real bar.
+    private var barItems: [String: UITabBarItem] = [:]
 
     public var itemSelected: ((Int) -> Void)?
 
@@ -61,13 +63,36 @@ public final class TabBarPreviewNode: ASDisplayNode {
             if transition.isAnimated && !previousItems.isEmpty {
                 itemsTransition = self.captureItemsTransition(previousItems: previousItems, items: items)
             }
-            self.tabBarNode.tabBarItems = items.map { item in
-                let icon = UIImage(bundleImageName: item.imageName)
-                let barItem = UITabBarItem(title: item.title, image: icon, selectedImage: icon)
-                barItem.badgeValue = item.badge
-                barItem.animationName = item.animationName
-                barItem.animationOffset = item.animationOffset
-                return TabBarNodeItem(item: barItem, contextActionType: .none)
+            var barItems: [String: UITabBarItem] = [:]
+            for item in items {
+                let barItem: UITabBarItem
+                if let current = self.barItems[item.title] {
+                    barItem = current
+                    if let previousItem = previousItems.first(where: { $0.title == item.title }), previousItem != item {
+                        if previousItem.badge != item.badge {
+                            barItem.badgeValue = item.badge
+                        }
+                        // Before the image, whose change redraws the tab and reads the animation.
+                        barItem.animationName = item.animationName
+                        barItem.animationOffset = item.animationOffset
+                        if previousItem.imageName != item.imageName || previousItem.animationName != item.animationName {
+                            let icon = UIImage(bundleImageName: item.imageName)
+                            barItem.image = icon
+                            barItem.selectedImage = icon
+                        }
+                    }
+                } else {
+                    let icon = UIImage(bundleImageName: item.imageName)
+                    barItem = UITabBarItem(title: item.title, image: icon, selectedImage: icon)
+                    barItem.badgeValue = item.badge
+                    barItem.animationName = item.animationName
+                    barItem.animationOffset = item.animationOffset
+                }
+                barItems[item.title] = barItem
+            }
+            self.barItems = barItems
+            self.tabBarNode.tabBarItems = items.compactMap { item in
+                return barItems[item.title].flatMap { TabBarNodeItem(item: $0, contextActionType: .none) }
             }
         }
 
@@ -81,7 +106,7 @@ public final class TabBarPreviewNode: ASDisplayNode {
         self.tabBarNode.updateTabNamesVisibility(transition: itemsTransition != nil ? .immediate : transition)
 
         transition.updateFrame(node: self.tabBarNode, frame: CGRect(origin: CGPoint(), size: size))
-        // The bar makes new item nodes for a new set of tabs; laid out with the transition they would fly in from
+        // The bar makes an item node for a tab that appears; laid out with the transition it would fly in from
         // the corner. They are placed at once and then animated from where their tabs stood.
         self.tabBarNode.updateLayout(size: size, leftInset: 0.0, rightInset: 0.0, additionalSideInsets: UIEdgeInsets(), bottomInset: 0.0, transition: itemsTransition != nil ? .immediate : transition)
         if let itemsTransition {

@@ -122,6 +122,10 @@ private final class TabBarItemNode: ASDisplayNode {
     let contextTextImageNode: ASImageNode
     var contentWidth: CGFloat?
     var isSelected: Bool = false
+    /// The animation `animationNode` was last set up with: a tab's icon can change while the tab is selected.
+    var animationName: String?
+    /// The item's animation as of the last image update, selected or not: another one means that the tab's icon changed.
+    var iconName: String?
     
     let ringImageNode: ASImageNode
     var ringColor: UIColor? {
@@ -217,6 +221,27 @@ private final class TabBarItemNode: ASDisplayNode {
         self.pointerInteraction = PointerInteraction(node: self, style: .rectangle(CGSize(width: 90.0, height: 50.0)))
     }
     
+    /// The icon as it is on screen, in place, without the title and the badge.
+    func iconSnapshot() -> UIView? {
+        let iconView: UIView = self.animationNode.isHidden ? self.imageNode.view : self.animationNode.view
+        guard let snapshot = iconView.snapshotView(afterScreenUpdates: false) else {
+            return nil
+        }
+        snapshot.isUserInteractionEnabled = false
+        snapshot.frame = iconView.convert(iconView.bounds, to: self.extractedContainerView.contentView)
+        return snapshot
+    }
+    
+    /// Fades the icon in, over the snapshot of the one it replaces.
+    func animateIconChange(from snapshot: UIView) {
+        self.extractedContainerView.contentView.insertSubview(snapshot, belowSubview: self.imageNode.view)
+        snapshot.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.25, removeOnCompletion: false, completion: { [weak snapshot] _ in
+            snapshot?.removeFromSuperview()
+        })
+        self.imageNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.25)
+        self.animationContainerNode.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.25)
+    }
+    
     @objc private func swipeGesture(_ gesture: UISwipeGestureRecognizer) {
         if case .ended = gesture.state {
             self.containerView.cancelGesture()
@@ -233,6 +258,7 @@ private final class TabBarItemNode: ASDisplayNode {
 
 private final class TabBarNodeContainer {
     let item: UITabBarItem
+    let contextActionType: TabBarItemContextActionType
     let updateBadgeListenerIndex: Int
     let updateTitleListenerIndex: Int
     let updateImageListenerIndex: Int
@@ -257,6 +283,7 @@ private final class TabBarNodeContainer {
     
     init(item: TabBarNodeItem, imageNode: TabBarItemNode, updateBadge: @escaping (String) -> Void, updateTitle: @escaping (String, Bool) -> Void, updateImage: @escaping (UIImage?) -> Void, updateSelectedImage: @escaping (UIImage?) -> Void, contextAction: @escaping (ContextExtractedContentContainingView, ContextGesture) -> Void, swipeAction: @escaping (TabBarItemSwipeDirection) -> Void) {
         self.item = item.item
+        self.contextActionType = item.contextActionType
         
         self.imageNode = imageNode
         self.imageNode.isAccessibilityElement = true
@@ -348,15 +375,23 @@ final class TabBarNodeItem {
 class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
     var tabBarItems: [TabBarNodeItem] = [] {
         didSet {
+            // The selection stays on its tab, wherever the new set puts it: the owner sets the index only after the
+            // items, and until then the old one would select, and animate, a neighbour.
+            if let selectedIndex = self.selectedIndex, selectedIndex < oldValue.count, let updatedIndex = self.tabBarItems.firstIndex(where: { $0.item === oldValue[selectedIndex].item }) {
+                self.isReloadingItems = true
+                self.selectedIndex = updatedIndex
+                self.isReloadingItems = false
+            }
             self.reloadTabBarItems()
         }
     }
+    private var isReloadingItems: Bool = false
     
     var reduceMotion: Bool = false
     
     var selectedIndex: Int? {
         didSet {
-            if self.selectedIndex != oldValue {
+            if self.selectedIndex != oldValue && !self.isReloadingItems {
                 if let oldValue = oldValue {
                     self.updateNodeImage(oldValue, layout: true)
                 }
@@ -556,10 +591,24 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
         return container.badgeContainerNode.view
     }
     
+    private func indexOfTab(_ item: UITabBarItem) -> Int? {
+        return self.tabBarNodeContainers.firstIndex(where: { $0.item === item })
+    }
+    
     private func reloadTabBarItems() {
-        for node in self.tabBarNodeContainers {
-            node.imageNode.removeFromSupernode()
+        // A tab that stays keeps its node. Made anew, the selected one went blank until its animation was loaded again,
+        // and then played it.
+        let previousContainers = self.tabBarNodeContainers
+        let centeredUpdated = self.centered != self.tabNamesHidden
+        func isReusable(_ container: TabBarNodeContainer, for item: TabBarNodeItem) -> Bool {
+            return container.item === item.item && container.contextActionType == item.contextActionType
         }
+        for container in previousContainers {
+            if !self.tabBarItems.contains(where: { isReusable(container, for: $0) }) {
+                container.imageNode.removeFromSupernode()
+            }
+        }
+        var outdatedIndices: [Int] = []
         
         self.centered = self.tabNamesHidden
         self.appliedTabNamesHidden = self.centered
@@ -567,21 +616,48 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
         var tabBarNodeContainers: [TabBarNodeContainer] = []
         for i in 0 ..< self.tabBarItems.count {
             let item = self.tabBarItems[i]
+            if let container = previousContainers.first(where: { isReusable($0, for: item) }) {
+                container.imageNode.alpha = 1.0
+                container.imageNode.isUserInteractionEnabled = true
+                tabBarNodeContainers.append(container)
+                if centeredUpdated || container.imageNode.isSelected != (self.selectedIndex == i) {
+                    outdatedIndices.append(i)
+                }
+                continue
+            }
             let node = TabBarItemNode()
-            let container = TabBarNodeContainer(item: item, imageNode: node, updateBadge: { [weak self] value in
-                self?.updateNodeBadge(i, value: value)
-            }, updateTitle: { [weak self] _, _ in
-                self?.updateNodeImage(i, layout: true)
-            }, updateImage: { [weak self] _ in
-                self?.updateNodeImage(i, layout: true)
-            }, updateSelectedImage: { [weak self] _ in
-                self?.updateNodeImage(i, layout: true)
-            }, contextAction: { [weak self] node, gesture in
-                self?.tapRecognizer?.cancel()
-                self?.contextAction(i, node, gesture)
-            }, swipeAction: { [weak self] direction in
-                self?.swipeAction(i, direction)
+            // The tab's place is looked up: it changes as other tabs come and go.
+            let tabItem = item.item
+            let updateImage: () -> Void = { [weak self, weak tabItem] in
+                guard let self, let tabItem, let index = self.indexOfTab(tabItem) else {
+                    return
+                }
+                self.updateNodeImage(index, layout: true)
+            }
+            let container = TabBarNodeContainer(item: item, imageNode: node, updateBadge: { [weak self, weak tabItem] value in
+                guard let self, let tabItem, let index = self.indexOfTab(tabItem) else {
+                    return
+                }
+                self.updateNodeBadge(index, value: value)
+            }, updateTitle: { _, _ in
+                updateImage()
+            }, updateImage: { _ in
+                updateImage()
+            }, updateSelectedImage: { _ in
+                updateImage()
+            }, contextAction: { [weak self, weak tabItem] node, gesture in
+                guard let self, let tabItem, let index = self.indexOfTab(tabItem) else {
+                    return
+                }
+                self.tapRecognizer?.cancel()
+                self.contextAction(index, node, gesture)
+            }, swipeAction: { [weak self, weak tabItem] direction in
+                guard let self, let tabItem, let index = self.indexOfTab(tabItem) else {
+                    return
+                }
+                self.swipeAction(index, direction)
             })
+            node.iconName = item.item.animationName
             if item.item.ringSelection {
                 node.ringColor = self.theme.rootController.tabBar.selectedIconColor
             } else {
@@ -598,7 +674,8 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
                     node.animationNode.isHidden = false
                     let animationSize: Int = Int(51.0 * UIScreen.main.scale)
                     node.animationNode.visibility = true
-                    if !node.isSelected {
+                    if !node.isSelected || node.animationName != item.item.animationName {
+                        node.animationName = item.item.animationName
                         node.animationNode.setup(source: AnimatedStickerNodeLocalFileSource(name: item.item.animationName ?? ""), width: animationSize, height: animationSize, playbackMode: .once, mode: .direct(cachePathPrefix: nil))
                     }
                     node.animationNode.setOverlayColor(self.theme.rootController.tabBar.selectedIconColor, replace: true, animated: false)
@@ -645,6 +722,9 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
         }
         
         self.tabBarNodeContainers = tabBarNodeContainers
+        for index in outdatedIndices {
+            self.updateNodeImage(index, layout: false)
+        }
         
         self.setNeedsLayout()
     }
@@ -655,6 +735,12 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
             let item = self.tabBarItems[index]
             
             self.centered = self.tabNamesHidden
+            
+            var previousIconSnapshot: UIView?
+            if let iconName = node.iconName, let updatedIconName = item.item.animationName, iconName != updatedIconName {
+                previousIconSnapshot = node.iconSnapshot()
+            }
+            node.iconName = item.item.animationName
             
             if item.item.ringSelection {
                 node.ringColor = self.theme.rootController.tabBar.selectedIconColor
@@ -673,7 +759,8 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
                     node.animationNode.isHidden = false
                     let animationSize: Int = Int(51.0 * UIScreen.main.scale)
                     node.animationNode.visibility = true
-                    if !node.isSelected {
+                    if !node.isSelected || node.animationName != item.item.animationName {
+                        node.animationName = item.item.animationName
                         node.animationNode.setup(source: AnimatedStickerNodeLocalFileSource(name: item.item.animationName ?? ""), width: animationSize, height: animationSize, playbackMode: .once, mode: .direct(cachePathPrefix: nil))
                     }
                     node.animationNode.setOverlayColor(self.theme.rootController.tabBar.selectedIconColor, replace: true, animated: false)
@@ -734,6 +821,10 @@ class TabBarNode: ASDisplayNode, ASGestureRecognizerDelegate {
                 node.isSelected = false
                 
                 ContainedViewLayoutTransition.animated(duration: 0.2, curve: .easeInOut).updateTransformScale(node: node.ringImageNode, scale: 0.5)
+            }
+            
+            if let previousIconSnapshot {
+                node.animateIconChange(from: previousIconSnapshot)
             }
             
             let updatedImageSize = node.imageNode.image?.size ?? CGSize()

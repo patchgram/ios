@@ -649,6 +649,11 @@ final class TabBarControllerNode: ASDisplayNode {
     }
     
     func updateTabBarItems(items: [TabBarNodeItem]) {
+        // The selection stays on its tab until the controller sets the new index, or a neighbour would be selected for a
+        // moment (`TabBarNode.tabBarItems` does the same).
+        if self.selectedIndex < self.tabBarItems.count, let index = items.firstIndex(where: { $0.item === self.tabBarItems[self.selectedIndex].item }) {
+            self.selectedIndex = index
+        }
         self.tabBarItems = items
         self.legacyTabBarNode.tabBarItems = items
         self.requestUpdate()
