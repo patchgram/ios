@@ -14683,6 +14683,46 @@
         }
       }
     },
+    "New round video": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кружок нового вида"
+          }
+        }
+      }
+    },
+    "Unsupported message": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неподдерживаемое сообщение"
+          }
+        }
+      }
+    },
+    "Turn on Experimental Layer 240 to view it": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите экспериментальный слой 240, чтобы посмотреть"
+          }
+        }
+      }
+    },
+    "Try turning on Experimental Layer 240": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попробуйте включить экспериментальный слой 240"
+          }
+        }
+      }
+    },
     "Experimental Layer 240": {
       "localizations": {
         "ru": {

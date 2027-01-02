@@ -2140,15 +2140,17 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
             self.allAdMessagesPromise.get()
         )
         
-        // Refresh message filtering when the block list or channel-message visibility changes.
+        // Refresh message filtering when the block list or channel-message visibility changes, and the rows when the API
+        // layer is switched (`ChatMessageItemAssociatedData.isExperimentalLayerEnabled`).
         // Fold these triggers into an existing input: the transition's argument list is at its limit.
         let contentSettings = combineLatest(
             getContentSettings(postbox: self.context.account.postbox),
             PatchgramRuntime.blockedPeersUpdatedSignal,
             PatchgramRuntime.disableWelcomeMessageSignal,
-            PatchgramRuntime.disableChannelJoinedMessageSignal
+            PatchgramRuntime.disableChannelJoinedMessageSignal,
+            PatchgramApiLayer.experimentalLayerEnabledSignal
         )
-        |> map { contentSettings, _, _, _ -> ContentSettings in
+        |> map { contentSettings, _, _, _, _ -> ContentSettings in
             return contentSettings
         }
         

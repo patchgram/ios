@@ -4,13 +4,28 @@ import Display
 import AsyncDisplayKit
 import SwiftSignalKit
 import TelegramCore
+import PatchgramDesignCore
+import ChatControllerInteraction
 import TelegramPresentationData
 import WallpaperBackgroundNode
 import ChatMessageBubbleContentNode
 import ChatMessageItemCommon
 import UnsupportedContentPill
 
-/// The "please update" bubble shown for media this build cannot render.
+/// Patchgram: on layer 236 the pill names the experimental layer's switch instead of an update. The server answers
+/// `messageMediaUnsupported` with nothing about what the message is, so any of them may be a message of layer 240 and is
+/// only told to try it. A round video stored with layer 240's metadata is known to be one.
+private func patchgramExperimentalLayerPillStrings(message: EngineRawMessage) -> UnsupportedContentPillStrings {
+    let isRoundVideo = message.media.contains(where: { ($0 as? TelegramMediaFile)?.isInstantVideo == true })
+    return UnsupportedContentPillStrings(
+        title: patchgramLowercased(patchgramLocalized(isRoundVideo ? "New round video" : "Unsupported message")),
+        text: patchgramLowercased(patchgramLocalized(isRoundVideo ? "Turn on Experimental Layer 240 to view it" : "Try turning on Experimental Layer 240")),
+        action: patchgramLowercased(patchgramLocalized("Open"))
+    )
+}
+
+/// The bubble shown for media this build cannot render: on layer 236 it offers the experimental layer 240, on 240 an
+/// update.
 ///
 /// All of the pill's geometry, colours and assets live in `UnsupportedContentPill`, which the
 /// InstantPage V2 renderer also uses for `InstantPageBlock.unsupported`. This node contributes only
@@ -20,6 +35,8 @@ public final class ChatMessageUnsupportedBubbleContentNode: ChatMessageBubbleCon
     // Without bubbles the banner stands in a strip torn across the whole chat, which the item draws over this node's
     // `unsupportedContentAreas()`; the node keeps the room the torn edges take above and below the banner.
     private var isTornStrip = false
+    /// The button opens the experimental layer's switch, not the updates: what the pill was laid out with.
+    private var suggestsExperimentalLayer = false
 
     required public init() {
         self.pillView = UnsupportedContentPillView()
@@ -30,7 +47,11 @@ public final class ChatMessageUnsupportedBubbleContentNode: ChatMessageBubbleCon
             guard let item = self?.item else {
                 return
             }
-            item.controllerInteraction.openAppStorePage()
+            if self?.suggestsExperimentalLayer == true {
+                item.controllerInteraction.openUrl(ChatControllerInteraction.OpenUrl(url: PatchgramConst.Links.experimentalLayer, concealed: false))
+            } else {
+                item.controllerInteraction.openAppStorePage()
+            }
         }
     }
 
@@ -53,11 +74,17 @@ public final class ChatMessageUnsupportedBubbleContentNode: ChatMessageBubbleCon
                 let presentationData = item.presentationData
                 let serviceColor = serviceMessageColorComponents(theme: presentationData.theme.theme, wallpaper: presentationData.theme.wallpaper)
 
-                let strings = UnsupportedContentPillStrings(
-                    title: patchgramLowercased(presentationData.strings.Conversation_UnsupportedMedia_Title.replacingOccurrences(of: "Telegram", with: "Patchgram", options: .caseInsensitive)),
-                    text: patchgramLowercased(presentationData.strings.Conversation_UnsupportedMedia_Text.replacingOccurrences(of: "Telegram", with: "Patchgram", options: .caseInsensitive)),
-                    action: patchgramLowercased(presentationData.strings.Conversation_UnsupportedMedia_Action.replacingOccurrences(of: "Telegram", with: "Patchgram", options: .caseInsensitive))
-                )
+                let suggestsExperimentalLayer = !PatchgramApiLayer.isExperimentalLayerEnabled
+                let strings: UnsupportedContentPillStrings
+                if suggestsExperimentalLayer {
+                    strings = patchgramExperimentalLayerPillStrings(message: item.message)
+                } else {
+                    strings = UnsupportedContentPillStrings(
+                        title: patchgramLowercased(presentationData.strings.Conversation_UnsupportedMedia_Title.replacingOccurrences(of: "Telegram", with: "Patchgram", options: .caseInsensitive)),
+                        text: patchgramLowercased(presentationData.strings.Conversation_UnsupportedMedia_Text.replacingOccurrences(of: "Telegram", with: "Patchgram", options: .caseInsensitive)),
+                        action: patchgramLowercased(presentationData.strings.Conversation_UnsupportedMedia_Action.replacingOccurrences(of: "Telegram", with: "Patchgram", options: .caseInsensitive))
+                    )
+                }
                 // Without bubbles the banner stands on the page, outlined by the torn strip, its Telegram badge in blue
                 // glass and its button in light glass; it spans the text column, its button on the column's trailing
                 // edge.
@@ -95,6 +122,7 @@ public final class ChatMessageUnsupportedBubbleContentNode: ChatMessageBubbleCon
                         }
                         self.item = item
                         self.isTornStrip = isTornStrip
+                        self.suggestsExperimentalLayer = suggestsExperimentalLayer
 
                         self.pillView.frame = CGRect(origin: CGPoint(x: 0.0, y: tornVerticalInset), size: pillSize)
                         self.pillView.update(

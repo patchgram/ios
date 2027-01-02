@@ -4647,7 +4647,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             }, delay: true)
         }, openAppStorePage: { [weak self] in
             if let strongSelf = self {
-                strongSelf.context.sharedContext.applicationBindings.openAppStorePage()
+                strongSelf.context.sharedContext.applicationBindings.openUrl(PatchgramConst.Links.updates)
             }
         }, displayMessageTooltip: { [weak self] messageId, text, isFactCheck, node, nodeRect in
             if let strongSelf = self {

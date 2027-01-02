@@ -773,7 +773,7 @@ final class ChatRecentActionsControllerNode: ViewControllerTracingNode {
         }, requestOpenMessagePollResults: { _, _ in
         }, openAppStorePage: { [weak self] in
             if let strongSelf = self {
-                strongSelf.context.sharedContext.applicationBindings.openAppStorePage()
+                strongSelf.context.sharedContext.applicationBindings.openUrl(PatchgramConst.Links.updates)
             }
         }, displayMessageTooltip: { _, _, _, _, _ in
         }, seekToTimecode: { _, _, _ in

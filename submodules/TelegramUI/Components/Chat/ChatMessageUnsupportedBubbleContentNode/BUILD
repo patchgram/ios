@@ -15,6 +15,8 @@ swift_library(
         "//submodules/AsyncDisplayKit",
         "//submodules/SSignalKit/SwiftSignalKit",
         "//submodules/TelegramCore",
+        "//submodules/PatchgramDesignCore",
+        "//submodules/TelegramUI/Components/ChatControllerInteraction",
         "//submodules/TelegramPresentationData",
         "//submodules/WallpaperBackgroundNode",
         "//submodules/TelegramUI/Components/UnsupportedContentPill",

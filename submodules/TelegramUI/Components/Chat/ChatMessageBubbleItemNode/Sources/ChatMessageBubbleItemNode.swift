@@ -232,7 +232,7 @@ private func contentNodeMessagesAndClassesForItem(_ item: ChatMessageItem) -> ([
                 } else if isVideo {
                     if file.isInstantVideo && chatRoundVideoDisplaysOwnShape(file: file) && !PatchgramApiLayer.isExperimentalLayerEnabled {
                         // A two-camera or shaped round video is drawn from layer 240's metadata: with the client on
-                        // layer 236 it asks for an update, as a message the layer cannot carry does.
+                        // layer 236 it asks for that layer, as a message the layer cannot carry does.
                         isUnsupportedMedia = true
                         needReactions = false
                     } else if file.isInstantVideo {

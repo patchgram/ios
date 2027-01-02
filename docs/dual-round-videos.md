@@ -30,8 +30,18 @@ Measured, none of it in the schema:
 
 **On layer 236 (the default; 240 is Patchgram's experimental switch) the metadata never arrives**, so a video the
 server sends then plays as a plain round video of the atlas, unless the server answers with unsupported media. A stored
-one that carries metadata and would draw its own shape (`chatRoundVideoDisplaysOwnShape`) shows the "update the app"
-bubble instead while the switch is off (`ChatMessageBubbleItemNode`); chat list stills and link previews still draw it.
+one that carries metadata and would draw its own shape (`chatRoundVideoDisplaysOwnShape`) shows the
+unsupported bubble instead while the switch is off (`ChatMessageBubbleItemNode`); chat list stills and link previews
+still draw it.
+
+**While the switch is off the unsupported bubble offers the layer, not an update** (`ChatMessageUnsupportedBubbleContentNode`):
+its button opens `pg://settings/experimental-layer-240`. `messageMediaUnsupported` says nothing about the message, so
+such a bubble only suggests trying the layer; one with the metadata is named a new round video. On layer 240 the bubble
+asks for an update, whose button opens the latest release on GitHub (`PatchgramConst.Links.updates`). Switching the layer on
+asks again for the last 100 unsupported messages seen (`AccountViewTracker.refetchUnsupportedMediaOnNewLayer`): without
+it each would wait ten hours since it was last asked for. The request waits a second, until the networks are on the new
+layer. An open chat lays its rows out again at the switch (`ChatMessageItemAssociatedData.isExperimentalLayerEnabled`),
+for the videos that already carry the metadata.
 
 ## How it is drawn
 

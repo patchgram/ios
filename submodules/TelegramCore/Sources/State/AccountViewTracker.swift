@@ -399,6 +399,11 @@ public final class AccountViewTracker {
     private var updatedExtendedMediaDisposables = DisposableDict<Int32>()
     
     private var updatedUnsupportedMediaMessageIdsAndTimestamps: [MessageAndThreadId: Int32] = [:]
+    /// The unsupported messages asked for last (at most `maximumRecentUnsupportedMessages`, one request's limit), asked
+    /// again when the experimental API layer is switched on.
+    private var recentUnsupportedMediaMessageIds: [MessageAndThreadId] = []
+    private static let maximumRecentUnsupportedMessages = 100
+    private var experimentalLayerDisposable: Disposable?
     private var refreshSecretChatMediaMessageIdsAndTimestamps: [MessageId: Int32] = [:]
     private var refreshStoriesForMessageIdsAndTimestamps: [MessageId: Int32] = [:]
     private var nextUpdatedUnsupportedMediaDisposableId: Int32 = 0
@@ -483,6 +488,27 @@ public final class AccountViewTracker {
         
         self.chatHistoryPreloadManager = ChatHistoryPreloadManager(postbox: account.postbox, network: account.network, accountPeerId: account.peerId, networkState: account.networkState, preloadItemsSignal: self.chatListPreloadItems.get() |> distinctUntilChanged |> map { Array($0) }, stateManager: account.stateManager)
         
+        // The first value is the layer the process started on. The switch gives the networks the new layer right after it
+        // is told here, so the request waits a second: sent at once it goes out on the old layer, and the message comes
+        // back unsupported. The delay is on the inner signal, since `delay` holds back a subscription, not its values.
+        let queue = self.queue
+        var isInitialLayer = true
+        self.experimentalLayerDisposable = (PatchgramApiLayer.experimentalLayerEnabledSignal
+        |> deliverOn(self.queue)
+        |> mapToSignal { isEnabled -> Signal<Void, NoError> in
+            if isInitialLayer {
+                isInitialLayer = false
+                return .complete()
+            }
+            guard isEnabled else {
+                return .complete()
+            }
+            return .single(Void())
+            |> delay(1.0, queue: queue)
+        }).start(next: { [weak self] _ in
+            self?.refetchUnsupportedMediaOnNewLayer()
+        })
+
         self.externallyUpdatedPeerIdDisposable.set((account.stateManager.externallyUpdatedPeerIds
         |> deliverOn(self.queue)).start(next: { [weak self] peerIds in
             guard let strongSelf = self else {
@@ -522,6 +548,7 @@ public final class AccountViewTracker {
         self.messageCounterScreensDisposable.dispose()
         self.quickRepliesUpdateDisposable?.dispose()
         self.businessLinksUpdateDisposable?.dispose()
+        self.experimentalLayerDisposable?.dispose()
     }
     
     func reset() {
@@ -1119,6 +1146,19 @@ public final class AccountViewTracker {
         }
     }
     
+    /// The layer a message was unsupported on is gone: its message may now arrive whole, so the ten hours an id waits
+    /// before it is asked for again are void, and the last ones seen are asked for at once (a chat under the settings
+    /// does not ask by itself).
+    private func refetchUnsupportedMediaOnNewLayer() {
+        assert(self.queue.isCurrent())
+        let messageIds = Set(self.recentUnsupportedMediaMessageIds)
+        self.recentUnsupportedMediaMessageIds.removeAll()
+        self.updatedUnsupportedMediaMessageIdsAndTimestamps.removeAll()
+        if !messageIds.isEmpty {
+            self.updateUnsupportedMediaForMessageIds(messageIds: messageIds)
+        }
+    }
+
     public func updateUnsupportedMediaForMessageIds(messageIds: Set<MessageAndThreadId>) {
         self.queue.async { [self] in
             var addedMessageIds: [MessageAndThreadId] = []
@@ -1128,7 +1168,12 @@ public final class AccountViewTracker {
                 if messageTimestamp == nil || messageTimestamp! < timestamp - 10 * 60 * 60 {
                     self.updatedUnsupportedMediaMessageIdsAndTimestamps[messageId] = timestamp
                     addedMessageIds.append(messageId)
+                    self.recentUnsupportedMediaMessageIds.removeAll(where: { $0 == messageId })
+                    self.recentUnsupportedMediaMessageIds.append(messageId)
                 }
+            }
+            if self.recentUnsupportedMediaMessageIds.count > AccountViewTracker.maximumRecentUnsupportedMessages {
+                self.recentUnsupportedMediaMessageIds.removeFirst(self.recentUnsupportedMediaMessageIds.count - AccountViewTracker.maximumRecentUnsupportedMessages)
             }
             if !addedMessageIds.isEmpty {
                 for (peerIdAndThreadId, messageIds) in messagesIdsGroupedByPeerId(Set(addedMessageIds)) {

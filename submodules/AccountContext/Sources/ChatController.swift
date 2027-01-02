@@ -84,6 +84,9 @@ public final class ChatMessageItemAssociatedData: Equatable {
     public let hostHandlesGestures: Bool
     public let isParticipant: Bool
     public let invitedOn: Int32?
+    /// Patchgram: a round video of layer 240 and an unsupported message are laid out differently on layer 236, so a
+    /// switch of the layer must lay every row out again.
+    public let isExperimentalLayerEnabled: Bool = PatchgramApiLayer.isExperimentalLayerEnabled
     
     public init(
         automaticDownloadPeerType: MediaAutoDownloadPeerType,
@@ -301,6 +304,9 @@ public final class ChatMessageItemAssociatedData: Equatable {
             return false
         }
         if lhs.invitedOn != rhs.invitedOn {
+            return false
+        }
+        if lhs.isExperimentalLayerEnabled != rhs.isExperimentalLayerEnabled {
             return false
         }
         return true
