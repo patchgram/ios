@@ -2324,7 +2324,7 @@ extension Stories.Item.Views {
         switch apiViews {
         case let .storyViews(storyViewsData):
             let (flags, viewsCount, forwardsCount, reactions, reactionsCount, recentViewers) = (storyViewsData.flags, storyViewsData.viewsCount, storyViewsData.forwardsCount, storyViewsData.reactions, storyViewsData.reactionsCount, storyViewsData.recentViewers)
-            //storyViews#8d595cd6 flags:# has_viewers:flags.1?true views_count:int forwards_count:flags.2?int reactions:flags.3?Vector<ReactionCount> reactions_count:flags.4?int recent_viewers:flags.0?Vector<long> = StoryViews;
+            //storyViews#505b3e75 flags:# has_viewers:flags.1?true views_count:int forwards_count:flags.2?int reactions:flags.3?Vector<ReactionCount> reactions_count:flags.4?int top_reactors:flags.5?Vector<MessageReactor> paid_unlocks_count:flags.6?int recent_viewers:flags.0?Vector<long> = StoryViews;
             let hasList = (flags & (1 << 1)) != 0
             var seenPeerIds: [PeerId] = []
             if let recentViewers = recentViewers {
@@ -3345,7 +3345,7 @@ func _internal_enableStoryStealthMode(account: Account) -> Signal<Never, NoError
     var flags: Int32 = 0
     flags |= 1 << 0
     flags |= 1 << 1
-    return account.network.request(Api.functions.stories.activateStealthMode(flags: flags))
+    return account.network.request(Api.functions.stories.activateStealthMode(flags: flags, allowPaidStars: nil, randomId: nil))
     |> map(Optional.init)
     |> `catch` { _ -> Signal<Api.Updates?, NoError> in
         return .single(nil)

@@ -675,6 +675,9 @@ private final class StarsContextImpl {
 private extension StarsContext.State.Transaction {
     init?(apiTransaction: Api.StarsTransaction, peerId: EnginePeer.Id?, transaction: Transaction) {
         switch apiTransaction {
+        case let .starsTransactionLayer236(data):
+            // Layer 236 lists the paid media bare; 240 wraps each one.
+            self.init(apiTransaction: .starsTransaction(.init(flags: data.flags, id: data.id, amount: data.amount, date: data.date, peer: data.peer, title: data.title, description: data.description, photo: data.photo, transactionDate: data.transactionDate, transactionUrl: data.transactionUrl, botPayload: data.botPayload, msgId: data.msgId, extendedMedia: data.extendedMedia.flatMap { $0.map { .messageExtendedMedia(.init(media: $0)) } }, subscriptionPeriod: data.subscriptionPeriod, giveawayPostId: data.giveawayPostId, stargift: data.stargift, floodskipNumber: data.floodskipNumber, starrefCommissionPermille: data.starrefCommissionPermille, starrefPeer: data.starrefPeer, starrefAmount: data.starrefAmount, paidMessages: data.paidMessages, premiumGiftMonths: data.premiumGiftMonths, adsProceedsFromDate: data.adsProceedsFromDate, adsProceedsToDate: data.adsProceedsToDate, storyId: nil)), peerId: peerId, transaction: transaction)
         case let .starsTransaction(starsTransactionData):
             let (apiFlags, id, stars, date, transactionPeer, title, description, photo, transactionDate, transactionUrl, _, messageId, extendedMedia, subscriptionPeriod, giveawayPostId, starGift, floodskipNumber, starrefCommissionPermille, starrefPeer, starrefAmount, paidMessageCount, premiumGiftMonths, adsProceedsFromDate, adsProceedsToDate) = (starsTransactionData.flags, starsTransactionData.id, starsTransactionData.amount, starsTransactionData.date, starsTransactionData.peer, starsTransactionData.title, starsTransactionData.description, starsTransactionData.photo, starsTransactionData.transactionDate, starsTransactionData.transactionUrl, starsTransactionData.botPayload, starsTransactionData.msgId, starsTransactionData.extendedMedia, starsTransactionData.subscriptionPeriod, starsTransactionData.giveawayPostId, starsTransactionData.stargift, starsTransactionData.floodskipNumber, starsTransactionData.starrefCommissionPermille, starsTransactionData.starrefPeer, starsTransactionData.starrefAmount, starsTransactionData.paidMessages, starsTransactionData.premiumGiftMonths, starsTransactionData.adsProceedsFromDate, starsTransactionData.adsProceedsToDate)
             let parsedPeer: StarsContext.State.Transaction.Peer
@@ -761,7 +764,12 @@ private extension StarsContext.State.Transaction {
                 flags.insert(.isStarGiftOffer)
             }
             
-            let media = extendedMedia.flatMap({ $0.compactMap { textMediaAndExpirationTimerFromApiMedia($0, PeerId(0)).media } }) ?? []
+            let media = (extendedMedia ?? []).compactMap { apiExtendedMedia -> Media? in
+                guard case let .full(media) = TelegramExtendedMedia(apiExtendedMedia: apiExtendedMedia, peerId: PeerId(0)) else {
+                    return nil
+                }
+                return media
+            }
                         
             self.init(flags: flags, id: id, count: CurrencyAmount(apiAmount: stars), date: date, peer: parsedPeer, title: title, description: description, photo: photo.flatMap(TelegramMediaWebFile.init), transactionDate: transactionDate, transactionUrl: transactionUrl, paidMessageId: paidMessageId, giveawayMessageId: giveawayMessageId, media: media, subscriptionPeriod: subscriptionPeriod, starGift: starGift.flatMap { StarGift(apiStarGift: $0) }, floodskipNumber: floodskipNumber, starrefCommissionPermille: starrefCommissionPermille, starrefPeerId: starrefPeer?.peerId, starrefAmount: starrefAmount.flatMap(StarsAmount.init(apiAmount:)), paidMessageCount: paidMessageCount, premiumGiftMonths: premiumGiftMonths, adsProceedsFromDate: adsProceedsFromDate, adsProceedsToDate: adsProceedsToDate)
         }

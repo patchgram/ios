@@ -44,7 +44,8 @@ static bool TLKindIsScalar(TLFieldKind kind) {
 /// with the 240 constructor, and while the client asks for layer 236 (`TLSetWritesLayer236ConstructorIds`) a 240
 /// object whose added bits are clear goes out under its 236 id, byte for byte what a 236 client sends. Constructors
 /// that changed in another way keep their 236 version in the schema under a name of their own
-/// (`feed.feedMessagesLayer236`, `feed.feedMessagesNotModifiedLayer236`, `fragment.collectibleInfoLayer236`).
+/// (`feed.feedMessagesLayer236`, `feed.feedMessagesNotModifiedLayer236`, `fragment.collectibleInfoLayer236`,
+/// `starsTransactionLayer236`).
 typedef struct {
     uint32_t layer236Id;
     uint32_t currentId;
@@ -67,6 +68,10 @@ static const TLLayer236Alias TLLayer236Aliases[] = {
     { 0xdd27bee9, 0xfb9b5858, "flags", 0x00004000 }, // ephemeralMessage
     { 0x8ed043b1, 0x20876ce1, "flags", 0x0000000c }, // wallet.card
     { 0x77f36bf3, 0xd90a0d4a, "flags", 0x0000001c }, // walletStakingInfo
+    { 0x16a4b93c, 0xe2ecc6cd, "flags", 0x00600000 }, // storyItem
+    { 0x8d595cd6, 0x505b3e75, "flags", 0x00000060 }, // storyViews
+    { 0xb0bdeac5, 0x0f15bfc1, "flags", 0x00000018 }, // storyView
+    { 0xad253d78, 0xf1313709, "flags", 0x00000400 }, // codeSettings
     // Functions: only ever written.
     { 0x2e2e8734, 0x74cf44fe, "flags", 0x00000002 }, // contacts.block
     // 236's allow_paid_floodskip (bit 19) is gone from 240, so a 240 object never sets it.
@@ -79,6 +84,8 @@ static const TLLayer236Alias TLLayer236Aliases[] = {
     { 0xba8d5f35, 0xf3d2c453, "flags", 0x00001000 }, // ephemeral.sendMessage
     { 0xcf9c725b, 0x22bae135, "flags", 0x00000200 }, // ephemeral.editMessage
     { 0x7e76d7d3, 0x9be28f71, "flags", 0x00000010 }, // feed.getFeed
+    { 0xa319e569, 0xd3f89908, "flags", 0x00001800 }, // payments.getSavedStarGifts
+    { 0x57bbd166, 0xf56bc5d3, "flags", 0x0000000c }, // stories.activateStealthMode
 };
 
 static const size_t TLLayer236AliasCount = sizeof(TLLayer236Aliases) / sizeof(TLLayer236Aliases[0]);

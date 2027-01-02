@@ -2364,11 +2364,17 @@ private final class ProfileGiftsContextImpl {
                 if !filter.contains(.unique) {
                     flags |= (1 << 4)
                 }
-                if filter.contains(.onTonSale) {
-                    flags |= (1 << 12)
-                }
             }
-            return network.request(Api.functions.payments.getSavedStarGifts(flags: flags, peer: inputPeer, collectionId: collectionId, offset: initialNextOffset ?? "", limit: limit))
+            let request: (FunctionDescription, Buffer, DeserializeFunctionResponse<Api.payments.SavedStarGifts>)
+            if !filter.contains(.peerColor) && filter.contains(.onTonSale) {
+                // Bit 12 asks the 236 method for listed gifts only. Layer 240's method has `attributes` behind that
+                // bit, so this filter stays on the 236 method, which the server answers on both layers.
+                flags |= (1 << 12)
+                request = Api.functions.payments.getSavedStarGiftsLayer236(flags: flags, peer: inputPeer, collectionId: collectionId, offset: initialNextOffset ?? "", limit: limit)
+            } else {
+                request = Api.functions.payments.getSavedStarGifts(flags: flags, giftIds: nil, attributes: nil, peer: inputPeer, collectionId: collectionId, offset: initialNextOffset ?? "", limit: limit)
+            }
+            return network.request(request)
             |> map(Optional.init)
             |> `catch` { _ -> Signal<Api.payments.SavedStarGifts?, NoError> in
                 return .single(nil)

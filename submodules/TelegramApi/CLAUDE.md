@@ -179,7 +179,7 @@ network of the process to 240. The choice outlives a restart: it is kept in the 
 (`TelegramCore/Sources/PatchgramApiLayer.swift`: `Serialization.currentLayer()` reads it, and a switch updates
 every network's `MTApiEnvironment` layer, which both engines answer with a reconnect and a new `initConnection`).
 
-One schema serves both layers, because 240 changed 26 constructors and 23 of them only gained fields behind flag bits
+One schema serves both layers, because 240 changed 33 constructors and 29 of them only gained fields behind flag bits
 that 236 never sets (`messages.sendMedia` also lost `allow_paid_floodskip`, a bit 240 never sets):
 
 - **The engine reads their 236 ids** with the 240 constructor (`TLLayer236Aliases` in `ObjC/Sources/TLEngine.m`: the
@@ -187,9 +187,16 @@ that 236 never sets (`messages.sendMedia` also lost `allow_paid_floodskip`, a bi
 - **While on 236 it writes their 236 ids** (`tlWritesLayer236ConstructorIds`, which `PatchgramApiLayer` keeps in step):
   a 240 object whose added bits are clear goes out under its 236 id, byte for byte what a 236 client sends; one with an
   added field set keeps its 240 id. Functions are in the table for this alone.
-- **The other three keep their 236 version under a name of their own** (`fragment.collectibleInfoLayer236`,
-  `feed.feedMessagesLayer236`, `feed.feedMessagesNotModifiedLayer236`): 240 added fields without a flag. TelegramCore
-  converts both.
+- **The other four keep their 236 version under a name of their own** (`fragment.collectibleInfoLayer236`,
+  `feed.feedMessagesLayer236`, `feed.feedMessagesNotModifiedLayer236`, `starsTransactionLayer236`): 240 added fields
+  without a flag, or changed a field's type (a transaction's `extended_media`). TelegramCore converts both.
+- **`payments.getSavedStarGiftsLayer236`** is for the "on sale" gift filter alone, on both layers: its bit 12 is
+  `attributes` in 240's method.
+- **The server moved on within 240.** The beta's table lacked the paid story reactions and unlocks; the server sent
+  them by 2027-01-01, and every `updates.getDifference` with a story failed with `TL_PARSING_ERROR`, so the account
+  stopped syncing. Seven declarations were updated from the Android schema (TGScheme/Schema, commit `5b345a7`). In a
+  log, only the first "Type constructor … not found" of a response names a missing constructor: the ones after it are
+  the bytes that follow, read out of step.
 - `Tests/Layer236CompatibilityTests.swift` pins the read, the write and the `flags2` lookup by name.
 
 When the schema moves to another layer, check every changed constructor against the old schema (field order equal once
