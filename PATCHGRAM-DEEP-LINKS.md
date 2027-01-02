@@ -178,6 +178,7 @@
 | `pg://appearance/camera-in-gallery` | Camera in Gallery | — |
 | `pg://appearance/camera-preview-in-gallery` | Camera Preview in Gallery | — |
 | `pg://appearance/chats-at-bottom` | Chats at Bottom | — |
+| `pg://appearance/chats-tab` | Chats Tab | — |
 | `pg://appearance/contacts-tab` | Contacts Tab | — |
 | `pg://appearance/customize-money` | Customize Money | — |
 | `pg://appearance/disable-ads` | Disable ads | Yes |
@@ -204,7 +205,8 @@
 | `pg://appearance/recent-chats-badges` | Recent Chats badges | — |
 | `pg://appearance/recent-chats-mode` | Recent Chats mode | — |
 | `pg://appearance/recent-chats-types` | Recent chats types | — |
-| `pg://appearance/settings-menu` | Settings menu | — |
+| `pg://appearance/settings-menu` | Settings Menu | — |
+| `pg://appearance/settings-tab` | Settings Tab | — |
 | `pg://appearance/smaller-spacing` | Smaller spacing | — |
 | `pg://appearance/suggested-reactions` | Suggested Reactions | — |
 | `pg://appearance/tab-names` | Tab Names | — |

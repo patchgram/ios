@@ -3479,6 +3479,7 @@ private struct PatchgramTabsPreviewState: Equatable {
     let wideTabBar: Bool
     let tabBarBadgeChats: Bool
     let tabBarBadgeSettings: Bool
+    let tabIcons: PatchgramTabIcons
 }
 
 private final class PatchgramTabsPreviewItem: ListViewItem, ItemListItem {
@@ -3594,11 +3595,11 @@ private final class PatchgramTabsPreviewItemNode: ListViewItemNode, ItemListItem
         // The tabs as the root controller builds them: the static icon, and the stock animation the real tab plays
         // when it is selected (none under Reduce Motion, as there).
         let tabs: [(title: String, imageName: String, animationName: String, animationOffset: CGPoint)] = [
-            (patchgramLocalized("Contacts"), "Chat List/Tabs/IconContacts", "TabContacts", CGPoint()),
-            (patchgramLocalized("Calls"), "Chat List/Tabs/IconCalls", "TabCalls", CGPoint()),
-            (item.presentationData.strings.News_Title, "Chat List/Tabs/IconNews", "TabNews", CGPoint(x: 0.0, y: UIScreenPixel)),
-            (patchgramLocalized("Chats"), "Chat List/Tabs/IconChats", "TabChats", CGPoint(x: 0.0, y: UIScreenPixel)),
-            (patchgramLocalized("Settings"), "Chat List/Tabs/IconSettings", "TabSettings", CGPoint())
+            (patchgramLocalized("Contacts"), PatchgramTab.contacts.imageName(style: state.tabIcons.contacts), PatchgramTab.contacts.animationName(style: state.tabIcons.contacts), CGPoint()),
+            (patchgramLocalized("Calls"), PatchgramTab.calls.imageName(style: state.tabIcons.calls), PatchgramTab.calls.animationName(style: state.tabIcons.calls), CGPoint()),
+            (item.presentationData.strings.News_Title, PatchgramTab.news.imageName(style: state.tabIcons.news), PatchgramTab.news.animationName(style: state.tabIcons.news), CGPoint(x: 0.0, y: UIScreenPixel)),
+            (patchgramLocalized("Chats"), PatchgramTab.chats.imageName(style: state.tabIcons.chats), PatchgramTab.chats.animationName(style: state.tabIcons.chats), CGPoint(x: 0.0, y: UIScreenPixel)),
+            (patchgramLocalized("Settings"), PatchgramTab.settings.imageName(style: state.tabIcons.settings), PatchgramTab.settings.animationName(style: state.tabIcons.settings), CGPoint())
         ]
         let visibleTabs = tabs.filter { value in
             if value.title == patchgramLocalized("Contacts") { return state.showContactsTab }
@@ -4164,6 +4165,7 @@ private final class PatchgramAppearanceArguments {
     let updateHideAllChats: (Bool) -> Void
     let updateSmallerFolderSpacing: (Bool) -> Void
     let presentAllChatsTitlePicker: (PatchgramAllChatsTitle) -> Void
+    let presentTabIconPicker: (PatchgramTab, PatchgramTabIconStyle, UIView?) -> Void
     let presentChatBackgroundEffectPicker: (PatchgramChatBackgroundEffect, UIView) -> Void
     let updateOpenLastFolder: (Bool) -> Void
     let updateFolderBadge: (Bool) -> Void
@@ -4197,7 +4199,7 @@ private final class PatchgramAppearanceArguments {
     let openMyBadges: () -> Void
     let presentRecentChatsModePicker: (PatchgramRecentChatsMode) -> Void
 
-    init(autoTune: PatchgramAutoTuneArguments, context: AccountContext, updateRecentChats: @escaping (Int, Int32) -> Void, toggleRecentExpansion: @escaping (Int32) -> Void, selectSuggestedReaction: @escaping (Int, UIView) -> Void, moveSuggestedReaction: @escaping (Int, Int) -> Void, updateHideSuggestedReactions: @escaping (Bool) -> Void, updateServerSuggestedReactions: @escaping (Bool) -> Void, updateUseOldDesign: @escaping (Bool) -> Void, updateShowContactsTab: @escaping (Bool) -> Void, updateShowCallsTab: @escaping (Bool) -> Void, updateShowTabNames: @escaping (Bool) -> Void, updateWideTabBar: @escaping (Bool) -> Void, presentTabBarNotificationsPicker: @escaping (Bool, Bool) -> Void, openNewDesign: @escaping () -> Void, updateFoldersAtBottom: @escaping (Bool) -> Void, updateHideAllChats: @escaping (Bool) -> Void, updateSmallerFolderSpacing: @escaping (Bool) -> Void, presentAllChatsTitlePicker: @escaping (PatchgramAllChatsTitle) -> Void, presentChatBackgroundEffectPicker: @escaping (PatchgramChatBackgroundEffect, UIView) -> Void, updateOpenLastFolder: @escaping (Bool) -> Void, updateFolderBadge: @escaping (Bool) -> Void, openCustomizeMoney: @escaping () -> Void, openSettingsMenu: @escaping () -> Void, updateStickerSize: @escaping (Int32) -> Void, updateStickerTimestamp: @escaping (Bool) -> Void, updateRoundVideoRearCamera: @escaping (Bool) -> Void, updateRoundVideoKeepMusic: @escaping (Bool) -> Void, presentRecordingInputPicker: @escaping (MediaRecordingInput, String?, String?) -> Void, updateRoundVideoSelectCamera: @escaping (Bool) -> Void, updateRoundVideoForce60FPS: @escaping (Bool) -> Void, updateRememberVoicePlayback: @escaping (Bool) -> Void, updateRoundVideoHD: @escaping (Bool) -> Void, updateRoundVideoForce05Zoom: @escaping (Bool) -> Void, updateCustomVoicePitchEnabled: @escaping (Bool) -> Void, updateVoicePitch: @escaping (Int32) -> Void, updateGalleryCamera: @escaping (Bool) -> Void, updateGalleryCameraPreview: @escaping (Bool) -> Void, updatePullToNextChannel: @escaping (Bool) -> Void, updatePullToNextTopic: @escaping (Bool) -> Void, updateDisableAds: @escaping (Bool) -> Void, updateDisableProxySponsor: @escaping (Bool) -> Void, updateFixInvisibleName: @escaping (Bool) -> Void, openRankColors: @escaping () -> Void, updatePaidVisualSelection: @escaping (Int32) -> Void, togglePaidVisualExpansion: @escaping () -> Void, updateDisableAllPaidVisuals: @escaping (Bool) -> Void, updateDisableVisualBadge: @escaping (Bool) -> Void, updateDisableBadgeEffect: @escaping (Bool) -> Void, openMyBadges: @escaping () -> Void, presentRecentChatsModePicker: @escaping (PatchgramRecentChatsMode) -> Void) {
+    init(autoTune: PatchgramAutoTuneArguments, context: AccountContext, updateRecentChats: @escaping (Int, Int32) -> Void, toggleRecentExpansion: @escaping (Int32) -> Void, selectSuggestedReaction: @escaping (Int, UIView) -> Void, moveSuggestedReaction: @escaping (Int, Int) -> Void, updateHideSuggestedReactions: @escaping (Bool) -> Void, updateServerSuggestedReactions: @escaping (Bool) -> Void, updateUseOldDesign: @escaping (Bool) -> Void, updateShowContactsTab: @escaping (Bool) -> Void, updateShowCallsTab: @escaping (Bool) -> Void, updateShowTabNames: @escaping (Bool) -> Void, updateWideTabBar: @escaping (Bool) -> Void, presentTabBarNotificationsPicker: @escaping (Bool, Bool) -> Void, openNewDesign: @escaping () -> Void, updateFoldersAtBottom: @escaping (Bool) -> Void, updateHideAllChats: @escaping (Bool) -> Void, updateSmallerFolderSpacing: @escaping (Bool) -> Void, presentAllChatsTitlePicker: @escaping (PatchgramAllChatsTitle) -> Void, presentTabIconPicker: @escaping (PatchgramTab, PatchgramTabIconStyle, UIView?) -> Void, presentChatBackgroundEffectPicker: @escaping (PatchgramChatBackgroundEffect, UIView) -> Void, updateOpenLastFolder: @escaping (Bool) -> Void, updateFolderBadge: @escaping (Bool) -> Void, openCustomizeMoney: @escaping () -> Void, openSettingsMenu: @escaping () -> Void, updateStickerSize: @escaping (Int32) -> Void, updateStickerTimestamp: @escaping (Bool) -> Void, updateRoundVideoRearCamera: @escaping (Bool) -> Void, updateRoundVideoKeepMusic: @escaping (Bool) -> Void, presentRecordingInputPicker: @escaping (MediaRecordingInput, String?, String?) -> Void, updateRoundVideoSelectCamera: @escaping (Bool) -> Void, updateRoundVideoForce60FPS: @escaping (Bool) -> Void, updateRememberVoicePlayback: @escaping (Bool) -> Void, updateRoundVideoHD: @escaping (Bool) -> Void, updateRoundVideoForce05Zoom: @escaping (Bool) -> Void, updateCustomVoicePitchEnabled: @escaping (Bool) -> Void, updateVoicePitch: @escaping (Int32) -> Void, updateGalleryCamera: @escaping (Bool) -> Void, updateGalleryCameraPreview: @escaping (Bool) -> Void, updatePullToNextChannel: @escaping (Bool) -> Void, updatePullToNextTopic: @escaping (Bool) -> Void, updateDisableAds: @escaping (Bool) -> Void, updateDisableProxySponsor: @escaping (Bool) -> Void, updateFixInvisibleName: @escaping (Bool) -> Void, openRankColors: @escaping () -> Void, updatePaidVisualSelection: @escaping (Int32) -> Void, togglePaidVisualExpansion: @escaping () -> Void, updateDisableAllPaidVisuals: @escaping (Bool) -> Void, updateDisableVisualBadge: @escaping (Bool) -> Void, updateDisableBadgeEffect: @escaping (Bool) -> Void, openMyBadges: @escaping () -> Void, presentRecentChatsModePicker: @escaping (PatchgramRecentChatsMode) -> Void) {
         self.autoTune = autoTune
         self.context = context
         self.updateRecentChats = updateRecentChats
@@ -4217,6 +4219,7 @@ private final class PatchgramAppearanceArguments {
         self.updateHideAllChats = updateHideAllChats
         self.updateSmallerFolderSpacing = updateSmallerFolderSpacing
         self.presentAllChatsTitlePicker = presentAllChatsTitlePicker
+        self.presentTabIconPicker = presentTabIconPicker
         self.presentChatBackgroundEffectPicker = presentChatBackgroundEffectPicker
         self.updateOpenLastFolder = updateOpenLastFolder
         self.updateFolderBadge = updateFolderBadge
@@ -4252,6 +4255,17 @@ private final class PatchgramAppearanceArguments {
     }
 }
 
+private func patchgramTabIconStyleTitle(_ style: PatchgramTabIconStyle) -> String {
+    // Keys of their own: the label shares its row with a title and a switch, so Russian needs words shorter than
+    // "Default"'s usual translation.
+    switch style {
+    case .standard:
+        return patchgramLocalized("TabIcon_Default")
+    case .holiday:
+        return patchgramLocalized("TabIcon_Holiday")
+    }
+}
+
 private func patchgramChatBackgroundEffectTitle(_ effect: PatchgramChatBackgroundEffect) -> String {
     switch effect {
     case .snow:
@@ -4272,6 +4286,8 @@ private enum PatchgramAppearanceEntryTag: ItemListItemTag, Equatable {
     case recordingInput
     case roundVideoHD
     case tabBarNotifications
+    case chatsTabIcon
+    case settingsTabIcon
     case voiceOrigin
     case roundVideoOrigin
 
@@ -4325,9 +4341,11 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
     case newProfileDesign
     case tabsHeader
     case tabsPreview(PatchgramTabsPreviewState)
-    case showContactsTab(Bool)
-    case showCallsTab(Bool)
-    case showNewsTab(Bool)
+    case showContactsTab(Bool, PatchgramTabIconStyle)
+    case showCallsTab(Bool, PatchgramTabIconStyle)
+    case showNewsTab(Bool, PatchgramTabIconStyle)
+    case chatsTabIcon(PatchgramTabIconStyle)
+    case settingsTabIcon(PatchgramTabIconStyle)
     case showTabNames(Bool)
     case wideTabBar(Bool)
     case tabBarNotifications(Bool, Bool)
@@ -4433,7 +4451,7 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
             return PatchgramAppearanceSection.customBackground.rawValue
         case .designsHeader, .newProfileDesign, .oldDesign, .footer:
             return PatchgramAppearanceSection.design.rawValue
-        case .tabsHeader, .tabsPreview, .showContactsTab, .showCallsTab, .showNewsTab, .showTabNames, .wideTabBar, .tabBarNotifications:
+        case .tabsHeader, .tabsPreview, .showContactsTab, .showCallsTab, .showNewsTab, .chatsTabIcon, .settingsTabIcon, .showTabNames, .wideTabBar, .tabBarNotifications:
             return PatchgramAppearanceSection.tabs.rawValue
         case .foldersHeader, .foldersPreview, .foldersAtBottom, .hideAllChats, .smallerFolderSpacing, .allChatsTitle, .openLastFolder, .folderBadge:
             return PatchgramAppearanceSection.folders.rawValue
@@ -4496,6 +4514,8 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
         case .chatAvatarOnlineIndicator: return 120
         case .chatLinksEnabled: return 121
         case .multipanel: return 127
+        case .chatsTabIcon: return 128
+        case .settingsTabIcon: return 129
         case .oldDesign:
             return 0
         case .footer:
@@ -4669,6 +4689,9 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
         case .serverSuggestedReactions: return 33 * 4 + 2
         case .tripleTapReactions: return 31 * 4 + 1
         case .tripleTapReaction: return 31 * 4 + 2
+        // Right under the News Tab switch (7).
+        case .chatsTabIcon: return 7 * 4 + 1
+        case .settingsTabIcon: return 7 * 4 + 2
         // Right under the Recent Chats switch (21).
         case .recentChatsMode: return 21 * 4 + 2
         default: return self.stableId * 4
@@ -4753,20 +4776,34 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
             return ItemListSectionHeaderItem(presentationData: presentationData, text: patchgramLocalized("TABS"), sectionId: self.section)
         case let .tabsPreview(state):
             return PatchgramTabsPreviewItem(context: arguments.context, presentationData: presentationData, state: state, sectionId: self.section)
-        case let .showContactsTab(value):
+        case let .showContactsTab(value, iconStyle):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramAccounts", theme: presentationData.theme), title: patchgramLocalized("Contacts Tab"), value: value, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateShowContactsTab(value)
+            }, selectionLabel: patchgramTabIconStyleTitle(iconStyle), selectionAccessibilityLabel: patchgramLocalized("Tab Icon"), selectionAction: { sourceView in
+                arguments.presentTabIconPicker(.contacts, iconStyle, sourceView)
             })
-        case let .showCallsTab(value):
+        case let .showCallsTab(value, iconStyle):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramPhone", theme: presentationData.theme), title: patchgramLocalized("Calls Tab"), value: value, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateShowCallsTab(value)
+            }, selectionLabel: patchgramTabIconStyleTitle(iconStyle), selectionAccessibilityLabel: patchgramLocalized("Tab Icon"), selectionAction: { sourceView in
+                arguments.presentTabIconPicker(.calls, iconStyle, sourceView)
             })
-        case let .showNewsTab(value):
+        case let .showNewsTab(value, iconStyle):
             // An outline of the News tab's own icon (the tab itself keeps the filled one).
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramNewsOutline", theme: presentationData.theme), title: patchgramLocalized("News Tab"), value: value, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
                 PatchgramTabBar.showNewsTab = value
                 let _ = updatePatchgramSettingsInteractively(accountManager: arguments.context.sharedContext.accountManager, { $0.withUpdatedShowNewsTab(value) }).start()
+            }, selectionLabel: patchgramTabIconStyleTitle(iconStyle), selectionAccessibilityLabel: patchgramLocalized("Tab Icon"), selectionAction: { sourceView in
+                arguments.presentTabIconPicker(.news, iconStyle, sourceView)
             })
+        case let .chatsTabIcon(iconStyle):
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramMessage", theme: presentationData.theme), title: patchgramLocalized("Chats Tab"), label: patchgramTabIconStyleTitle(iconStyle), sectionId: self.section, style: .blocks, action: {
+                arguments.presentTabIconPicker(.chats, iconStyle, nil)
+            }, tag: PatchgramAppearanceEntryTag.chatsTabIcon)
+        case let .settingsTabIcon(iconStyle):
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramMenuSettings", theme: presentationData.theme), title: patchgramLocalized("Settings Tab"), label: patchgramTabIconStyleTitle(iconStyle), sectionId: self.section, style: .blocks, action: {
+                arguments.presentTabIconPicker(.settings, iconStyle, nil)
+            }, tag: PatchgramAppearanceEntryTag.settingsTabIcon)
         case let .showTabNames(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramText", theme: presentationData.theme), title: patchgramLocalized("Tab Names"), value: value, enabled: true, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.updateShowTabNames(value)
@@ -4932,7 +4969,7 @@ private enum PatchgramAppearanceEntry: ItemListNodeEntry {
         case .buttonsHeader:
             return ItemListSectionHeaderItem(presentationData: presentationData, text: patchgramLocalized("BUTTONS"), sectionId: self.section)
         case .settingsMenu:
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramMenuSettings", theme: presentationData.theme), title: patchgramLocalized("Settings menu"), label: "", sectionId: self.section, style: .blocks, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: patchgramSettingsIcon("PatchgramMenuSettings", theme: presentationData.theme), title: patchgramLocalized("Settings Menu"), label: "", sectionId: self.section, style: .blocks, action: {
                 arguments.openSettingsMenu()
             })
         case let .suggestReactionPreview(data, author, reactions, availableReactions):
@@ -5181,6 +5218,7 @@ private func patchgramAppearanceController(context: AccountContext, recordingSet
     var findBadTripNode: (() -> ItemListSwitchItemNode?)?
     var findRecordingInputNodeImpl: (() -> ItemListDisclosureItemNode?)?
     var findTabBarNotificationsNode: (() -> ItemListDisclosureItemNode?)?
+    var findTabIconNode: ((PatchgramTab) -> ItemListDisclosureItemNode?)?
     var revertRoundVideoHDSwitchImpl: (() -> Void)?
     var findVoiceOriginNode: (() -> ItemListDisclosureItemNode?)?
     var findRoundVideoOriginNode: (() -> ItemListDisclosureItemNode?)?
@@ -5308,6 +5346,20 @@ private func patchgramAppearanceController(context: AccountContext, recordingSet
                     (title: patchgramLocalized("All"), isSelected: currentValue == .short, action: { updateAllChatsTitle(.short) }),
                     (title: patchgramLocalized("All Chats"), isSelected: currentValue == .long, action: { updateAllChatsTitle(.long) })
                 ]
+            )
+        },
+        presentTabIconPicker: { tab, currentValue, sourceView in
+            patchgramPresentSelector(
+                context: context,
+                sourceNode: sourceView == nil ? findTabIconNode?(tab) : nil,
+                sourceView: sourceView,
+                presentInGlobalOverlay: presentInGlobalOverlayImpl,
+                presentActionSheet: presentControllerImpl,
+                options: PatchgramTabIconStyle.allCases.map { style in
+                    (title: patchgramTabIconStyleTitle(style), isSelected: currentValue == style, action: {
+                        let _ = updatePatchgramSettingsInteractively(accountManager: context.sharedContext.accountManager, { $0.withUpdatedTabIcon(tab, style) }).start()
+                    })
+                }
             )
         },
         presentChatBackgroundEffectPicker: { currentValue, sourceView in
@@ -5668,10 +5720,12 @@ private func patchgramAppearanceController(context: AccountContext, recordingSet
             entries.append(.customizeMoney)
             entries.append(.settingsMenu)
             entries.append(.tabsHeader)
-            entries.append(.tabsPreview(PatchgramTabsPreviewState(showContactsTab: callListSettings.showContactsTab, showCallsTab: callListSettings.showTab, showNewsTab: settings.showNewsTab && newsFeedApiIsAvailable, showTabNames: settings.showTabNames, wideTabBar: settings.wideTabBar, tabBarBadgeChats: settings.tabBarBadgeChats, tabBarBadgeSettings: settings.tabBarBadgeSettings)))
-            entries.append(.showContactsTab(callListSettings.showContactsTab))
-            entries.append(.showCallsTab(callListSettings.showTab))
-            entries.append(.showNewsTab(settings.showNewsTab))
+            entries.append(.tabsPreview(PatchgramTabsPreviewState(showContactsTab: callListSettings.showContactsTab, showCallsTab: callListSettings.showTab, showNewsTab: settings.showNewsTab && newsFeedApiIsAvailable, showTabNames: settings.showTabNames, wideTabBar: settings.wideTabBar, tabBarBadgeChats: settings.tabBarBadgeChats, tabBarBadgeSettings: settings.tabBarBadgeSettings, tabIcons: settings.tabIcons)))
+            entries.append(.showContactsTab(callListSettings.showContactsTab, settings.tabIcons.contacts))
+            entries.append(.showCallsTab(callListSettings.showTab, settings.tabIcons.calls))
+            entries.append(.showNewsTab(settings.showNewsTab, settings.tabIcons.news))
+            entries.append(.chatsTabIcon(settings.tabIcons.chats))
+            entries.append(.settingsTabIcon(settings.tabIcons.settings))
             entries.append(.showTabNames(settings.showTabNames))
             // The wider layout belongs to the glass tab bar; the legacy bar has a fixed layout.
             if !PatchgramDesign.isLegacyDesignEnabled {
@@ -5859,6 +5913,18 @@ private func patchgramAppearanceController(context: AccountContext, recordingSet
     }
     findTabBarNotificationsNode = { [weak controller] in
         return controller?.itemNode(forTag: PatchgramAppearanceEntryTag.tabBarNotifications) as? ItemListDisclosureItemNode
+    }
+    findTabIconNode = { [weak controller] tab in
+        let tag: PatchgramAppearanceEntryTag
+        switch tab {
+        case .chats:
+            tag = .chatsTabIcon
+        case .settings:
+            tag = .settingsTabIcon
+        case .contacts, .calls, .news:
+            return nil
+        }
+        return controller?.itemNode(forTag: tag) as? ItemListDisclosureItemNode
     }
     revertRoundVideoHDSwitchImpl = { [weak controller] in
         (controller?.itemNode(forTag: PatchgramAppearanceEntryTag.roundVideoHD) as? ItemListSwitchItemNode)?.revertSwitchToItemValue()
@@ -8405,6 +8471,8 @@ extension PatchgramAppearanceEntry: PatchgramDeepLinkEntry {
         case .showContactsTab: return "showContactsTab"
         case .showCallsTab: return "showCallsTab"
         case .showNewsTab: return "showNewsTab"
+        case .chatsTabIcon: return "chatsTabIcon"
+        case .settingsTabIcon: return "settingsTabIcon"
         case .showTabNames: return "showTabNames"
         case .wideTabBar: return "wideTabBar"
         case .tabBarNotifications: return "tabBarNotifications"

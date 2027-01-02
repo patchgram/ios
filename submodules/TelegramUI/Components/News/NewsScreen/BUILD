@@ -40,6 +40,7 @@ swift_library(
         "//submodules/TelegramUI/Components/News/NewsFeedComponents",
         "//submodules/UndoUI",
         "//submodules/Pasteboard",
+        "//submodules/PresentationDataUtils",
         "//submodules/TextSelectionNode",
         "//submodules/TranslateUI",
         "//submodules/Speak",

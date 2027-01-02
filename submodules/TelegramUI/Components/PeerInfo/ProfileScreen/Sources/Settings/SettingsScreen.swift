@@ -271,10 +271,11 @@ public final class SettingsScreen: ViewControllerComponentContainer, PeerInfoScr
                 return
             }
             self.tabBarItem.title = value.title
+            // Before the image: setting that redraws the tab bar's item, which reads these two.
+            self.tabBarItem.animationName = value.animationName
+            self.tabBarItem.ringSelection = value.isAvatar
             self.tabBarItem.image = value.image
             self.tabBarItem.selectedImage = value.selectedImage
-            self.tabBarItem.animationName = value.isAvatar || value.reduceMotion ? nil : "TabSettings"
-            self.tabBarItem.ringSelection = value.isAvatar
             self.tabBarItem.badgeValue = value.badgeValue
             self.tabBarItem.accessibilityValue = value.badgeAccessibilityValue
         })

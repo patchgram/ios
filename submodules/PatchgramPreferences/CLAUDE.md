@@ -74,3 +74,18 @@ account, and the one being signed in to, the same name. `SharedAccountContextImp
   `RustNetworkSession.swift`) reset the connection on a changed `deviceModel`, as on a changed language, and the changed
   `apiInitializationHash` makes them send `initConnection` again.
 - The current session's icon comes from the device's own name, since a typed one says nothing about the model.
+
+## Patchgram tab icons
+
+Patchgram ▸ Appearance ▸ Tabs picks Default or Holiday (Telegram 13.6's New Year icons) for each tab: a button beside the
+switch of Contacts, Calls and News, a row of its own for Chats and Settings (`PatchgramSettings.tabIcons`, one stored key
+and profile field per tab, `contactsTabIcon` … `settingsTabIcon`; the range is mirrored in the backend's `profiles.ts`).
+Nothing follows the date: upstream's `useSpecialTabBarIcons()` is gone.
+
+- `PatchgramTab` (TelegramCore) names each tab's image and animation. A tab follows `PatchgramRuntime.tabIconSignal` and
+  sets its item through `UITabBarItem.setPatchgramTabIcon`. **The animation name is set before the image**: both tab bars
+  redraw an item when its image is set, and read the animation then.
+- **An icon crossfades when the tab's animation name changes** (`TabBarComponent`'s `iconIdentity`). Under Reduce Motion there is no animation name, so the image changes at once.
+- With several accounts the Settings tab shows the account's picture; an icon other than Default replaces it.
+- A new style needs the five images (`Chat List/Tabs/<Style>/`), the five `Tab<Name><Style>` animations and a higher
+  maximum in `PatchgramSettingsProfile` and the backend.

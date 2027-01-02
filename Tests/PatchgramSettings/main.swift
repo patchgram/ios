@@ -532,6 +532,24 @@ for effect in PatchgramChatBackgroundEffect.allCases {
     precondition(imported.chatBackgroundEffect == effect, "A shared effect must round trip")
 }
 precondition(PatchgramProfileFieldIcons.name(for: "chatBackgroundEffect") == "system:snowflake")
+
+// Tab icons: every tab keeps its own pick, in storage and in a shared profile.
+for tab in PatchgramTab.allCases {
+    for style in PatchgramTabIconStyle.allCases {
+        let settings = PatchgramSettings.defaultSettings.withUpdatedTabIcon(tab, style)
+        let restored = try AdaptedPostboxDecoder().decode(PatchgramSettings.self, from: AdaptedPostboxEncoder().encode(settings))
+        precondition(restored.tabIcons == settings.tabIcons && restored.tabIcons[tab] == style, "A tab's icon must survive account storage")
+        precondition(PatchgramTab.allCases.allSatisfy { $0 == tab || restored.tabIcons[$0] == .standard }, "A tab's icon must not touch the other tabs")
+        let payload = PatchgramProfilePayload.capture(from: settings).shareable()
+        let imported = try decoder.decode(PatchgramProfilePayload.self, from: encoder.encode(payload)).sanitizedForImport().applied(to: .defaultSettings)
+        precondition(imported.tabIcons == settings.tabIcons, "A shared tab icon must round trip")
+    }
+}
+let unknownTabIcon = try decoder.decode(PatchgramSettings.self, from: JSONSerialization.data(withJSONObject: ["chatsTabIcon": 99]))
+precondition(unknownTabIcon.tabIcons.chats == .standard, "An icon this build does not know falls back to the default")
+for (key, icon) in ["contactsTabIcon": "PatchgramAccounts", "callsTabIcon": "PatchgramPhone", "newsTabIcon": "PatchgramNewsOutline", "chatsTabIcon": "PatchgramMessage", "settingsTabIcon": "PatchgramMenuSettings"] {
+    precondition(PatchgramProfileFieldIcons.name(for: key) == icon)
+}
 print("PASS: background effects defaults, equality, Postbox persistence and shared profiles")
 
 // Open menu on tap: off by default, a portable choice.

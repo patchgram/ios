@@ -60,12 +60,14 @@ public enum PatchgramRuntime {
     sources += [root / path for path in [
         "submodules/TelegramCore/Sources/TelegramEngine/Utils/StringCodingKey.swift",
         "submodules/TelegramCore/Sources/PatchgramChatBackgroundEffect.swift",
+        "submodules/TelegramCore/Sources/PatchgramTabIcon.swift",
         "submodules/TelegramCore/Sources/PatchgramVoiceOrigin.swift",
         "submodules/TelegramCore/Sources/PatchgramRoundVideoOrigin.swift",
         "submodules/TelegramCore/Sources/PatchgramRoundVideoSpoof.swift",
         "submodules/PatchgramPreferences/Sources/PatchgramProfileAppearance.swift",
         "submodules/PatchgramPreferences/Sources/PatchgramRecentChatsSettings.swift",
         "submodules/PatchgramPreferences/Sources/PatchgramContextMenuAction.swift",
+        "submodules/PatchgramPreferences/Sources/PatchgramAccountHiding.swift",
         "Tests/PatchgramSettings/LegacyProfilePayload.swift",
         "Tests/PatchgramSettings/main.swift",
     ]]

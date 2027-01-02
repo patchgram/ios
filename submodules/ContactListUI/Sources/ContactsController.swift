@@ -72,6 +72,7 @@ public class ContactsController: ViewController {
     
     private var presentationData: PresentationData
     private var presentationDataDisposable: Disposable?
+    private var tabIconDisposable: Disposable?
     private var authorizationDisposable: Disposable?
     private var selectionDisposable: Disposable?
     private var actionDisposable = MetaDisposable()
@@ -111,18 +112,11 @@ public class ContactsController: ViewController {
         self.title = self.presentationData.strings.Contacts_Title
         self.tabBarItem.title = self.presentationData.strings.Contacts_Title
         
-        let icon: UIImage?
-        if useSpecialTabBarIcons() {
-            icon = UIImage(bundleImageName: "Chat List/Tabs/Holiday/IconContacts")
-        } else {
-            icon = UIImage(bundleImageName: "Chat List/Tabs/IconContacts")
-        }
-        
-        self.tabBarItem.image = icon
-        self.tabBarItem.selectedImage = icon
-        if !self.presentationData.reduceMotion {
-            self.tabBarItem.animationName = "TabContacts"
-        }
+        self.updateTabIcon()
+        self.tabIconDisposable = (PatchgramRuntime.tabIconSignal(.contacts)
+        |> deliverOnMainQueue).startStrict(next: { [weak self] _ in
+            self?.updateTabIcon()
+        })
         
         self.navigationItem.backBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.Common_Back, style: .plain, target: nil, action: nil)
         
@@ -194,9 +188,14 @@ public class ContactsController: ViewController {
     
     deinit {
         self.presentationDataDisposable?.dispose()
+        self.tabIconDisposable?.dispose()
         self.authorizationDisposable?.dispose()
         self.actionDisposable.dispose()
         self.selectionDisposable?.dispose()
+    }
+    
+    private func updateTabIcon() {
+        self.tabBarItem.setPatchgramTabIcon(.contacts, style: PatchgramRuntime.tabIcons.contacts, reduceMotion: self.presentationData.reduceMotion)
     }
     
     private func updateThemeAndStrings() {
@@ -205,11 +204,7 @@ public class ContactsController: ViewController {
         
         self.title = self.presentationData.strings.Contacts_Title
         self.tabBarItem.title = self.presentationData.strings.Contacts_Title
-        if !self.presentationData.reduceMotion {
-            self.tabBarItem.animationName = "TabContacts"
-        } else {
-            self.tabBarItem.animationName = nil
-        }
+        self.tabBarItem.animationName = self.presentationData.reduceMotion ? nil : PatchgramTab.contacts.animationName(style: PatchgramRuntime.tabIcons.contacts)
         self.navigationItem.backBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.Common_Back, style: .plain, target: nil, action: nil)
         if self.navigationItem.rightBarButtonItem != nil {
             self.navigationItem.rightBarButtonItem = UIBarButtonItem(image: PresentationResourcesRootController.navigationAddIcon(self.presentationData.theme), style: .plain, target: self, action: #selector(self.addPressed))

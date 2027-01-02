@@ -22,7 +22,8 @@ struct SettingsTabItemValue {
     var badgeValue: String?
     var badgeAccessibilityValue: String?
     var isAvatar: Bool
-    var reduceMotion: Bool
+    /// Nil for an avatar and under Reduce Motion.
+    var animationName: String?
 }
 
 /// Today's tab item (`PeerInfoScreen.swift:6813-6997`): with other accounts, the primary account's avatar (on a cold start
@@ -158,23 +159,20 @@ func settingsTabItemSignal(context: AccountContext, accountsAndPeers: Signal<((A
         }
     )
 
-    let icon: UIImage?
-    if useSpecialTabBarIcons() {
-        icon = UIImage(bundleImageName: "Chat List/Tabs/Holiday/IconSettings")
-    } else {
-        icon = UIImage(bundleImageName: "Chat List/Tabs/IconSettings")
-    }
-
     // Patchgram "Tab Bar Notifications": the Settings badge's switch is one of the inputs, so switching it off (or a
     // settings profile carrying it in) clears the badge at once (the classic tab's).
-    let tabBarBadgeSettings = patchgramSettingsSignal(accountManager: context.sharedContext.accountManager)
-    |> map { settings -> Bool in
-        return settings.tabBarBadgeSettings
+    let tabSettings = patchgramSettingsSignal(accountManager: context.sharedContext.accountManager)
+    |> map { settings -> (Bool, PatchgramTabIconStyle) in
+        return (settings.tabBarBadgeSettings, settings.tabIcons.settings)
     }
-    |> distinctUntilChanged
+    |> distinctUntilChanged(isEqual: { $0 == $1 })
 
-    return combineLatest(queue: .mainQueue(), context.sharedContext.presentationData, notificationsAuthorizationStatus, notificationsWarningSuppressed, context.engine.notices.getServerProvidedSuggestions(), accountTabBarAvatar, accountTabBarAvatarBadge, tabBarBadgeSettings)
-    |> map { presentationData, notificationsAuthorizationStatus, notificationsWarningSuppressed, suggestions, accountTabBarAvatar, accountTabBarAvatarBadge, tabBarBadgeSettings -> SettingsTabItemValue in
+    return combineLatest(queue: .mainQueue(), context.sharedContext.presentationData, notificationsAuthorizationStatus, notificationsWarningSuppressed, context.engine.notices.getServerProvidedSuggestions(), accountTabBarAvatar, accountTabBarAvatarBadge, tabSettings)
+    |> map { presentationData, notificationsAuthorizationStatus, notificationsWarningSuppressed, suggestions, accountTabBarAvatar, accountTabBarAvatarBadge, tabSettings -> SettingsTabItemValue in
+        let (tabBarBadgeSettings, tabIconStyle) = tabSettings
+        // Patchgram: an icon picked for the tab shows instead of the account's picture, which the default leaves.
+        let accountTabBarAvatar = tabIconStyle == .standard ? accountTabBarAvatar : nil
+        let icon = UIImage(bundleImageName: PatchgramTab.settings.imageName(style: tabIconStyle))
         let badge: SettingsTabBadge = !tabBarBadgeSettings ? SettingsTabBadge.none : settingsTabBadge(
             notificationsWarning: shouldDisplayNotificationsPermissionWarning(status: notificationsAuthorizationStatus, suppressed: notificationsWarningSuppressed),
             validatePhone: suggestions.contains(.validatePhoneNumber),
@@ -193,7 +191,7 @@ func settingsTabItemSignal(context: AccountContext, accountsAndPeers: Signal<((A
         case let .count(count):
             badgeValue = compactNumericCountString(Int(count), decimalSeparator: presentationData.dateTimeFormat.decimalSeparator)
         }
-        return SettingsTabItemValue(title: presentationData.strings.Settings_Title, image: accountTabBarAvatar?.0 ?? icon, selectedImage: accountTabBarAvatar?.1 ?? icon, badgeValue: badgeValue, badgeAccessibilityValue: badgeAccessibilityValue, isAvatar: accountTabBarAvatar != nil, reduceMotion: presentationData.reduceMotion)
+        return SettingsTabItemValue(title: presentationData.strings.Settings_Title, image: accountTabBarAvatar?.0 ?? icon, selectedImage: accountTabBarAvatar?.1 ?? icon, badgeValue: badgeValue, badgeAccessibilityValue: badgeAccessibilityValue, isAvatar: accountTabBarAvatar != nil, animationName: accountTabBarAvatar != nil || presentationData.reduceMotion ? nil : PatchgramTab.settings.animationName(style: tabIconStyle))
     }
 }
 

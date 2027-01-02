@@ -1147,6 +1147,23 @@ public final class PatchgramRuntime {
         return chatBackgroundEffectPromise.get()
     }
 
+    private static let tabIconsValue = Atomic<PatchgramTabIcons>(value: PatchgramTabIcons())
+    private static let tabIconsPromise = ValuePromise<PatchgramTabIcons>(PatchgramTabIcons(), ignoreRepeated: true)
+    /// The icon of every tab (Patchgram → Appearance → Tabs).
+    public static var tabIcons: PatchgramTabIcons {
+        get { return tabIconsValue.with { $0 } }
+        set {
+            if tabIconsValue.swap(newValue) != newValue {
+                tabIconsPromise.set(newValue)
+            }
+        }
+    }
+    public static func tabIconSignal(_ tab: PatchgramTab) -> Signal<PatchgramTabIconStyle, NoError> {
+        return tabIconsPromise.get()
+        |> map { $0[tab] }
+        |> distinctUntilChanged
+    }
+
     private static let redo3DEnabledValue = Atomic<Bool>(value: false)
     private static let redo3DEnabledPromise = ValuePromise<Bool>(false, ignoreRepeated: true)
     /// Show a presentation-only Redo concept gift in the current user's profile.

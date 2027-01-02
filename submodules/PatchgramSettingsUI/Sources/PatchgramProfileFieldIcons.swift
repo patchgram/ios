@@ -8,6 +8,7 @@ enum PatchgramProfileFieldIcons {
                 "keyboardAIEditorButton",
             ]),
             ("PatchgramAccounts", [
+                "contactsTabIcon",
                 "tikTokAuthor",
                 "hideSendAsButton",
                 "hideSessionFileFeatures",
@@ -172,6 +173,7 @@ enum PatchgramProfileFieldIcons {
                 "giftManager",
             ]),
             ("PatchgramMessage", [
+                "chatsTabIcon",
                 "tikTokRichMessage",
                 "newDesignMessage",
                 "tabBarBadgeChats",
@@ -224,6 +226,7 @@ enum PatchgramProfileFieldIcons {
                 "saveEditHistory",
             ]),
             ("PatchgramPhone", [
+                "callsTabIcon",
                 "myProfileHidePhone",
                 "myProfileHidePhoneOnCapture",
                 "otherProfileHidePhone",
@@ -299,9 +302,11 @@ enum PatchgramProfileFieldIcons {
                 "showVoiceOrigin",
             ]),
             ("PatchgramMenuSettings", [
+                "settingsTabIcon",
                 "newDesignSettings",
             ]),
             ("PatchgramNewsOutline", [
+                "newsTabIcon",
                 "showNewsTab",
             ]),
             ("PatchgramSoundpad", [

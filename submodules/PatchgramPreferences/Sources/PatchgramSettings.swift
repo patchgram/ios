@@ -596,6 +596,8 @@ public struct PatchgramSettings: Codable, Equatable {
     public var chatSnowfall: Bool = false
     /// Which effect falls while `chatSnowfall` is on.
     public var chatBackgroundEffect: PatchgramChatBackgroundEffect = .snow
+    /// The icon of every tab. Stored under a key per tab ("contactsTabIcon", …).
+    public var tabIcons: PatchgramTabIcons = PatchgramTabIcons()
     // Pulling past the end of a channel or topic opens the next unread one.
     public var pullToNextChannel: Bool = true
     public var pullToNextTopic: Bool = true
@@ -1175,6 +1177,11 @@ public struct PatchgramSettings: Codable, Equatable {
         self.duoChatListBesideChats = try container.decodeIfPresent(Bool.self, forKey: "duoChatListBesideChats") ?? true
         self.chatSnowfall = try container.decodeIfPresent(Bool.self, forKey: "chatSnowfall") ?? false
         self.chatBackgroundEffect = (try container.decodeIfPresent(Int32.self, forKey: "chatBackgroundEffect")).flatMap(PatchgramChatBackgroundEffect.init(rawValue:)) ?? .snow
+        self.tabIcons.contacts = (try container.decodeIfPresent(Int32.self, forKey: "contactsTabIcon")).flatMap(PatchgramTabIconStyle.init(rawValue:)) ?? .standard
+        self.tabIcons.calls = (try container.decodeIfPresent(Int32.self, forKey: "callsTabIcon")).flatMap(PatchgramTabIconStyle.init(rawValue:)) ?? .standard
+        self.tabIcons.news = (try container.decodeIfPresent(Int32.self, forKey: "newsTabIcon")).flatMap(PatchgramTabIconStyle.init(rawValue:)) ?? .standard
+        self.tabIcons.chats = (try container.decodeIfPresent(Int32.self, forKey: "chatsTabIcon")).flatMap(PatchgramTabIconStyle.init(rawValue:)) ?? .standard
+        self.tabIcons.settings = (try container.decodeIfPresent(Int32.self, forKey: "settingsTabIcon")).flatMap(PatchgramTabIconStyle.init(rawValue:)) ?? .standard
         self.pullToNextChannel = try container.decodeIfPresent(Bool.self, forKey: "pullToNextChannel") ?? true
         self.pullToNextTopic = try container.decodeIfPresent(Bool.self, forKey: "pullToNextTopic") ?? true
         self.hideTranscriptionButton = try container.decodeIfPresent(Bool.self, forKey: "hideTranscriptionButton") ?? false
@@ -1474,6 +1481,11 @@ public struct PatchgramSettings: Codable, Equatable {
         try container.encode(self.duoChatListBesideChats, forKey: "duoChatListBesideChats")
         try container.encode(self.chatSnowfall, forKey: "chatSnowfall")
         try container.encode(self.chatBackgroundEffect.rawValue, forKey: "chatBackgroundEffect")
+        try container.encode(self.tabIcons.contacts.rawValue, forKey: "contactsTabIcon")
+        try container.encode(self.tabIcons.calls.rawValue, forKey: "callsTabIcon")
+        try container.encode(self.tabIcons.news.rawValue, forKey: "newsTabIcon")
+        try container.encode(self.tabIcons.chats.rawValue, forKey: "chatsTabIcon")
+        try container.encode(self.tabIcons.settings.rawValue, forKey: "settingsTabIcon")
         try container.encode(self.pullToNextChannel, forKey: "pullToNextChannel")
         try container.encode(self.pullToNextTopic, forKey: "pullToNextTopic")
         try container.encode(self.hideTranscriptionButton, forKey: "hideTranscriptionButton")
@@ -1768,6 +1780,7 @@ public struct PatchgramSettings: Codable, Equatable {
             && lhs.duoChatListBesideChats == rhs.duoChatListBesideChats
             && lhs.chatSnowfall == rhs.chatSnowfall
             && lhs.chatBackgroundEffect == rhs.chatBackgroundEffect
+            && lhs.tabIcons == rhs.tabIcons
             && lhs.pullToNextChannel == rhs.pullToNextChannel
             && lhs.pullToNextTopic == rhs.pullToNextTopic
             && lhs.hideTranscriptionButton == rhs.hideTranscriptionButton
@@ -3009,6 +3022,12 @@ public func withUpdatedOtherProfileHidePhone(_ value: Bool) -> PatchgramSettings
     public func withUpdatedChatBackgroundEffect(_ value: PatchgramChatBackgroundEffect) -> PatchgramSettings {
         var settings = self
         settings.chatBackgroundEffect = value
+        return settings
+    }
+
+    public func withUpdatedTabIcon(_ tab: PatchgramTab, _ value: PatchgramTabIconStyle) -> PatchgramSettings {
+        var settings = self
+        settings.tabIcons[tab] = value
         return settings
     }
 

@@ -233,6 +233,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     private(set) var presentationData: PresentationData
     private let presentationDataValue = Promise<PresentationData>()
     private var presentationDataDisposable: Disposable?
+    private var tabIconDisposable: Disposable?
     
     private let stateDisposable = MetaDisposable()
     private let filterDisposable = MetaDisposable()
@@ -547,19 +548,12 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 if groupId == .root {
                     self.tabBarItem.title = self.presentationData.strings.DialogList_Title
                     
-                    let icon: UIImage?
-                    if useSpecialTabBarIcons() {
-                        icon = UIImage(bundleImageName: "Chat List/Tabs/Holiday/IconChats")
-                    } else {
-                        icon = UIImage(bundleImageName: "Chat List/Tabs/IconChats")
-                    }
-                    
-                    self.tabBarItem.image = icon
-                    self.tabBarItem.selectedImage = icon
-                    if !self.presentationData.reduceMotion {
-                        self.tabBarItem.animationName = "TabChats"
-                        self.tabBarItem.animationOffset = CGPoint(x: 0.0, y: UIScreenPixel)
-                    }
+                    self.tabBarItem.animationOffset = CGPoint(x: 0.0, y: UIScreenPixel)
+                    self.updateTabIcon()
+                    self.tabIconDisposable = (PatchgramRuntime.tabIconSignal(.chats)
+                    |> deliverOnMainQueue).startStrict(next: { [weak self] _ in
+                        self?.updateTabIcon()
+                    })
                     
                     self.primaryContext?.leftButton = NavigationBarComponent.Button(id: "edit",
                         content: .text(title: self.presentationData.strings.Common_Edit, isBold: false),
@@ -846,6 +840,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         self.suggestAutoarchiveDisposable.dispose()
         self.dismissAutoarchiveDisposable.dispose()
         self.presentationDataDisposable?.dispose()
+        self.tabIconDisposable?.dispose()
         self.stateDisposable.dispose()
         self.filterDisposable.dispose()
         self.featuredFiltersDisposable.dispose()
@@ -963,6 +958,10 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         }
     }
     
+    private func updateTabIcon() {
+        self.tabBarItem.setPatchgramTabIcon(.chats, style: PatchgramRuntime.tabIcons.chats, reduceMotion: self.presentationData.reduceMotion)
+    }
+    
     private func updateThemeAndStrings() {
         if case .chatList(.root) = self.location {
             self.tabBarItem.title = self.presentationData.strings.DialogList_Title
@@ -970,11 +969,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
             backBarButtonItem.accessibilityLabel = self.presentationData.strings.Common_Back
             self.navigationItem.backBarButtonItem = backBarButtonItem
             
-            if !self.presentationData.reduceMotion {
-                self.tabBarItem.animationName = "TabChats"
-            } else {
-                self.tabBarItem.animationName = nil
-            }
+            self.tabBarItem.animationName = self.presentationData.reduceMotion ? nil : PatchgramTab.chats.animationName(style: PatchgramRuntime.tabIcons.chats)
         } else {
             let backBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.Common_Back, style: .plain, target: nil, action: nil)
             backBarButtonItem.accessibilityLabel = self.presentationData.strings.Common_Back

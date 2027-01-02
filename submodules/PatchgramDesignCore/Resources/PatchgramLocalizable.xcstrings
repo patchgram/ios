@@ -8737,7 +8737,7 @@
         }
       }
     },
-    "Settings menu": {
+    "Settings Menu": {
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -9213,6 +9213,118 @@
           "stringUnit": {
             "state": "translated",
             "value": "Эффекты на фоне"
+          }
+        }
+      }
+    },
+    "TabIcon_Default": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обычная"
+          }
+        }
+      }
+    },
+    "TabIcon_Holiday": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Holiday"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зимняя"
+          }
+        }
+      }
+    },
+    "Tab Icon": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Иконка вкладки"
+          }
+        }
+      }
+    },
+    "Chats Tab": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкладка чатов"
+          }
+        }
+      }
+    },
+    "Settings Tab": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкладка настроек"
+          }
+        }
+      }
+    },
+    "Contacts Tab Icon": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Иконка вкладки контактов"
+          }
+        }
+      }
+    },
+    "Calls Tab Icon": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Иконка вкладки звонков"
+          }
+        }
+      }
+    },
+    "News Tab Icon": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Иконка вкладки новостей"
+          }
+        }
+      }
+    },
+    "Chats Tab Icon": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Иконка вкладки чатов"
+          }
+        }
+      }
+    },
+    "Settings Tab Icon": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Иконка вкладки настроек"
           }
         }
       }

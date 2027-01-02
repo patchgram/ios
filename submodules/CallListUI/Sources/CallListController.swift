@@ -103,6 +103,7 @@ public final class CallListController: TelegramBaseController {
     
     private var presentationData: PresentationData
     private var presentationDataDisposable: Disposable?
+    private var tabIconDisposable: Disposable?
     
     private let peerViewDisposable = MetaDisposable()
     
@@ -140,18 +141,12 @@ public final class CallListController: TelegramBaseController {
         if case .tab = self.mode {
             self.navigationItem.rightBarButtonItem = self.tabCallBarButtonItem()
             
-            let icon: UIImage?
-            if useSpecialTabBarIcons() {
-                icon = UIImage(bundleImageName: "Chat List/Tabs/Holiday/IconCalls")
-            } else {
-                icon = UIImage(bundleImageName: "Chat List/Tabs/IconCalls")
-            }
             self.tabBarItem.title = self.presentationData.strings.Calls_TabTitle
-            self.tabBarItem.image = icon
-            self.tabBarItem.selectedImage = icon
-            if !self.presentationData.reduceMotion {
-                self.tabBarItem.animationName = "TabCalls"
-            }
+            self.updateTabIcon()
+            self.tabIconDisposable = (PatchgramRuntime.tabIconSignal(.calls)
+            |> deliverOnMainQueue).startStrict(next: { [weak self] _ in
+                self?.updateTabIcon()
+            })
         }
         
         self.segmentedTitleView.indexUpdated = { [weak self] index in
@@ -192,9 +187,14 @@ public final class CallListController: TelegramBaseController {
     deinit {
         self.createActionDisposable.dispose()
         self.presentationDataDisposable?.dispose()
+        self.tabIconDisposable?.dispose()
         self.peerViewDisposable.dispose()
         self.clearDisposable.dispose()
         self.createConferenceCallDisposable?.dispose()
+    }
+    
+    private func updateTabIcon() {
+        self.tabBarItem.setPatchgramTabIcon(.calls, style: PatchgramRuntime.tabIcons.calls, reduceMotion: self.presentationData.reduceMotion)
     }
     
     private func updateThemeAndStrings() {
@@ -204,11 +204,7 @@ public final class CallListController: TelegramBaseController {
         self.segmentedTitleView.index = index
             
         self.tabBarItem.title = self.presentationData.strings.Calls_TabTitle
-        if !self.presentationData.reduceMotion {
-            self.tabBarItem.animationName = "TabCalls"
-        } else {
-            self.tabBarItem.animationName = nil
-        }
+        self.tabBarItem.animationName = self.presentationData.reduceMotion ? nil : PatchgramTab.calls.animationName(style: PatchgramRuntime.tabIcons.calls)
         self.navigationItem.backBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.Common_Back, style: .plain, target: nil, action: nil)
         switch self.mode {
             case .tab:

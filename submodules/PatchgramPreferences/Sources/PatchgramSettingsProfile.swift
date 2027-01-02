@@ -607,6 +607,32 @@ public enum PatchgramSettingsProfile {
         fields.append(patchgramProfileBoolField("showTabNames", .tabs, "Tab Names", reader: { $0.showTabNames }, writer: { $0.showTabNames = $1 }))
         fields.append(patchgramProfileBoolField("showNewsTab", .tabs, "News Tab", reader: { $0.showNewsTab }, writer: { $0.showNewsTab = $1 }))
         fields.append(patchgramProfileBoolField("wideTabBar", .tabs, "Wide Tab bar", reader: { $0.wideTabBar }, writer: { $0.wideTabBar = $1 }))
+        // Mirror the range of the "…TabIcon" keys in the backend's profiles.ts registry.
+        fields.append(patchgramProfileIntField("contactsTabIcon", .tabs, "Contacts Tab Icon", range: 0 ... 1, reader: { $0.tabIcons.contacts.rawValue }, writer: { settings, value in
+            if let style = PatchgramTabIconStyle(rawValue: value) {
+                settings.tabIcons.contacts = style
+            }
+        }))
+        fields.append(patchgramProfileIntField("callsTabIcon", .tabs, "Calls Tab Icon", range: 0 ... 1, reader: { $0.tabIcons.calls.rawValue }, writer: { settings, value in
+            if let style = PatchgramTabIconStyle(rawValue: value) {
+                settings.tabIcons.calls = style
+            }
+        }))
+        fields.append(patchgramProfileIntField("newsTabIcon", .tabs, "News Tab Icon", range: 0 ... 1, reader: { $0.tabIcons.news.rawValue }, writer: { settings, value in
+            if let style = PatchgramTabIconStyle(rawValue: value) {
+                settings.tabIcons.news = style
+            }
+        }))
+        fields.append(patchgramProfileIntField("chatsTabIcon", .tabs, "Chats Tab Icon", range: 0 ... 1, reader: { $0.tabIcons.chats.rawValue }, writer: { settings, value in
+            if let style = PatchgramTabIconStyle(rawValue: value) {
+                settings.tabIcons.chats = style
+            }
+        }))
+        fields.append(patchgramProfileIntField("settingsTabIcon", .tabs, "Settings Tab Icon", range: 0 ... 1, reader: { $0.tabIcons.settings.rawValue }, writer: { settings, value in
+            if let style = PatchgramTabIconStyle(rawValue: value) {
+                settings.tabIcons.settings = style
+            }
+        }))
         fields.append(patchgramProfileBoolField("tabBarBadgeChats", .tabs, "Chats Tab Notifications", reader: { $0.tabBarBadgeChats }, writer: { $0.tabBarBadgeChats = $1 }))
         fields.append(patchgramProfileBoolField("tabBarBadgeSettings", .tabs, "Settings Tab Notifications", reader: { $0.tabBarBadgeSettings }, writer: { $0.tabBarBadgeSettings = $1 }))
 

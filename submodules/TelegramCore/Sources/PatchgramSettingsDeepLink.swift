@@ -148,6 +148,8 @@ public struct PatchgramSettingsDeepLink: Equatable {
         "appearance/contacts-tab": .init(page: "appearance", entry: "showContactsTab", requiresPremium: false),
         "appearance/calls-tab": .init(page: "appearance", entry: "showCallsTab", requiresPremium: false),
         "appearance/news-tab": .init(page: "appearance", entry: "showNewsTab", requiresPremium: false),
+        "appearance/chats-tab": .init(page: "appearance", entry: "chatsTabIcon", requiresPremium: false),
+        "appearance/settings-tab": .init(page: "appearance", entry: "settingsTabIcon", requiresPremium: false),
         "appearance/tab-names": .init(page: "appearance", entry: "showTabNames", requiresPremium: false),
         "appearance/wide-tab-bar": .init(page: "appearance", entry: "wideTabBar", requiresPremium: false),
         "appearance/notifications-badge": .init(page: "appearance", entry: "tabBarNotifications", requiresPremium: false),

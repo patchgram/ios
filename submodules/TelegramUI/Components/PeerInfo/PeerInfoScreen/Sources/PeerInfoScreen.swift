@@ -7919,24 +7919,20 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
                 )
             }
             
-            let icon: UIImage?
-            if useSpecialTabBarIcons() {
-                icon = UIImage(bundleImageName: "Chat List/Tabs/Holiday/IconSettings")
-            } else {
-                icon = UIImage(bundleImageName: "Chat List/Tabs/IconSettings")
-            }
-            
             // Patchgram "Tab Bar Notifications": the settings signal is part of the badge's inputs
             // so switching the Settings badge off (or a settings profile carrying it in) clears the
             // badge immediately rather than on the next warning/unread change.
             let patchgramTabBarBadgeSettings = patchgramSettingsSignal(accountManager: context.sharedContext.accountManager)
-            |> map { sharedData -> Bool in
-                let settings = sharedData
-                return settings.tabBarBadgeSettings
+            |> map { settings -> (Bool, PatchgramTabIconStyle) in
+                return (settings.tabBarBadgeSettings, settings.tabIcons.settings)
             }
-            |> distinctUntilChanged
-            let tabBarItem: Signal<(String, UIImage?, UIImage?, String?, String?, Bool, Bool), NoError> = combineLatest(queue: .mainQueue(), self.context.sharedContext.presentationData, notificationsAuthorizationStatus.get(), notificationsWarningSuppressed.get(), context.engine.notices.getServerProvidedSuggestions(), accountTabBarAvatar, accountTabBarAvatarBadge, patchgramTabBarBadgeSettings)
-            |> map { presentationData, notificationsAuthorizationStatus, notificationsWarningSuppressed, suggestions, accountTabBarAvatar, accountTabBarAvatarBadge, tabBarBadgeSettings -> (String, UIImage?, UIImage?, String?, String?, Bool, Bool) in
+            |> distinctUntilChanged(isEqual: { $0 == $1 })
+            let tabBarItem: Signal<(String, UIImage?, UIImage?, String?, String?, Bool, String?), NoError> = combineLatest(queue: .mainQueue(), self.context.sharedContext.presentationData, notificationsAuthorizationStatus.get(), notificationsWarningSuppressed.get(), context.engine.notices.getServerProvidedSuggestions(), accountTabBarAvatar, accountTabBarAvatarBadge, patchgramTabBarBadgeSettings)
+            |> map { presentationData, notificationsAuthorizationStatus, notificationsWarningSuppressed, suggestions, accountTabBarAvatar, accountTabBarAvatarBadge, patchgramSettings -> (String, UIImage?, UIImage?, String?, String?, Bool, String?) in
+                let (tabBarBadgeSettings, tabIconStyle) = patchgramSettings
+                // Patchgram: an icon picked for the tab shows instead of the account's picture, which the default leaves.
+                let accountTabBarAvatar = tabIconStyle == .standard ? accountTabBarAvatar : nil
+                let icon = UIImage(bundleImageName: PatchgramTab.settings.imageName(style: tabIconStyle))
                 let notificationsWarning = shouldDisplayNotificationsPermissionWarning(status: notificationsAuthorizationStatus, suppressed:  notificationsWarningSuppressed)
                 let phoneNumberWarning = suggestions.contains(.validatePhoneNumber)
                 let passwordWarning = suggestions.contains(.validatePassword)
@@ -7952,16 +7948,17 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
                     badgeAccessibilityValue = nil
                 }
                 // The numeric badge of the other accounts is read as it shows; the warning mark is not.
-                return (presentationData.strings.Settings_Title, accountTabBarAvatar?.0 ?? icon, accountTabBarAvatar?.1 ?? icon, badgeValue, badgeAccessibilityValue, accountTabBarAvatar != nil, presentationData.reduceMotion)
+                return (presentationData.strings.Settings_Title, accountTabBarAvatar?.0 ?? icon, accountTabBarAvatar?.1 ?? icon, badgeValue, badgeAccessibilityValue, accountTabBarAvatar != nil, accountTabBarAvatar != nil || presentationData.reduceMotion ? nil : PatchgramTab.settings.animationName(style: tabIconStyle))
             }
             
-            self.tabBarItemDisposable = (tabBarItem |> deliverOnMainQueue).startStrict(next: { [weak self] title, image, selectedImage, badgeValue, badgeAccessibilityValue, isAvatar, reduceMotion in
+            self.tabBarItemDisposable = (tabBarItem |> deliverOnMainQueue).startStrict(next: { [weak self] title, image, selectedImage, badgeValue, badgeAccessibilityValue, isAvatar, animationName in
                 if let strongSelf = self {
                     strongSelf.tabBarItem.title = title
+                    // Before the image: setting that redraws the tab bar's item, which reads these two.
+                    strongSelf.tabBarItem.animationName = animationName
+                    strongSelf.tabBarItem.ringSelection = isAvatar
                     strongSelf.tabBarItem.image = image
                     strongSelf.tabBarItem.selectedImage = selectedImage
-                    strongSelf.tabBarItem.animationName = isAvatar || reduceMotion ? nil : "TabSettings"
-                    strongSelf.tabBarItem.ringSelection = isAvatar
                     strongSelf.tabBarItem.badgeValue = badgeValue
                     strongSelf.tabBarItem.accessibilityValue = badgeAccessibilityValue
                 }

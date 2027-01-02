@@ -178,6 +178,7 @@
 | `pg://appearance/camera-in-gallery` | Камера в галерее | — |
 | `pg://appearance/camera-preview-in-gallery` | Превью камеры в галерее | — |
 | `pg://appearance/chats-at-bottom` | Чаты снизу | — |
+| `pg://appearance/chats-tab` | Вкладка чатов | — |
 | `pg://appearance/contacts-tab` | Вкладка контактов | — |
 | `pg://appearance/customize-money` | Оформление Money | — |
 | `pg://appearance/disable-ads` | Отключить рекламу | Yes |
@@ -205,6 +206,7 @@
 | `pg://appearance/recent-chats-mode` | Режим недавних чатов | — |
 | `pg://appearance/recent-chats-types` | Типы чатов | — |
 | `pg://appearance/settings-menu` | Меню настроек | — |
+| `pg://appearance/settings-tab` | Вкладка настроек | — |
 | `pg://appearance/smaller-spacing` | Уменьшенные отступы | — |
 | `pg://appearance/suggested-reactions` | Suggested Reactions | — |
 | `pg://appearance/tab-names` | Названия вкладок | — |

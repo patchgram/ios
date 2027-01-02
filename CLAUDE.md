@@ -208,7 +208,7 @@ written here hold everywhere. `C/` is `submodules/TelegramUI/Components/`.
 | Diagnostic logs (request and screen timings, the archive) | [`docs/patchgram-diagnostic-logs.md`](docs/patchgram-diagnostic-logs.md) |
 | Gift manager | `C/PeerInfo/PeerInfoVisualMediaPaneNode/CLAUDE.md` |
 | Read actions, multipanel, edit text when forwarding | `submodules/TelegramUI/Sources/Chat/CLAUDE.md` |
-| Show touches, unlimited pinned chats, restriction reasons, hide my story view, device name | `submodules/PatchgramPreferences/CLAUDE.md` |
+| Show touches, unlimited pinned chats, restriction reasons, hide my story view, device name, tab icons | `submodules/PatchgramPreferences/CLAUDE.md` |
 | Send without via @bot | `submodules/TelegramCore/Sources/TelegramEngine/Messages/CLAUDE.md` |
 | Video send modes | `C/MediaEditor/CLAUDE.md` |
 | Now Playing in re-signed installs | `submodules/TelegramUI/Sources/CLAUDE.md` |

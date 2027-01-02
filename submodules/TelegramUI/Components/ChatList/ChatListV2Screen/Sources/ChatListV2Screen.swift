@@ -110,6 +110,7 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
     private weak var sideListExpandedProfile: ViewController?
 
     private var presentationDataDisposable: Disposable?
+    private var tabIconDisposable: Disposable?
     private var appliedPresentationData: PresentationData?
 
     /// The appearance prompts' once-only state (`ChatListV2ScreenLifecycle.swift`).
@@ -256,7 +257,7 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
             // The tab's title and its animation (CLC:790-801).
             if !self.previewing, case .chatList(groupId: .root) = self.location {
                 self.tabBarItem.title = presentationData.strings.DialogList_Title
-                self.tabBarItem.animationName = presentationData.reduceMotion ? nil : "TabChats"
+                self.tabBarItem.animationName = presentationData.reduceMotion ? nil : PatchgramTab.chats.animationName(style: PatchgramRuntime.tabIcons.chats)
             }
         })
         self.setupStories()
@@ -336,19 +337,20 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
             // As `ChatListControllerImpl.init` sets it.
             let presentationData = context.sharedContext.currentPresentationData.with { $0 }
             self.tabBarItem.title = presentationData.strings.DialogList_Title
-            let icon: UIImage?
-            if useSpecialTabBarIcons() {
-                icon = UIImage(bundleImageName: "Chat List/Tabs/Holiday/IconChats")
-            } else {
-                icon = UIImage(bundleImageName: "Chat List/Tabs/IconChats")
-            }
-            self.tabBarItem.image = icon
-            self.tabBarItem.selectedImage = icon
-            if !presentationData.reduceMotion {
-                self.tabBarItem.animationName = "TabChats"
-                self.tabBarItem.animationOffset = CGPoint(x: 0.0, y: UIScreenPixel)
-            }
+            self.tabBarItem.animationOffset = CGPoint(x: 0.0, y: UIScreenPixel)
+            self.updateTabIcon(reduceMotion: presentationData.reduceMotion)
+            self.tabIconDisposable = (PatchgramRuntime.tabIconSignal(.chats)
+            |> deliverOnMainQueue).startStrict(next: { [weak self] _ in
+                guard let self else {
+                    return
+                }
+                self.updateTabIcon(reduceMotion: self.context.sharedContext.currentPresentationData.with { $0 }.reduceMotion)
+            })
         }
+    }
+
+    private func updateTabIcon(reduceMotion: Bool) {
+        self.tabBarItem.setPatchgramTabIcon(.chats, style: PatchgramRuntime.tabIcons.chats, reduceMotion: reduceMotion)
     }
 
     required public init(coder aDecoder: NSCoder) {
@@ -357,6 +359,7 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
 
     deinit {
         self.presentationDataDisposable?.dispose()
+        self.tabIconDisposable?.dispose()
         self.sideListTopicIconsDisposable.dispose()
         self.storySubscriptionsDisposable?.dispose()
         self.storyArchiveSubscriptionsDisposable?.dispose()

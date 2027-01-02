@@ -750,6 +750,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             PatchgramTabBar.showTabNames = settings.showTabNames
             PatchgramTabBar.wideTabBar = settings.wideTabBar
             PatchgramTabBar.showNewsTab = settings.showNewsTab
+            PatchgramRuntime.tabIcons = settings.tabIcons
             PatchgramRuntime.tabBarBadgeChats = settings.tabBarBadgeChats
             PatchgramRuntime.ratingDefaultView = settings.ratingDefaultView
             PatchgramRuntime.ratingShowRemaining = settings.ratingShowRemaining

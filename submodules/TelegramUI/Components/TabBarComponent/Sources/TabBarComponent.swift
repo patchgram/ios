@@ -1305,8 +1305,16 @@ private final class ItemComponent: Component {
     final class View: UIView {
         let contextContainerView: ContextExtractedContentContainingView
         
+        /// What draws the icon: an animation by its name, or a still image. A tab that goes from one to another (an icon
+        /// picked in Patchgram ▸ Appearance ▸ Tabs) crossfades; a still image that changes for another does not.
+        private enum IconIdentity: Equatable {
+            case animation(String)
+            case image
+        }
+
         private var imageIcon: ComponentView<Empty>?
         private var animationIcon: ComponentView<Empty>?
+        private var iconIdentity: IconIdentity?
         private let title = ComponentView<Empty>()
         private var badge: TabBarBadgeView?
         
@@ -1434,6 +1442,33 @@ private final class ItemComponent: Component {
             // (a 38.33pt image around the 32.33pt chats glyph), so UIKit's badge overlaps the drawing by 2pt.
             let animationIconHalfWidth: CGFloat = 27.0 * 0.5 + 3.0
             var iconMaxX: CGFloat = floor(availableSize.width * 0.5) + animationIconHalfWidth
+
+            let iconIdentity: IconIdentity
+            let isSameTab: Bool
+            switch component.item.content {
+            case let .tabBarItem(tabBarItem):
+                iconIdentity = tabBarItem.animationName.flatMap(IconIdentity.animation) ?? .image
+                isSameTab = previousTabBarItem === tabBarItem
+            case let .customItem(customItem):
+                if case let .animation(name, _) = customItem.icon {
+                    iconIdentity = .animation(name)
+                } else {
+                    iconIdentity = .image
+                }
+                if let previousComponent, case let .customItem(previousCustomItem) = previousComponent.item.content {
+                    isSameTab = previousCustomItem.id == customItem.id
+                } else {
+                    isSameTab = false
+                }
+            }
+            // The outgoing icon keeps its view, and the code below makes a new one for the icon that replaces it.
+            var outgoingIconView: UIView?
+            if isSameTab, let previousIconIdentity = self.iconIdentity, previousIconIdentity != iconIdentity {
+                outgoingIconView = (self.animationIcon ?? self.imageIcon)?.view
+                self.animationIcon = nil
+                self.imageIcon = nil
+            }
+            self.iconIdentity = iconIdentity
 
             switch component.item.content {
             case let .tabBarItem(tabBarItem):
@@ -1610,6 +1645,17 @@ private final class ItemComponent: Component {
                         }
                         iconTransition.setFrame(view: imageIconView, frame: iconFrame)
                     }
+                }
+            }
+
+            if let outgoingIconView {
+                outgoingIconView.layer.animateScale(from: 1.0, to: 0.6, duration: 0.2, removeOnCompletion: false)
+                outgoingIconView.layer.animateAlpha(from: 1.0, to: 0.0, duration: 0.2, removeOnCompletion: false, completion: { [weak outgoingIconView] _ in
+                    outgoingIconView?.removeFromSuperview()
+                })
+                if let incomingIconView = (self.animationIcon ?? self.imageIcon)?.view {
+                    incomingIconView.layer.animateAlpha(from: 0.0, to: 1.0, duration: 0.2)
+                    incomingIconView.layer.animateSpring(from: 0.6 as NSNumber, to: 1.0 as NSNumber, keyPath: "transform.scale", duration: 0.45)
                 }
             }
 

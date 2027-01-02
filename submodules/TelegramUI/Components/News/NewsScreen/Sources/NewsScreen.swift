@@ -13,6 +13,7 @@ import SearchUI
 import ChatListHeaderComponent
 import UndoUI
 import Pasteboard
+import PresentationDataUtils
 import AdsInfoScreen
 import AdsReportScreen
 import NewsFeedComponents
@@ -23,6 +24,7 @@ public final class NewsScreen: ViewController {
     private let context: AccountContext
     private var presentationData: PresentationData
     private var presentationDataDisposable: Disposable?
+    private var tabIconDisposable: Disposable?
 
     private let _ready = Promise<Bool>()
     /// The page News opens on has what it starts with (`NewsScreenNode.ready`): a tab switch waits for it, so a cached
@@ -64,13 +66,12 @@ public final class NewsScreen: ViewController {
         self.tabBarItem.title = self.presentationData.strings.News_Title
         // A long press on the tab shows the "…" menu.
         self.tabBarItemContextActionType = .always
-        let icon = UIImage(bundleImageName: "Chat List/Tabs/IconNews")?.withRenderingMode(.alwaysTemplate)
-        self.tabBarItem.image = icon
-        self.tabBarItem.selectedImage = icon
-        if !self.presentationData.reduceMotion {
-            self.tabBarItem.animationName = "TabNews"
-            self.tabBarItem.animationOffset = CGPoint(x: 0.0, y: UIScreenPixel)
-        }
+        self.tabBarItem.animationOffset = CGPoint(x: 0.0, y: UIScreenPixel)
+        self.updateTabIcon()
+        self.tabIconDisposable = (PatchgramRuntime.tabIconSignal(.news)
+        |> deliverOnMainQueue).start(next: { [weak self] _ in
+            self?.updateTabIcon()
+        })
 
         self.scrollToTop = { [weak self] in
             guard let self, self.isNodeLoaded else {
@@ -102,6 +103,11 @@ public final class NewsScreen: ViewController {
 
     deinit {
         self.presentationDataDisposable?.dispose()
+        self.tabIconDisposable?.dispose()
+    }
+
+    private func updateTabIcon() {
+        self.tabBarItem.setPatchgramTabIcon(.news, style: PatchgramRuntime.tabIcons.news, reduceMotion: self.presentationData.reduceMotion)
     }
 
     override public func loadDisplayNode() {
