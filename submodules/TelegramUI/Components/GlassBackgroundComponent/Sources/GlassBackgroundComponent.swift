@@ -626,6 +626,56 @@ public class GlassBackgroundView: UIView {
         }
     }
 
+    /// Which implementation draws this glass and whether its material is in place, for the diagnostic log
+    /// (`bubble.glass`, `docs/patchgram-diagnostic-logs.md`).
+    public struct DiagnosticState {
+        public enum Kind: String {
+            /// UIKit's own glass, following the system.
+            case system
+            /// The system's glass at the level set in New Design (drawn through SwiftUI).
+            case systemLevel = "system.level"
+            /// Telegram's own glass.
+            case telegram
+            /// Old Design's plain fill.
+            case flat
+        }
+
+        public let kind: Kind
+        /// Why the material cannot show, nil when it is in place.
+        public let problem: String?
+    }
+
+    public var diagnosticState: DiagnosticState {
+        func problem(of view: UIView, hasMaterial: Bool) -> String? {
+            if self.currentSize == nil {
+                return "notLaidOut"
+            } else if !hasMaterial {
+                return "noMaterial"
+            } else if view.isHidden || view.alpha < 0.01 {
+                return "materialHidden"
+            } else if view.bounds.isEmpty {
+                return "materialEmpty"
+            }
+            return nil
+        }
+        if let flatBackgroundView = self.flatBackgroundView {
+            return DiagnosticState(kind: .flat, problem: problem(of: flatBackgroundView, hasMaterial: true))
+        }
+        if let telegramGlassBackgroundView = self.telegramGlassBackgroundView {
+            return telegramGlassBackgroundView.diagnosticState
+        }
+        if let manualGlassBackgroundView = self.manualGlassBackgroundView {
+            return DiagnosticState(kind: .systemLevel, problem: problem(of: manualGlassBackgroundView, hasMaterial: !manualGlassBackgroundView.subviews.isEmpty))
+        }
+        if #available(iOS 26.0, *), let nativeView = self.nativeView {
+            return DiagnosticState(kind: .system, problem: problem(of: nativeView, hasMaterial: nativeView.effect is UIGlassEffect))
+        }
+        if let foregroundView = self.foregroundView {
+            return DiagnosticState(kind: .telegram, problem: problem(of: foregroundView, hasMaterial: foregroundView.image != nil))
+        }
+        return DiagnosticState(kind: .telegram, problem: "noMaterial")
+    }
+
     /// Puts a new effect view in place of the native one, with the same effect, shape and content (`contentView` is then
     /// the new one's). UIKit's press on interactive glass (`_UIFlexInteraction`) belongs to the effect view it started on,
     /// and a glass it is pressing is not fused with its neighbours in a glass container: it keeps its own edge inside

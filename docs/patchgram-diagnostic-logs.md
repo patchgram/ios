@@ -39,6 +39,19 @@ one file per process launch (a new one past 8 MB), the newest 96 MB kept. Every 
     `folder.switch` events.
 - **`app`**: `logging.on`/`logging.off`, `main.stall` (`ms` the main queue took to answer, checked every 100 ms,
   logged from 250 ms).
+- **`bubble.glass`**, from `MessageGlassDiagnostics` (ChatMessageBackground), while New Design's Message glass is on
+  screen: what the app knows about the bubbles' glass, checked every 0.5 s and written when it changed.
+  - `settings`: `kind` (`system`: UIKit's glass following the system; `system.level`: the system's glass at New Design's
+    own `level`; `telegram`: Telegram's own; `flat`: Old Design), `message` (the part's switch), `suspended` (the video
+    message recorder holds the glass off), `captured` (the screen is recorded or mirrored), `reduceTransparency`,
+    `lowPower`, `thermal` (0 nominal to 3 critical).
+  - `visible`: the glass panels on screen (`visible`), how many the app shows (`shown`), their `kinds`, how many are
+    under a layer that renders them `offscreen` (`opacity`, `rasterize`, `mask`; glass can lose its backdrop there), and
+    the `missing` ones: `msg` (`peer:namespace:id`), `out`, `frame` in the window, `alpha`, and `why` (`noPanel`,
+    `notLaidOut`, `noMaterial`, `materialHidden`, `materialEmpty`, `hidden`, `transparent`, `suspended`).
+  - `snapshot`: the same for every bubble on screen plus the settings, written on a screenshot (`reason: screenshot`) and
+    when a screen recording starts or ends (`capture`). **To mark a missing bubble, take a screenshot at that moment.**
+  This is the app's side only: a bubble that is `shown` here and not on the display is lost in the system's renderer.
 
 ## What is redacted
 

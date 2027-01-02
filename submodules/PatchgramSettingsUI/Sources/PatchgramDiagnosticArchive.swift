@@ -191,7 +191,8 @@ enum PatchgramDiagnosticArchive {
       ts    time, UTC, ISO 8601 with milliseconds
       t     milliseconds since the process started
       proc  process (Patchgram, an extension)
-      cat   category: net, app, chat.open, profile.open, picker.open, search, chatlist
+      cat   category: net, app, chat.open, profile.open, picker.open, search, chatlist,
+            bubble.glass
       ev    event within the category
 
     net:  send (id, method, bytes, req), done (id, method, ms, netMs, bytes, res, desc), fail (id, method, ms, code,
@@ -201,6 +202,10 @@ enum PatchgramDiagnosticArchive {
     chat.open, profile.open, picker.open, search, chatlist: begin, then each step with ms since begin, under one
           key (the peer id; the screen for pickers: peerSelection, contactSelection, contactMultiselection, share,
           shareWithPeers; a hash of the query for search, whose text is never logged).
+    bubble.glass: the message bubbles' glass (New Design, Message). settings (kind: system, system.level, telegram,
+          flat), visible (bubbles on screen, how many the app shows, the missing ones with why), snapshot (every bubble
+          on screen, at a screenshot and when a screen recording starts or ends). The app's side only: a bubble shown
+          here but not on the display is lost in the system's renderer.
 
     In requests and answers (req, desc and Telegram's own MTProto log) every string is redacted but a few that name a
     kind of thing (language, currency, MIME type), and so are bytes, locations and birthdays: no message texts, names,

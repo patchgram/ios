@@ -4840,6 +4840,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         // Reset split geometry on every layout; captioned stickers supply their visible panels below.
         strongSelf.backgroundWallpaperNode.updateMessageGlassGeometry(cornerRadius: item.presentationData.chatBubbleCorners.mainRadius)
         strongSelf.backgroundWallpaperNode.solidFill = bubbleFill
+        strongSelf.backgroundWallpaperNode.messageGlassMessageId = item.message.id
         strongSelf.backgroundWallpaperNode.setType(type: backgroundType, theme: item.presentationData.theme, essentialGraphics: graphics, maskMode: strongSelf.backgroundMaskMode, backgroundNode: presentationContext.backgroundNode)
         strongSelf.shadowNode.setType(type: backgroundType, hasWallpaper: hasWallpaper, graphics: graphics)
         

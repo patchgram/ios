@@ -4,6 +4,7 @@ import AsyncDisplayKit
 import Display
 import GlassBackgroundComponent
 import PatchgramDesignCore
+import TelegramCore
 import TelegramPresentationData
 import WallpaperBackgroundNode
 
@@ -641,7 +642,7 @@ public enum MessageGlassSuspension {
     }
 
     fileprivate private(set) static var count = 0
-    fileprivate static let views = NSHashTable<MessageGlassView>.weakObjects()
+    static let views = NSHashTable<MessageGlassView>.weakObjects()
 
     public static var isSuspended: Bool {
         return self.count > 0
@@ -666,7 +667,9 @@ public enum MessageGlassSuspension {
 
 /// Independent native glass panels provide their own rounded edges and refraction.
 /// Wallpaper masks must not trim these surfaces or their glass rims.
-private final class MessageGlassView: UIView {
+final class MessageGlassView: UIView {
+    /// The message the glass is drawn for, named in the diagnostic log.
+    var messageId: EngineMessage.Id?
     private var panels: [(view: GlassBackgroundView, gradient: CAGradientLayer, flat: CALayer, flatGradient: CAGradientLayer)] = []
     private var isDark = false
     private var accent: UIColor = .clear
@@ -679,6 +682,27 @@ private final class MessageGlassView: UIView {
         super.init(frame: frame)
         self.isUserInteractionEnabled = false
         MessageGlassSuspension.views.add(self)
+    }
+
+    /// The glass panels, for the diagnostic log.
+    var glassPanels: [GlassBackgroundView] {
+        return self.panels.map { $0.view }
+    }
+
+    /// Whether `MessageGlassSuspension` has the flat stand-ins drawn instead of the glass.
+    var drawsFlatStandIn: Bool {
+        return self.isSuspended
+    }
+
+    var isOutgoing: Bool {
+        return self.outgoing
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if self.window != nil {
+            MessageGlassDiagnostics.startIfNeeded()
+        }
     }
 
     func updateSuspended(_ isSuspended: Bool) {
@@ -805,6 +829,13 @@ public final class ChatMessageBubbleBackdrop: ASDisplayNode {
     /// See `ChatMessageBackground.drawsMessageGlass`.
     public var drawsMessageGlass: Bool {
         return self.messageGlassEnabled
+    }
+
+    /// The message this bubble belongs to, so the diagnostic log can name it (`MessageGlassDiagnostics`).
+    public var messageGlassMessageId: EngineMessage.Id? {
+        didSet {
+            self.messageGlassView?.messageId = self.messageGlassMessageId
+        }
     }
 
     /// Clips wallpaper content without replacing UIKit's outer bubble mask.
@@ -972,6 +1003,7 @@ public final class ChatMessageBubbleBackdrop: ASDisplayNode {
                         glassView = current
                     } else {
                         glassView = MessageGlassView(frame: self.bounds)
+                        glassView.messageId = self.messageGlassMessageId
                         self.messageGlassView = glassView
                         self.view.addSubview(glassView)
                     }
